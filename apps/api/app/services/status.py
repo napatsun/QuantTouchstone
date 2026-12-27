@@ -4,11 +4,12 @@ from datetime import date, datetime
 
 from app.db.days import last_morning
 from app.db.read import Reader
+from app.db.rights import SYNTHETIC, may_show
 from app.db.sources import DAILY, FACTS, WEEKLY, Source, is_late, to_facts
 from app.schemas import Envelope, Model
 from app.services.answers import freshness, meta
 
-SYNTHETIC = "synthetic"
+OF_PRICES = ("prices", "demo_build")
 OWN = ("calculated", "local")  # these are jobs of this system, not sources
 
 
@@ -58,7 +59,8 @@ GAPS = """
 
 def data_status(reader: Reader, now: datetime) -> Envelope[DataStatus]:
     sources = [_demo(reader)] if reader.is_demo else _real(reader, now)
-    prices = sources[0].data_through  # the first one in both lists
+    days = [one.data_through for one in sources if one.job in OF_PRICES]
+    fresh = freshness(reader, days, "XNYS", now) if days else None  # `hosted` has no prices
     names = {one.provider for one in sources if one.provider not in OWN}
     return Envelope(
         data=DataStatus(
@@ -66,7 +68,7 @@ def data_status(reader: Reader, now: datetime) -> Envelope[DataStatus]:
             dividend_gaps=[Gap(**row) for row in reader.all(GAPS)],
             database_bytes=reader.database_bytes(),
         ),
-        meta=meta(reader.is_demo, names, prices, freshness(reader, [prices], "XNYS", now)),
+        meta=meta(reader.is_demo, names, days[0] if days else None, fresh),
     )
 
 
@@ -109,4 +111,4 @@ def _real(reader: Reader, now: datetime) -> list[SourceStatus]:
             is_late=is_late(source, fact, now) if fact else False,
         )
 
-    return [status(source) for source in (*DAILY, *WEEKLY)]
+    return [status(source) for source in (*DAILY, *WEEKLY) if may_show(source.provider)]

@@ -12,9 +12,11 @@ from uuid import UUID
 
 from fastapi import Depends, Header, Request
 
+from app.auth.token import need_owner
 from app.db.engine import get_engine
 from app.db.jobs import DemoWriter, OwnerWriter, Writer
 from app.db.read import Reader
+from app.db.rights import is_hosted
 from app.errors import BAD_REQUEST, UNAUTHENTICATED, ApiError
 from app.limits import (
     CHECKS_DEMO,
@@ -26,7 +28,6 @@ from app.limits import (
     READ_OWNER,
     Limiter,
 )
-from app.startup import is_hosted
 
 
 @dataclass(frozen=True)
@@ -46,13 +47,10 @@ def current_caller(
         str | None, Header(description="A random UUID of the browser. Only counted, never logged.")
     ] = None,
 ) -> Caller:
-    """Without a token: the demo.
-
-    Until the login of issue #25, no token can be checked, so every one of them is refused, a good
-    one too. It must never become the demo. There is no switch: tests replace this function.
-    """
-    if "authorization" in request.headers:
-        raise ApiError(UNAUTHENTICATED)
+    """Without a token: the demo. With one: the owner, or an error. It never becomes the demo."""
+    if tokens := request.headers.getlist("authorization"):
+        need_owner(tokens)
+        return Caller("owner")
     if x_demo_session is None:
         return Caller("demo")
     try:

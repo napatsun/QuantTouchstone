@@ -1,6 +1,6 @@
 import pytest
 from app.main import create_app
-from app.startup import StartupError, check_environment, thai_rate
+from app.startup import StartupError, check_environment, owner_id, thai_rate
 
 GOOD = "g" * 32
 REQUIRED = {
@@ -41,6 +41,28 @@ def test_missing_secret_is_refused() -> None:
 def test_unknown_run_mode_is_refused() -> None:
     with pytest.raises(StartupError, match="RUN_MODE"):
         check_environment(environment("local") | {"RUN_MODE": "Hosted"})
+
+
+@pytest.mark.parametrize("name", ["ALPACA_API_KEY_ID", "ALPACA_API_SECRET_KEY", "FINNHUB_API_KEY"])
+def test_a_key_of_market_data_is_only_for_local(name: str) -> None:
+    keys = {name: "hidden-value"}
+    check_environment(environment("local") | keys)
+    check_environment(environment("hosted") | {name: " "})
+    with pytest.raises(StartupError, match=name) as error:
+        check_environment(environment("hosted") | keys)
+    assert "hidden" not in str(error.value)
+
+
+def test_the_owner_is_a_number_or_nobody() -> None:
+    for value in ("", " "):
+        check_environment(environment("local") | {"OWNER_GITHUB_ID": value})
+        assert owner_id({"OWNER_GITHUB_ID": value}) is None
+    assert owner_id({}) is None
+    assert owner_id({"OWNER_GITHUB_ID": "4242"}) == "4242"
+    for value in ("hidden-name", "42 42", "-1", "4.2", "\u0e54\u0e52", "\u00b2"):
+        with pytest.raises(StartupError, match="OWNER_GITHUB_ID") as error:
+            check_environment(environment("local") | {"OWNER_GITHUB_ID": value})
+        assert value not in str(error.value)
 
 
 def test_app_is_not_created_with_a_short_secret(monkeypatch: pytest.MonkeyPatch) -> None:

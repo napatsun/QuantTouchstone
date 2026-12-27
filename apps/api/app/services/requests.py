@@ -48,6 +48,7 @@ from app.db.jobs import (
 )
 from app.db.market import read_market
 from app.db.read import Reader, Row
+from app.db.rights import is_hosted
 from app.errors import (
     CONFLICT,
     INSUFFICIENT_DATA,
@@ -63,7 +64,7 @@ from app.services import families
 from app.services.answers import freshness, meta, sources_of
 from app.services.commands import command, json_words
 from app.services.inputs import used_sources, without_data
-from app.startup import HIGHEST_RATE, LOWEST_RATE, is_hosted, thai_rate
+from app.startup import HIGHEST_RATE, LOWEST_RATE, thai_rate
 
 DEFAULT_DAYS = 1260
 DEMO_RATE = 0.02

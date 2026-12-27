@@ -22,6 +22,7 @@ from apps.api.tests.lab import (
     error,
     family,
     n_trials,
+    name_source,
     number,
     request,
     run,
@@ -241,6 +242,8 @@ def test_the_limits_of_the_paths(
     owner: TestClient, long_market: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     done = run(owner, request(family(owner), item(owner)))["data"]["id"]
+    # The owner of `hosted` sees no run from Alpaca.
+    name_source(long_market, "sec_edgar", ("prices_daily", "backtest_runs", "jobs"))
     for mode, limit in (("local", 10_000), ("hosted", 2000)):
         monkeypatch.setenv("RUN_MODE", mode)
         for kind in MONTE_CARLO:

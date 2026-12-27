@@ -22,6 +22,7 @@ from app.db import research
 from app.db.jobs import AUDIT, BACKTEST, AuditResult, Writer
 from app.db.read import Reader
 from app.db.research import Audit, Run
+from app.db.rights import is_hosted
 from app.errors import INSUFFICIENT_DATA, LIMIT_EXCEEDED, NOT_FOUND, ApiError
 from app.schemas import Envelope, Model, WarningItem
 from app.services import checks
@@ -51,7 +52,6 @@ from app.services.requests import (
     warning,
 )
 from app.services.runs import INSTRUMENTS, data_warnings
-from app.startup import is_hosted
 from app.worker import Tick, Work
 
 MIN_PATHS = 1000

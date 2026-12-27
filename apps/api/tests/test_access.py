@@ -3,10 +3,6 @@
 A new route needs a line in REQUESTS and one of DEMO_AND_OWNER and OWNER_ONLY.
 """
 
-import base64
-import hashlib
-import hmac
-import json
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
@@ -14,7 +10,8 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from app.auth.access import DEMO_AND_OWNER, OWNER_ONLY, current_caller
+from app.auth.access import DEMO_AND_OWNER, OWNER_ONLY
+from app.auth.token import CLAIMS
 from app.main import create_app
 from fastapi import FastAPI
 from fastapi.routing import iter_route_contexts
@@ -23,6 +20,7 @@ from jsonschema import Draft202012Validator
 from sqlalchemy import Engine
 
 from apps.api.tests.conftest import MARKS
+from apps.api.tests.lab import OWNER_ID, bearer, token
 
 # No token is read here, and no market data is shown.
 PUBLIC = {
@@ -289,37 +287,86 @@ def test_the_owner_never_sees_the_demo(
 # --- tokens
 
 
-def good_token() -> str:
-    """Signed with the secret of the API, for the owner, and not expired."""
-
-    def part(content: dict[str, Any]) -> bytes:
-        return base64.urlsafe_b64encode(json.dumps(content).encode()).rstrip(b"=")
-
-    claims = {"sub": "1", "role": "owner", "iss": "web", "aud": "api", "exp": time.time() + 600}
-    body = part({"alg": "HS256", "typ": "JWT"}) + b"." + part(claims)
-    signature = base64.urlsafe_b64encode(hmac.digest(b"x" * 32, body, hashlib.sha256))
-    return (body + b"." + signature.rstrip(b"=")).decode()
+def everything() -> Iterator[tuple[str, str, Body | None]]:
+    yield from every_request()
+    yield from ((name, "", None) for name in FOR_THE_OWNER)
 
 
-@pytest.mark.parametrize(
-    "header", ["", "Bearer", "Bearer x", "Basic eDp4", "nonsense", f"Bearer {good_token()}"]
-)
-def test_every_token_is_refused_until_issue_25(demo: TestClient, header: str) -> None:
-    """TEMPORARY: issue #25 adds the login and replaces this test. A good token of the owner is
-    then accepted, and a good one of somebody else gets 403 OWNER_ONLY (spec 05, section 1)."""
-    nothing = Ids(1, str(UUID(int=1)), str(UUID(int=2)))
-    for name, suffix, body in (*every_request(), *((one, "", None) for one in FOR_THE_OWNER)):
-        answer = send(demo, name, suffix, body, nothing, headers={"Authorization": header})
-        assert answer.status_code == 401, name
-        assert answer.json()["error"]["code"] == "UNAUTHENTICATED"
-    for url in ("/healthz", "/readyz"):  # these do not read it
-        assert demo.get(url, headers={"Authorization": header}).status_code == 200
+NOTHING = Ids(1, str(UUID(int=1)), str(UUID(int=2)))
+BAD_TOKENS = {
+    "another key": token("y" * 32),
+    "another algorithm": token("x" * 64, "HS512"),
+    "no algorithm": token("", "none"),
+    "expired": token(exp=int(time.time()) - 1),
+    "another audience": token(aud="visitor"),
+    "one of two audiences": token(aud=["quanttouchstone-api", "visitor"]),
+    "another issuer": token(iss="x"),
+    **{f"without {name}": token(**{name: ...}) for name in CLAIMS},
+    "cut": token()[:-3],
+    "no token": "x",
+    "not ASCII": "\xe9.\xe9.\xe9",
+}
+BAD_HEADERS = {
+    **{name: f"Bearer {value}" for name, value in BAD_TOKENS.items()},
+    "empty": "",
+    "no value": "Bearer",
+    "another scheme": "Basic eDp4",
+    "without a scheme": token(),
+    "two in one": f"Bearer {token()}, Bearer {token()}",
+}
 
 
-def test_no_setting_opens_the_real_data_until_issue_25(app: FastAPI) -> None:
-    """TEMPORARY, like the test above: no request can be the owner."""
-    assert app.dependency_overrides == {}
-    assert "owner" not in current_caller.__code__.co_consts
+def test_a_bad_token_never_becomes_the_demo(visitor: TestClient) -> None:
+    for case, header in BAD_HEADERS.items():
+        sent = {"Authorization": header.encode("latin-1")}
+        for name, suffix, body in everything():
+            answer = send(visitor, name, suffix, body, NOTHING, headers=sent)
+            assert answer.status_code == 401, (case, name)
+            found = answer.json()["error"]
+            assert (found["code"], found["details"]) == ("UNAUTHENTICATED", {})
+        for url in ("/healthz", "/readyz"):  # these do not read it
+            assert visitor.get(url, headers=sent).status_code == 200
+
+
+def test_two_tokens_are_refused(demo: TestClient) -> None:
+    sent = [("Authorization", f"Bearer {token()}")] * 2
+    assert demo.get(f"{V1}/strategies", headers=sent[:1]).status_code == 200
+    assert demo.get(f"{V1}/strategies", headers=sent).status_code == 401
+
+
+def test_a_good_token_of_somebody_else(
+    visitor: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cases: list[tuple[str | None, dict[str, Any]]] = [
+        (OWNER_ID, {"sub": "4243"}),
+        (OWNER_ID, {"sub": ""}),
+        (OWNER_ID, {"role": "member"}),
+        (OWNER_ID, {"role": ["owner"]}),
+        ("", {}),  # without an owner, nobody is the owner
+        ("", {"sub": ""}),
+        (" ", {"sub": " "}),
+        (None, {"sub": "None"}),
+    ]
+    for owner_id, claims in cases:
+        if owner_id is None:
+            monkeypatch.delenv("OWNER_GITHUB_ID")
+        else:
+            monkeypatch.setenv("OWNER_GITHUB_ID", owner_id)
+        for name, suffix, body in everything():
+            answer = send(visitor, name, suffix, body, NOTHING, headers=bearer(token(**claims)))
+            found = answer.status_code, answer.json()["error"]["code"]
+            assert found == (403, "OWNER_ONLY"), (owner_id, claims, name)
+
+
+def test_nothing_of_a_token_is_logged(demo: TestClient, caplog: pytest.LogCaptureFixture) -> None:
+    for value in (*BAD_TOKENS.values(), token(sub="777123"), token()):
+        sent = {"Authorization": f"Bearer {value}".encode("latin-1")}
+        text = demo.get(f"{V1}/strategies", headers=sent).text
+        written = text + "".join(
+            record.getMessage() + str(vars(record)) for record in caplog.records
+        )
+        assert not any(part in written for part in value.split(".") if len(part) > 5)
+        assert "777123" not in written
 
 
 def test_owner_only_routes(demo: TestClient, owner: TestClient) -> None:
@@ -345,25 +392,25 @@ def test_answers_are_as_declared(visitor: TestClient, owner: TestClient) -> None
         checked.add((name, answer.status_code))
 
     nothing = Ids(999999, str(UUID(int=1)), str(UUID(int=2)))
-    everything = [*every_request(), *((one, "", None) for one in FOR_THE_OWNER)]
     for client, word in ((visitor, "dm0"), (owner, "zq")):
         numbers = ids_of(client, word)
         own = lab(client, numbers[0])
-        for name, suffix, body in everything:
+        for name, suffix, body in everything():
             for ids in (replace(own, instrument_id=numbers[-1]), own, nothing):
                 check(name, send(client, name, suffix, body, ids))
             more = f"{suffix}{'&' if '?' in suffix else '?'}unknown=1"
             check(name, send(client, name, more, body, own))
             if body:
                 check(name, send(client, name, suffix, lambda ids: {"unknown": 1}, own))
-    for name, suffix, body in everything:
+    for name, suffix, body in everything():
         check(name, send(visitor, name, suffix, body, nothing, headers={"Authorization": "x"}))
+        check(name, send(visitor, name, suffix, body, nothing, headers=bearer(token(sub="1"))))
         check(name, send(visitor, name, suffix, body, nothing, headers={"X-Demo-Session": "x"}))
     for path in ("/healthz", "/readyz"):
         check(f"GET {path}", visitor.get(path))
     for name in (*REQUESTS, *FOR_THE_OWNER):
         found = {status for one, status in checked if one == name}
-        assert {400, 401, 422} <= found and found & {200, 201, 202, 409}, name
+        assert {400, 401, 403, 422} <= found and found & {200, 201, 202, 409}, name
         # Objects are described down to their fields, and defaults are part of it.
         method, path = name.split(" ")
         declared = schema["paths"][path][method.lower()]["responses"].keys()

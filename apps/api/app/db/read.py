@@ -2,17 +2,19 @@
 
 `Reader` puts a filtered version of each table in front of a query, under the name of the table.
 A query is written as usual and cannot see a row of the other side. A table without a filter here
-cannot be read at all.
+cannot be read at all. In `hosted` the rules of `app.db.rights` are added for the owner.
 """
 
 import math
 import re
+from collections.abc import Mapping
 from functools import lru_cache
 from typing import Any
 from uuid import UUID
 
 from sqlalchemy import Connection, text
 
+from app.db.rights import FORBIDDEN_FAMILIES, RULES, is_hosted
 from app.db.trials import DatabaseLedger
 
 type Row = dict[str, Any]
@@ -46,11 +48,20 @@ FILTERS = {
     "audit_reports": ONLY_OWNER,
     "jobs": OF_CALLER,
 }
-# NOT MATERIALIZED: the indexes of the table are still used.
-SCOPED = ", ".join(
-    f"{name} AS NOT MATERIALIZED (SELECT * FROM {name} WHERE {rule})"  # noqa: S608 - constants
-    for name, rule in FILTERS.items()
-)
+
+
+def _scoped(rules: Mapping[str, str]) -> str:
+    # NOT MATERIALIZED: the indexes of the table are still used.
+    return ", ".join(
+        f"{name} AS NOT MATERIALIZED (SELECT * FROM {name} WHERE {rule})"  # noqa: S608 - constants
+        for name, rule in rules.items()
+    )
+
+
+SCOPED = _scoped(FILTERS)
+# For the owner in `hosted`: only the sources that may leave the computer of the owner.
+STRICT = {name: f"({rule}) AND ({RULES.get(name, 'false')})" for name, rule in FILTERS.items()}
+SCOPED_HOSTED = f"forbidden_families AS MATERIALIZED ({FORBIDDEN_FAMILIES}), {_scoped(STRICT)}"
 TEXT = re.compile(r"'(?:[^']|'')*'")
 # Comments, quoted names, dollar quotes and a second command: a query here needs none.
 REFUSED = re.compile(r"--|/\*|[\"'$;]")
@@ -118,6 +129,7 @@ class Reader:
         """`session` is the one of the visitor. Without it, no job of a session is seen."""
         self.is_demo = is_demo
         self._session = session
+        self._scoped = SCOPED_HOSTED if is_hosted() and not is_demo else SCOPED
         self._connection = connection.execution_options(
             isolation_level="REPEATABLE READ", postgresql_readonly=True
         )
@@ -126,7 +138,7 @@ class Reader:
         """`query` is one SELECT. A number that is not finite is None."""
         check_tables(query)
         found = self._connection.execute(
-            text(f"WITH {SCOPED} {query}"),
+            text(f"WITH {self._scoped} {query}"),
             {**values, "is_demo": self.is_demo, "session": self._session},
         )
         return [{name: _finite(value) for name, value in row.items()} for row in found.mappings()]
@@ -138,6 +150,9 @@ class Reader:
         """The trials of a family of the owner, to read only."""
         if self.is_demo:
             raise ValueError("a family of the demo is not in these tables")
+        # The ledger reads the tables themselves, so the family must be one that is shown.
+        if self.first("SELECT id FROM strategy_families WHERE id = :id", id=family_id) is None:
+            raise LookupError("there is no such family")
         return DatabaseLedger(self._connection, family_id)
 
     def database_bytes(self) -> int | None:

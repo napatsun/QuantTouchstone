@@ -11,7 +11,7 @@ from app.db.jobs import SENSITIVITY, WALK_FORWARD, Writer
 from app.db.read import Reader
 from app.errors import CONFLICT, NOT_FOUND, ApiError
 from app.schemas import Envelope, Model, WarningItem
-from app.services.answers import meta
+from app.services.answers import meta, sources_of
 
 
 class JobStatus(Model):
@@ -36,7 +36,8 @@ def show(reader: Reader, job_id: UUID) -> Envelope[JobStatus]:
         raise ApiError(NOT_FOUND)
     request = row.pop("request")
     warnings = [WarningItem(**one) for one in request.get("warnings", [])]
-    sources = row.pop("sources")
+    stored = row.pop("sources")
+    sources = stored if reader.is_demo else sources_of(stored)  # a family of the demo has none
     result = request["run_id"] if row["kind"] in (WALK_FORWARD, SENSITIVITY) else row["id"]
     data = JobStatus(**row, resource_id=result if row["status"] == "succeeded" else None)
     return Envelope(data=data, meta=meta(reader.is_demo, sources, warnings=warnings))

@@ -5,14 +5,14 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 import pytest
-from app.auth.access import Caller, current_caller, current_time
+from app.auth.access import current_time
 from app.db.engine import get_engine
 from app.main import create_app
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
-from apps.api.tests.lab import LONG, SESSION
+from apps.api.tests.lab import LONG, OWNER_ID, SESSION, SIGNING_KEY, bearer, token
 from pipelines.jobs._runs import one_at_a_time
 from pipelines.jobs.indicators import calculate_indicators
 
@@ -73,7 +73,8 @@ def mixed_database(demo_database: Engine) -> Engine:
 def make_app(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[str], FastAPI]]:
     def make(url: str) -> FastAPI:
         monkeypatch.setenv("RUN_MODE", "local")
-        monkeypatch.setenv("API_JWT_SECRET", "x" * 32)
+        monkeypatch.setenv("API_JWT_SECRET", SIGNING_KEY)
+        monkeypatch.setenv("OWNER_GITHUB_ID", OWNER_ID)
         monkeypatch.setenv("WEB_ORIGIN", "http://127.0.0.1:3000")
         monkeypatch.setenv("DATABASE_URL", url)
         get_engine.cache_clear()
@@ -95,10 +96,9 @@ def demo(mixed_database: Engine, make_app: Callable[[str], FastAPI]) -> TestClie
 
 @pytest.fixture
 def owner(mixed_database: Engine, make_app: Callable[[str], FastAPI]) -> TestClient:
-    """The login comes with issue #25. Until then only a test can be the owner, in this way."""
+    """With a token like the one that the web makes after the login."""
     app = make_app(mixed_database.url.render_as_string(hide_password=False))
-    app.dependency_overrides[current_caller] = lambda: Caller("owner")
-    return TestClient(app)
+    return TestClient(app, headers=bearer(token()))
 
 
 @pytest.fixture

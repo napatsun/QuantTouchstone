@@ -1,14 +1,18 @@
 """Helpers for the tests of families, backtests and jobs."""
 
 import json
+import time
 from datetime import date, timedelta
 from typing import Any
 
+import jwt
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
 V1 = "/api/v1"
+SIGNING_KEY = "x" * 32
+OWNER_ID = "4242"
 SESSION = "7b1f9f0e-0000-4000-8000-000000000001"
 OTHER = "7b1f9f0e-0000-4000-8000-000000000002"
 OF_OWNER = ("strategy_families", "backtest_runs", "trials", "audit_reports")
@@ -27,6 +31,24 @@ LONG = """
     INSERT INTO rates_daily SELECT 'UST13W', date, 0.03, 'us_treasury' FROM prices_daily p
       JOIN instruments d ON d.id = p.instrument_id AND d.symbol = 'DM01';
 """
+
+
+def token(key: str = SIGNING_KEY, algorithm: str = "HS256", **changes: Any) -> str:
+    """What the web makes for the owner. A claim that is `...` is left out."""
+    claims = {
+        "sub": OWNER_ID,
+        "role": "owner",
+        "iss": "quanttouchstone-web",
+        "aud": "quanttouchstone-api",
+        "exp": int(time.time()) + 600,
+        **changes,
+    }
+    kept = {name: value for name, value in claims.items() if value is not ...}
+    return jwt.encode(kept, key, algorithm)
+
+
+def bearer(value: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {value}"}
 
 
 def ask(client: TestClient, method: str, path: str, status: int = 200, body: Any = None) -> Any:
@@ -100,6 +122,30 @@ def sizes(engine: Engine) -> dict[str, int]:
 def change(engine: Engine, command: str, **values: Any) -> None:
     with engine.begin() as connection:
         connection.execute(text(command), values)
+
+
+# Where each table names its source.
+ONE = {
+    "prices_daily": "source",
+    "fundamentals": "source",
+    "data_gaps": "source",
+    "rates_daily": "source",
+    "ingest_runs": "provider",
+}
+MANY = ("instruments", "valuations_latest", "indicators_latest", "backtest_runs", "jobs")
+
+
+def name_source(engine: Engine, source: str, tables: tuple[str, ...] = (*ONE, *MANY)) -> None:
+    """All real rows of these tables get this source. An empty one is not named at all."""
+    many = f"{{{source}}}"
+    with engine.begin() as connection:
+        for table in tables:
+            column, value = (ONE[table], source) if table in ONE else ("sources", many)
+            old = "synthetic"
+            real = f"{column} <> '{old}'" if table in ONE else f"NOT '{old}' = ANY ({column})"
+            if table == "instruments":
+                real = "NOT is_demo"
+            connection.execute(text(f"UPDATE {table} SET {column} = :v WHERE {real}"), {"v": value})
 
 
 def days_before(day: str, days: int) -> str:

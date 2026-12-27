@@ -30,6 +30,7 @@ from apps.api.tests.lab import (
     error,
     family,
     n_trials,
+    name_source,
     number,
     request,
     run,
@@ -583,6 +584,8 @@ def test_the_limits_of_hosted(
     long = run(owner, request(family(owner), item(owner), start="2000-01-01", end=done["end"]))[
         "data"
     ]
+    # The owner of `hosted` sees no run from Alpaca.
+    name_source(long_market, "sec_edgar", ("prices_daily", "backtest_runs", "jobs"))
     path = f"/backtests/{done['id']}/audit"
     limit, command = "LIMIT_EXCEEDED", "uv run --env-file .env qts audit run"
     for mode, most in (("local", 10_000), ("hosted", 2000)):
