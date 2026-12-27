@@ -18,7 +18,7 @@ from uuid import UUID, uuid4
 import pytest
 from app.db import queue
 from app.db.jobs import OwnerWriter
-from app.services import requests
+from app.services import audits, requests, runs
 from app.services.requests import Limits
 from fastapi.testclient import TestClient
 from quanttouchstone.backtest import trials
@@ -437,6 +437,73 @@ def test_a_cut_leaves_nothing(
     assert status == expected
     with queue.only_worker(main_database) as free:  # the lock is given back
         assert free
+
+
+@pytest.mark.parametrize("how", ["Ctrl+C", "SIGTERM", "SIGHUP", "an error", "a known error"])
+@pytest.mark.parametrize("kind", ["backtest", "audit"])
+@pytest.mark.parametrize("when", ["at the end of the commit", "while it is shown"])
+def test_a_cut_after_it_was_stored(
+    owner: TestClient,
+    main_database: Engine,
+    qts: Terminal,
+    monkeypatch: pytest.MonkeyPatch,
+    how: str,
+    kind: str,
+    when: str,
+) -> None:
+    """The owner must know it, or would run it again."""
+    one = family(owner)
+    words = ("backtest", "run", *body_of(symbol="ZQLONG", family_id=one, **CROSS))
+    if kind == "audit":
+        done = run(owner, request(one, number(owner, "ZQLONG")))["data"]["id"]
+        words = ("audit", "run", done, "--paths", "1000")
+    before = left(main_database)
+
+    def cut(*_: Any) -> None:
+        match how:
+            case "Ctrl+C":
+                raise KeyboardInterrupt
+            case "SIGTERM" | "SIGHUP":
+                os.kill(os.getpid(), getattr(signal, how))
+            case "an error":
+                raise RuntimeError
+            case _:
+                raise LookupError
+
+    if when == "while it is shown":
+        place = (runs, "show_run") if kind == "backtest" else (audits, "show_audit")
+        monkeypatch.setattr(*place, cut)
+    else:
+        real = OwnerWriter.save
+        monkeypatch.setattr(OwnerWriter, "save", lambda *sent: (real(*sent), cut()))
+    code, shown, said = qts(*words)
+    assert (code, shown) == (1 if "error" in how else 130, None), said
+    with main_database.connect() as connection:
+        query = text("SELECT id, status FROM jobs WHERE kind = :kind ORDER BY created_at DESC")
+        job = connection.execute(query, {"kind": kind}).all()[0]
+    assert job.status == "succeeded"
+    assert f"but {kind} {job.id} was stored" in said.splitlines()[-1]
+    assert "nothing was stored" not in said
+    table = "backtest_runs" if kind == "backtest" else "audit_reports"
+    assert left(main_database)[table] == before[table] + 1
+    with queue.only_worker(main_database) as free:
+        assert free
+
+
+def test_a_second_ctrl_c_while_it_looks(
+    owner: TestClient, main_database: Engine, qts: Terminal, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Then it does not know if the run is there, and says so."""
+
+    def cut(*_: Any) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(OwnerWriter, "save", cut)
+    monkeypatch.setattr(queue, "end", cut)
+    body = body_of(symbol="ZQLONG", family_id=family(owner), **CROSS)
+    code, shown, said = qts("backtest", "run", *body)
+    assert (code, shown) == (130, None)
+    assert "may be stored" in said and "nothing was stored" not in said
 
 
 def test_a_command_that_was_killed(owner: TestClient, long_market: Engine) -> None:

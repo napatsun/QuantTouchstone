@@ -2,12 +2,16 @@
 
 import json
 import logging
+import socket
 import tempfile
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from threading import Thread
 from typing import Any
 
 import pytest
+import uvicorn
 from app.limits import Limiter
 from app.logs import JsonLines
 from app.services import tradecheck
@@ -166,6 +170,53 @@ def test_the_size(visitor: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     assert (answer.status_code, answer.json()["error"]["code"]) == (413, "FILE_TOO_LARGE")
     lies = visitor.post(URL, content=b"1", headers=kind | {"Content-Length": "900000"})
     assert lies.status_code == 413
+
+
+def test_the_user_leaves_during_the_upload(
+    visitor: TestClient, caplog: pytest.LogCaptureFixture, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """With a real server and a real connection. It is not a mistake of the system."""
+    caplog.set_level(logging.DEBUG)
+    config = uvicorn.Config(visitor.app, port=0, lifespan="off", log_config=None)
+    server = uvicorn.Server(config)
+    thread = Thread(target=server.run)
+    thread.start()
+
+    def wait_for(done: Callable[[], object]) -> None:
+        end = time.monotonic() + 10
+        while not done():
+            assert time.monotonic() < end
+            time.sleep(0.02)
+
+    def lines() -> list[logging.LogRecord]:
+        return [record for record in caplog.records if record.name == "app.request"]
+
+    try:
+        wait_for(lambda: server.started)
+        address = server.servers[0].sockets[0].getsockname()
+        head = (
+            f"POST {URL} HTTP/1.1\r\nHost: x\r\nX-Demo-Session: "
+            f"{visitor.headers['X-Demo-Session']}\r\nContent-Length: 100000\r\n"
+            "Content-Type: multipart/form-data; boundary=b\r\n\r\n--b\r\nContent-Disposition: "
+            f'form-data; name="file"; filename="{SECRET}.csv"\r\n\r\n{SECRET},{SECRET}\n'
+        )
+        with socket.create_connection(address) as connection:
+            connection.sendall(head.encode())
+            time.sleep(0.3)  # the server is in the middle of the file
+            assert not lines()
+        wait_for(lines)
+    finally:
+        server.should_exit = True
+        thread.join(10)
+    (record,) = lines()
+    line = json.loads(JsonLines().format(record))
+    assert (line["level"], line["route"], line["status"]) == ("info", URL, 499)
+    assert "error" not in line
+    assert not [one for one in caplog.records if one.levelno >= logging.WARNING]
+    shown = capfd.readouterr()
+    logged = [f"{one.getMessage()} {one.exc_text}" for one in caplog.records]
+    for place in (json.dumps(line), *logged, shown.out, shown.err):
+        assert SECRET not in place
 
 
 def test_the_problems_of_a_file(visitor: TestClient) -> None:

@@ -16,6 +16,7 @@ import signal
 import sys
 import threading
 import time
+import traceback
 from collections.abc import Callable, Iterator, Mapping
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import contextmanager
@@ -24,7 +25,7 @@ from datetime import UTC, datetime
 from functools import partial
 from multiprocessing import get_context, parent_process
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from app.db import queue
@@ -108,6 +109,22 @@ class Plan:
     note: str = NOT_STORED
 
 
+@dataclass
+class Outcome:
+    """What is in the database, for the last words of a command that did not reach its end."""
+
+    stored: str | None = None
+    unsure: str | None = None
+    """It was being stored, and nobody could look any more if it is there."""
+
+    def words(self) -> str | None:
+        if self.stored:
+            return f"{self.stored} was stored, only its result may not be shown"
+        if self.unsure:
+            return f"{self.unsure} may be stored, look for it before you run this again"
+        return None
+
+
 def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     backtest = _command(commands, "backtest", "a strategy on past prices, without the limits")
     _add_body(
@@ -155,21 +172,31 @@ def _add_body(parser: argparse.ArgumentParser, words: str) -> None:
 
 
 def _run(name: str, plan: Callable[..., Plan], arguments: argparse.Namespace) -> int:
+    outcome = Outcome()
     try:
         with _stopped_by_signals():
             if not arguments.demo:
                 _say(WARNING)
-            _do(plan, arguments)
+            _do(plan, arguments, outcome)
     except KeyboardInterrupt:
-        _say(f"qts {name}: stopped, nothing was stored")
+        words = outcome.words()
+        _say(f"qts {name}: stopped, " + (f"but {words}" if words else "nothing was stored"))
         return STOPPED
-    except _EXPECTED as error:
-        _say(f"qts {name}: FAILED: {_describe(error)}")
+    except Exception as error:
+        words = outcome.words()
+        if isinstance(error, _EXPECTED):
+            _say(f"qts {name}: FAILED: {_describe(error)}")
+        elif words:
+            traceback.print_exc()
+        else:
+            raise
+        if words:
+            _say(f"qts {name}: but {words}")
         return 1
     return 0
 
 
-def _do(make: Callable[..., Plan], arguments: argparse.Namespace) -> None:
+def _do(make: Callable[..., Plan], arguments: argparse.Namespace, outcome: Outcome) -> None:
     if not os.environ.get("DATABASE_URL"):
         raise JobError("DATABASE_URL is not set")
     if not arguments.demo and os.environ.get("RUN_MODE", "local").strip() != "local":
@@ -180,7 +207,7 @@ def _do(make: Callable[..., Plan], arguments: argparse.Namespace) -> None:
     if plan.is_stored:
         _need_main(engine)
     _announce(plan, ask=not arguments.yes)
-    data = _store(engine, plan) if plan.is_stored else _only_print(engine, plan)
+    data = _store(engine, plan, outcome) if plan.is_stored else _only_print(engine, plan)
     print(json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False), flush=True)
     if plan.is_stored:
         _say(f"Stored as {plan.job.kind} {data['data']['id']}.")
@@ -206,7 +233,7 @@ def _only_print(engine: Engine, plan: Plan) -> dict[str, Any]:
     return {**shown, "note": plan.note}
 
 
-def _store(engine: Engine, plan: Plan) -> dict[str, Any]:
+def _store(engine: Engine, plan: Plan, outcome: Outcome) -> dict[str, Any]:
     """The same row, the same writer and the same single transaction as for a job of the API."""
     family_id = plan.job.family_id
     if family_id is None:
@@ -214,22 +241,32 @@ def _store(engine: Engine, plan: Plan) -> dict[str, Any]:
     with _alone(engine):
         writer = OwnerWriter(engine)
         job_id = writer.start_job(family_id, plan.job.kind, plan.job.request, plan.job.sources)
+        name = f"{plan.job.kind} {job_id}"
+
+        def end(status: Literal["failed", "interrupted"], code: str | None = None) -> None:
+            """The commit can be done although `save` did not come back."""
+            if not queue.end(engine, job_id, status, code) and _has_succeeded(engine, job_id):
+                outcome.stored = name
+            outcome.unsure = None
+
         try:
             tick = _ticker(lambda share: queue.report(engine, job_id, share))
             with engine.connect() as connection:
                 reader = _reader(connection, plan)
                 result = plan.load(reader, _as_stored(plan.job.request))(tick)
+            outcome.unsure = name
             if not writer.save(job_id, result):
+                outcome.unsure = None
                 raise Stop
+            outcome.stored = name
         except Stop:
             raise JobError("the job was cancelled, nothing was stored") from None
         except KeyboardInterrupt:
-            if not queue.end(engine, job_id, "interrupted") and _has_succeeded(engine, job_id):
-                raise JobError(f"stopped, but {plan.job.kind} {job_id} was stored") from None
+            end("interrupted")
             raise
         except Exception as error:
             code = getattr(error, "code", None)
-            queue.end(engine, job_id, "failed", code if isinstance(code, str) else "INTERNAL")
+            end("failed", code if isinstance(code, str) else "INTERNAL")
             raise
     with engine.connect() as connection:
         reader = _reader(connection, plan)

@@ -13,12 +13,15 @@ from uuid import uuid4
 
 from fastapi import Request
 from starlette.datastructures import MutableHeaders
+from starlette.requests import ClientDisconnect
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.errors import INTERNAL, ApiError, answer
 
 REQUEST_ID = "X-Request-ID"
 PREFIX = "/api/v1"
+CLIENT_GONE = 499
+"""Only in the log: the client left before the end of its request, so nobody gets an answer."""
 logger = logging.getLogger("app.request")
 
 
@@ -79,6 +82,7 @@ class RequestLog:
         try:
             await self.app(scope, receive, send_with_id)
         finally:
+            status = state.get("status", status)
             fields = {
                 "request_id": request_id,
                 "method": scope["method"],
@@ -112,6 +116,9 @@ class Unexpected:
 
         try:
             await self.app(scope, receive, watched)
+        except ClientDisconnect:  # not a mistake of ours, for example an upload that was cut
+            if not started:
+                scope["state"]["status"] = CLIENT_GONE
         except Exception as error:
             scope["state"]["error"] = kind_and_place(error)
             if not started:
