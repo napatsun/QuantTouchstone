@@ -264,8 +264,10 @@ seed 42, 1,250 วัน, 1,000 กลยุทธ์สุ่ม `Normal(0, 0.0
 - `qts purge` เอา `target_price` ออกจากงานทุกสถานะและนับใน `--dry-run`, งาน `price` ที่รอคิวจบด้วย `INSUFFICIENT_DATA` แม้มีราคาใหม่แล้ว
 - คำสั่งใน `LIMIT_EXCEEDED` รันได้จริงใน shell รวม symbol ที่มีอักขระพิเศษของ shell และของเดโมไม่เปลี่ยนจำนวนแถวของตารางใด
 - `qts backtest run` ที่มี `family_id` ได้แถวใน `jobs`, `backtest_runs` และ `trials` เหมือนที่ worker เขียน, ถูก Ctrl+C, `SIGTERM`, ยกเลิกผ่าน API หรือ error แล้วไม่เหลืออะไรและคืน lock, ฐานที่ไม่ได้ยืนยันแล้วไม่เขียน
+- `qts backtest run` และ `qts audit run` ถูกหยุดหรือเกิด error หลังบันทึก ทั้งตอนจบ commit และตอนแสดงผล: บอกว่าบันทึกแล้วพร้อมชนิดและ `id`
 - `qts purge` รอคำสั่งที่เขียน แต่ไม่รอคำสั่งที่ไม่เขียน และ process ลูกหายหมดหลัง Ctrl+C, `SIGTERM` และ `SIGKILL`
 - Trade Check: ใส่ค่าลับในไฟล์ ชื่อไฟล์ ชื่อคอลัมน์ และชื่อฟิลด์แล้วไม่พบใน response, log, ฐานข้อมูล หรือดิสก์ และหยุดรับเมื่อเกินเพดานแม้ไม่มี `Content-Length`
+- ตัดการเชื่อมต่อกับ uvicorn จริงกลางอัปโหลด: log เป็น `info` สถานะ `499` และไม่มีค่าในไฟล์หรือชื่อไฟล์
 - import-linter ไม่ผ่านถ้าไฟล์ใน `pipelines` นอกจาก `research.py` ใช้ `app.services`
 
 ### ตัวตรวจตัวเลขของ AI
