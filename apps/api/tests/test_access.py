@@ -322,6 +322,7 @@ def test_a_bad_token_never_becomes_the_demo(visitor: TestClient) -> None:
         for name, suffix, body in everything():
             answer = send(visitor, name, suffix, body, NOTHING, headers=sent)
             assert answer.status_code == 401, (case, name)
+            assert answer.headers["Cache-Control"] == "no-store"
             found = answer.json()["error"]
             assert (found["code"], found["details"]) == ("UNAUTHENTICATED", {})
         for url in ("/healthz", "/readyz"):  # these do not read it
@@ -390,6 +391,7 @@ def test_answers_are_as_declared(visitor: TestClient, owner: TestClient) -> None
         assert form.get("$ref") or form.get("type"), name
         Draft202012Validator(form).validate(answer.json())
         checked.add((name, answer.status_code))
+        assert answer.headers.get("Cache-Control") == ("no-store" if V1 in path else None), name
 
     nothing = Ids(999999, str(UUID(int=1)), str(UUID(int=2)))
     for client, word in ((visitor, "dm0"), (owner, "zq")):

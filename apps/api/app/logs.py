@@ -76,7 +76,11 @@ class RequestLog:
             nonlocal status
             if message["type"] == "http.response.start":
                 status = message["status"]
-                MutableHeaders(scope=message)[REQUEST_ID] = request_id
+                headers = MutableHeaders(scope=message)
+                headers[REQUEST_ID] = request_id
+                if scope["path"].startswith(PREFIX):
+                    # One address answers the demo and the owner differently.
+                    headers["Cache-Control"] = "no-store"
             await send(message)
 
         try:
