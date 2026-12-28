@@ -842,6 +842,11 @@ def test_without_keys_or_on_a_server(
 ) -> None:
     monkeypatch.setenv("RUN_MODE", "hosted")
     assert main(command) == 1
+    assert f"{cli.KEYS[0]} must not be set" in "".join(capsys.readouterr())
+    with monkeypatch.context() as without_keys:
+        for name in cli.KEYS:
+            without_keys.delenv(name)
+        assert main(command) == 1
     assert "only for RUN_MODE=local" in "".join(capsys.readouterr())
     monkeypatch.setenv("RUN_MODE", "local")
     monkeypatch.setenv("ALPACA_API_SECRET_KEY", " ")

@@ -224,6 +224,9 @@ def test_only_on_the_computer_of_the_owner(ready: Engine, monkeypatch: pytest.Mo
     before = runs(ready)
     monkeypatch.setenv("RUN_MODE", "hosted")
     assert main(["daily"]) == 1
+    for name in cli.KEYS:
+        monkeypatch.delenv(name)
+    assert main(["daily"]) == 1
     assert runs(ready) == before
 
 

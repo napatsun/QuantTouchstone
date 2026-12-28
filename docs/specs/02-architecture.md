@@ -9,7 +9,7 @@
 | Web, API | `make dev` ผูกกับ `127.0.0.1` เท่านั้น | Vercel, Render |
 | ฐานข้อมูล | Postgres ใน Docker ผูก port แบบ `127.0.0.1:5432:5432` | Neon |
 | งานตามเวลา | `qts daily` สั่งเองหรือตั้งเวลาในเครื่อง | GitHub Actions เฉพาะแหล่งราชการ |
-| ข้อมูลตลาดจริง (Alpaca, Finnhub) | มี เฉพาะ owner | **ไม่มี** ใช้ข้อมูลจำลองและแหล่งราชการ (SEC EDGAR, กระทรวงการคลังสหรัฐ, ECB, Fed) |
+| ข้อมูลตลาดจริง (Alpaca, Finnhub) | มี เฉพาะ owner | **ไม่มี** ใช้ข้อมูลจำลองและแหล่งราชการ (SEC EDGAR, กระทรวงการคลังสหรัฐ, ECB, Fed) ส่วนชื่อหุ้นมาจาก Wikipedia และที่พิมพ์เอง (05 ข้อ 1) |
 | เพดานคำนวณ | คอลัมน์ขวาของข้อ 6 | คอลัมน์ซ้ายของข้อ 6 |
 | ผู้เยี่ยมชม | ใครก็ได้ที่โคลน repo แล้วเปิดเดโม | ทุกคน |
 
@@ -192,7 +192,7 @@ quanttouchstone/
 | `DATABASE_URL` | api, actions | Postgres ใช้รูปแบบ `postgresql+psycopg://` |
 | `API_JWT_SECRET` | web, api | สุ่มอย่างน้อย 32 ไบต์ |
 | `AUTH_SECRET`, `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET` | web | Auth.js |
-| `OWNER_GITHUB_ID` | web, api | เลข ID ไม่ใช่ชื่อผู้ใช้ |
+| `OWNER_GITHUB_ID` | web, api | เลข ID ไม่ใช่ชื่อผู้ใช้ ว่างได้และไม่มีใครเป็น owner ถ้ามีค่าแต่ไม่ใช่ตัวเลข ASCII ล้วน API ไม่เริ่ม ข้อความบอกแค่ชื่อตัวแปร |
 | `WEB_ORIGIN` | api | CORS อนุญาตที่อยู่นี้ที่เดียว (GET, POST, PUT, DELETE) ว่างแล้วไม่อนุญาตใคร มี `*` แล้ว API ไม่เริ่ม |
 | `NEXT_PUBLIC_API_URL` | web | ที่อยู่ API |
 | `ALPACA_API_KEY_ID`, `ALPACA_API_SECRET_KEY` | api, CLI เฉพาะ `local` | ราคาและปันผล ใช้ key ของบัญชี paper อ่านข้อมูลอย่างเดียว |
@@ -221,7 +221,7 @@ quanttouchstone/
 - ไม่ตั้ง `OWNER_GITHUB_ID` หรือค่าของ GitHub OAuth ระบบต้องเปิดเดโมได้ แต่ปฏิเสธการล็อกอินทุกคน ห้ามถือว่าค่าว่างตรงกับใคร
 - รหัสผ่าน Postgres ใน Docker เป็นค่าสำหรับพัฒนาได้ เพราะ port ผูกกับ `127.0.0.1`
 
-**กันข้อมูลจริงขึ้น `hosted`:** ถ้า `RUN_MODE=hosted` แล้วพบ `ALPACA_*` หรือ `FINNHUB_API_KEY` ให้ API, CLI และงานบน Actions ไม่เริ่ม และห้ามใส่ key ของสองเจ้านี้ใน secret ของ Render, Vercel หรือ Actions
+**กันข้อมูลจริงขึ้น `hosted`:** ถ้า `RUN_MODE=hosted` แล้วพบ `ALPACA_*` หรือ `FINNHUB_API_KEY` ให้ API, `qts` ทุกคำสั่ง และงานบน Actions ไม่เริ่ม ตรวจแค่ว่ามีค่าไหม ข้อความบอกชื่อตัวแปรและห้ามพิมพ์ค่า `qts` ใช้กฎนี้กับทุก `RUN_MODE` ที่ไม่ใช่ `local` และห้ามใส่ key ของสองเจ้านี้ใน secret ของ Render, Vercel หรือ Actions
 
 `data/private/` ต้องอยู่ใน `.gitignore` ก่อนเขียนไฟล์แรก และคำสั่งที่เขียนลงโฟลเดอร์นี้ต้องตรวจด้วย `git check-ignore` ถ้าไม่ถูกกันให้หยุด
 

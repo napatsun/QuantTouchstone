@@ -14,6 +14,7 @@ from uuid import UUID, uuid4
 from quanttouchstone.backtest.trials import Trial
 from sqlalchemy import Connection, Engine, text
 
+from app.db.rights import UNKNOWN, check_sources, family_rule, is_hosted, job_rule
 from app.db.trials import DatabaseLedger, trial_row
 from app.db.write import insert, update
 
@@ -79,6 +80,18 @@ class CheckResult:
 type Result = RunResult | AuditResult | CheckResult
 
 
+def _check(sources: Iterable[str], *, is_demo: bool) -> None:
+    """Before anything is written. No source at all is one that nobody knows."""
+    check_sources(tuple(sources) or (UNKNOWN,), is_demo=is_demo)
+
+
+def _sources(result: Result) -> Iterable[str]:
+    found: Iterable[str] = (
+        result.run["sources"] if isinstance(result, RunResult) else result.sources
+    )
+    return found
+
+
 class Writer(Protocol):
     """What both callers can do. Each command is one transaction."""
 
@@ -130,6 +143,7 @@ class DemoWriter:
     def add_job(
         self, family_id: UUID | None, kind: str, request: Mapping[str, Any], sources: Iterable[str]
     ) -> tuple[UUID, float]:
+        _check(sources, is_demo=True)
         job_id = uuid4()
         with self._engine.begin() as connection:
             if family_id is None:
@@ -144,6 +158,7 @@ class DemoWriter:
             return _cancel(connection, job_id, "demo", self._session)
 
     def save(self, job_id: UUID, result: Result) -> bool:
+        _check(_sources(result), is_demo=True)
         values: dict[str, Any]
         if isinstance(result, CheckResult):
             values = {"result": result.content, "sources": list(result.sources)}
@@ -231,6 +246,7 @@ class OwnerWriter:
     def add_job(
         self, family_id: UUID | None, kind: str, request: Mapping[str, Any], sources: Iterable[str]
     ) -> tuple[UUID, float]:
+        _check(sources, is_demo=False)
         job_id = uuid4()
         with self._engine.begin() as connection:
             self._need_open(connection, family_id)
@@ -245,6 +261,7 @@ class OwnerWriter:
         The caller holds the lock of the worker, so no other job runs. If the computer loses its
         power, the next one who takes the lock finds this row and ends it, like every other.
         """
+        _check(sources, is_demo=False)
         job_id = uuid4()
         with self._engine.begin() as connection:
             self._need_open(connection, family_id)
@@ -275,6 +292,7 @@ class OwnerWriter:
 
     def save(self, job_id: UUID, result: Result) -> bool:
         """A run and a report have the id of the job, so `jobs.result` stays empty for them."""
+        _check(_sources(result), is_demo=False)
         with self._engine.begin() as connection:
             if isinstance(result, CheckResult):
                 values = {"result": result.content, "sources": list(result.sources)}
@@ -293,9 +311,11 @@ class OwnerWriter:
             return True
 
     def _family(self, connection: Connection, family_id: UUID) -> tuple[int, bool]:
+        rule = family_rule("id") if is_hosted() else "true"  # not one that `Reader` hides
         row = connection.execute(
             text(
-                "SELECT external_trials, is_hidden FROM strategy_families WHERE id = :id FOR UPDATE"
+                "SELECT external_trials, is_hidden FROM strategy_families "  # noqa: S608 - constants
+                f"WHERE id = :id AND {rule} FOR UPDATE"
             ),
             {"id": family_id},
         ).one_or_none()
@@ -329,6 +349,7 @@ def _enqueue(connection: Connection, row: Mapping[str, Any]) -> float:
 
 
 def _cancel(connection: Connection, job_id: UUID, scope: str, session: str | None) -> bool:
+    rule = job_rule() if is_hosted() and scope == "owner" else "true"
     return bool(
         update(
             connection,
@@ -336,7 +357,7 @@ def _cancel(connection: Connection, job_id: UUID, scope: str, session: str | Non
             {"status": "cancelled", "finished_at": _now(connection)},
             "id = %(id)s AND scope = %(scope)s AND session_id IS NOT DISTINCT FROM %(session)s "
             "AND status IN ('queued', 'running') "
-            "AND (expires_at IS NULL OR expires_at > clock_timestamp())",
+            f"AND (expires_at IS NULL OR expires_at > clock_timestamp()) AND {rule}",
             id=job_id,
             scope=scope,
             session=session,

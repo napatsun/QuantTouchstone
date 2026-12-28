@@ -6,9 +6,9 @@ from typing import Any
 
 from app.db.days import is_stale
 from app.db.read import Reader
+from app.db.rights import UNKNOWN, check_sources
 from app.schemas import Freshness, Meta, WarningItem
 
-UNKNOWN = "unknown"
 NO_VALUE = "NO_VALUE"
 NO_PRICE = "NO_PRICE"
 
@@ -38,8 +38,11 @@ def meta(
     fresh: Freshness | None = None,
     warnings: Iterable[WarningItem] = (),
 ) -> Meta:
+    """Also stops an answer that has a forbidden source, if a filter was forgotten."""
+    named = sorted(sources)
+    check_sources(named, is_demo=is_demo)
     return Meta(
-        sources=sorted(sources),
+        sources=named,
         as_of=as_of,
         freshness=fresh,
         is_demo=is_demo,

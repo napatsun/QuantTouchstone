@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from app.db.engine import get_engine
+from app.db.rights import market_key
 from quanttouchstone.audit.calibration import FULL, Settings, calibrate, markdown
 from quanttouchstone.synthetic import DEFAULT_SEED
 
@@ -29,6 +30,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if arguments.run is None:
         parser.print_help()
         return 0
+    if name := market_key(os.environ):
+        print(f"qts: {name} must not be set when RUN_MODE is not local", file=sys.stderr)
+        return 1
     result: int = arguments.run(arguments)
     return result
 
