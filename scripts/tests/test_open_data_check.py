@@ -1,48 +1,16 @@
 """All values are made up. Nothing here uses the network."""
 
 from datetime import date
-from pathlib import Path
 
 import httpx2 as httpx
 import pytest
 from spikes import open_data_check as check
 
-TODAY = date(2026, 12, 22)
-
-
-def facts(end: str) -> check.Json:
-    names = [name for group in check.CONCEPTS.values() for name in group[:1]]
-    return {"facts": {"us-gaap": {name: {"units": {"USD": [{"end": end}]}} for name in names}}}
-
-
-def test_sec_matches_symbols_and_finds_old_facts(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    reference = tmp_path / "list.csv"
-    reference.write_text("symbol,valid_to\nAAA,\nBB.B,\nCCC,\nOLD,2026-12-20\n")
-    monkeypatch.setattr(check, "REFERENCE", reference)
-    monkeypatch.setattr(check, "SAMPLE", ("AAA", "BB.B", "CCC"))
-    tickers = {"0": {"ticker": "AAA", "cik_str": 1}, "1": {"ticker": "BB-B", "cik_str": 2}}
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        assert request.headers["User-Agent"] == "tester"
-        if request.url.path.endswith("company_tickers.json"):
-            return httpx.Response(200, json=tickers)
-        assert "/CIK000000000" in request.url.path
-        new = request.url.path.endswith("1.json")
-        return httpx.Response(200, json=facts("2026-09-30" if new else "2020-09-30"))
-
-    found = check.sec(check.make_get("tester", httpx.MockTransport(handler)), TODAY)
-    assert (found["symbols"], found["with_cik"], found["without_cik"]) == (3, 2, ["CCC"])
-    assert found["companies"]["AAA"] == "all"
-    assert "missing or old: eps" in found["companies"]["BB.B"]
-    assert found["companies"]["CCC"] == "no CIK"
-
 
 def test_a_refusal_stops() -> None:
     get = check.make_get("tester", httpx.MockTransport(lambda _: httpx.Response(403)))
     with pytest.raises(SystemExit, match="status 403"):
-        get(check.SEC_TICKERS)
+        get(check.FED)
 
 
 def test_treasury_needs_both_rates() -> None:

@@ -15,7 +15,7 @@ def test_shows_help(capsys: pytest.CaptureFixture[str]) -> None:
     assert "usage: qts" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("arguments", [["daily"], ["calibration"]])
+@pytest.mark.parametrize("arguments", [["hourly"], ["calibration"]])
 def test_unknown_command_fails(arguments: list[str]) -> None:
     with pytest.raises(SystemExit) as error:
         main(arguments)
@@ -69,6 +69,20 @@ def test_calibration(
     fewer = ["--random-markets", "5", "--trend-markets", "4", "--look-ahead-markets", "3"]
     assert main([*command, *fewer, "--processes", "9"]) == 0
     assert asked[-1][0] == Settings(5, 4, 3)
+
+
+@pytest.mark.parametrize("name", ["ALPACA_API_SECRET_KEY", "FINNHUB_API_KEY"])
+@pytest.mark.parametrize("mode", ["hosted", "x"])
+def test_no_command_starts_on_a_server_with_a_key_of_market_data(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], name: str, mode: str
+) -> None:
+    monkeypatch.setenv("RUN_MODE", mode)
+    monkeypatch.setenv(name, "hidden-value")
+    monkeypatch.setenv("DATABASE_URL", "hidden-address")
+    for words in (["status"], ["demo", "build"], ["daily"], ["purge", "--source", "alpaca"]):
+        assert main(words) == 1
+        shown = "".join(capsys.readouterr())
+        assert name in shown and "hidden" not in shown
 
 
 def test_calibration_with_wrong_input(tmp_path: Path) -> None:

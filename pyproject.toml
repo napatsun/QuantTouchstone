@@ -5,7 +5,11 @@ name = "quanttouchstone-pipelines"
 version = "0.1.0"
 description = "QuantTouchstone scheduled jobs and the qts command"
 requires-python = ">=3.15"
-dependencies = []
+dependencies = [
+    "httpx2>=2.18.1",
+    "quanttouchstone",
+    "quanttouchstone-api", # app.db, and more only for one file: checked by import-linter
+]
 
 [project.scripts]
 qts = "pipelines.cli:main"
@@ -16,10 +20,9 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "exchange-calendars>=4.13.4",
-    "httpx2>=2.18.1",
     "hypothesis>=6.177.3",
     "import-linter>=2.18",
+    "jsonschema>=4.25",
     "mypy>=2.5.0",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
@@ -37,6 +40,10 @@ yfinance = [
 
 [tool.uv.workspace]
 members = ["apps/api", "packages/quanttouchstone"]
+
+[tool.uv.sources]
+quanttouchstone = { workspace = true }
+quanttouchstone-api = { workspace = true }
 
 [tool.uv.build-backend]
 module-name = "pipelines"
@@ -62,13 +69,15 @@ extend-exclude = ["docs"] # code samples in the specs
 select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
-"**/tests/**" = ["S101", "S105", "S603"]
+"**/tests/**" = ["S101", "S105", "S603", "S608"]
+"conftest.py" = ["S101", "S603", "S608"]
 "scripts/dev.py" = ["S603", "S607"] # starts fixed local commands only
+"scripts/with_test_database.py" = ["S603", "S607"] # the same, and the command of the Makefile
 
 [tool.mypy]
 strict = true
 mypy_path = "scripts:apps/api:packages/quanttouchstone/src"
-files = ["apps/api/app", "packages/quanttouchstone/src", "pipelines", "scripts"]
+files = ["apps/api/app", "packages/quanttouchstone/src", "pipelines", "scripts", "db/migrations"]
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
@@ -134,3 +143,41 @@ name = "montecarlo must not know the audit"
 type = "forbidden"
 source_modules = ["quanttouchstone.montecarlo"]
 forbidden_modules = ["quanttouchstone.audit"]
+
+# `qts backtest`, `audit` and `mc` must give the same results as the API, so their one file uses the
+# services of the API too.
+[[tool.importlinter.contracts]]
+name = "pipelines may use app.db and, only in pipelines.research, the services of the API"
+type = "forbidden"
+source_modules = ["pipelines"]
+forbidden_modules = ["app"]
+ignored_imports = [
+    "pipelines.** -> app.db",
+    "pipelines.** -> app.db.**",
+    "pipelines.research -> app.errors",
+    "pipelines.research -> app.schemas",
+    "pipelines.research -> app.services",
+    "pipelines.research -> app.services.*",
+    "pipelines.research -> app.worker",
+]
+unmatched_ignored_imports_alerting = "none"
+
+# `exhaustive`: a new module of the API must be added here, so it cannot escape the rule.
+[[tool.importlinter.contracts]]
+name = "app.db must not know the rest of the API"
+type = "layers"
+containers = ["app"]
+layers = [
+    "main : worker : startup : routers : services : auth : llm : errors : limits : logs : schemas",
+    "db",
+]
+exhaustive = true
+
+# `Reader` keeps the demo and the real data apart, so a route must not open its own connection.
+[[tool.importlinter.contracts]]
+name = "routes use the database through the reader and the writer of app.auth.access"
+type = "forbidden"
+source_modules = ["app.routers", "app.services"]
+forbidden_modules = ["app.db.engine"]
+ignored_imports = ["app.routers.health -> app.db.engine"]
+allow_indirect_imports = true
