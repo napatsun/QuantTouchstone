@@ -9,5 +9,17 @@ export default function config(phase: string): NextConfig {
     checkEnvironment(process.env);
   }
   // Do not let `next dev` write an AGENTS.md into the repo.
-  return { agentRules: false, experimental: { agentUpgrade: false } };
+  return {
+    agentRules: false,
+    experimental: { agentUpgrade: false },
+    // `next dev` writes whole addresses, and the one that GitHub calls has the code of the login.
+    logging: { incomingRequests: { ignore: [/^\/api\/auth\//] } },
+    headers: async () => [
+      {
+        source: "/:path*",
+        // The rest of the policy comes with the pages of issue #26 (spec 11, section 4).
+        headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'none'" }],
+      },
+    ],
+  };
 }
