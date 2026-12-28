@@ -248,5 +248,26 @@
     "notes": {
       "daily_results": "The file has {trades, number} trades that closed on {days, number} days. Luck and drawdown use the total result of each day, because trades that close on the same day often move together. Counting every trade on its own would make the evidence look stronger than it is. Concentration and costs still use single trades."
     }
+  },
+  "login": {
+    "title": "Owner",
+    "demo": "The demo works without signing in. Its data is simulated.",
+    "sign_in": "Sign in with GitHub",
+    "sign_out": "Sign out",
+    "retry": "Try again",
+    "unavailable": "Signing in is not available, because GitHub is not set up yet. The README shows how.",
+    "status": {
+      "checking": "Checking the status",
+      "signed_out": "Not signed in",
+      "accepted": "Signed in, and the API accepts you as the owner",
+      "refused": "Signed in, but the API does not accept it. Check that the web and the API have the same API_JWT_SECRET and OWNER_GITHUB_ID.",
+      "unreachable": "The status is not known. Check that the API is running.",
+      "sign_out_failed": "Signing out did not work. Try again."
+    },
+    "errors": {
+      "AccessDenied": "This GitHub account is not the owner. If it should be, check OWNER_GITHUB_ID as the README says.",
+      "OAuthCallbackError": "GitHub did not allow the sign-in. It was cancelled, or the callback URL is not the one in the README.",
+      "other": "Signing in did not work. Try again. If it still fails, see the README."
+    }
   }
 }

@@ -10,6 +10,9 @@ Base path `/api/v1` เป็น JSON, FastAPI สร้าง OpenAPI และ
 | owner | `Authorization: Bearer <JWT>` | ข้อมูลจริงเท่านั้น ใน `local` ทุกแหล่ง ส่วน `hosted` เฉพาะแหล่งที่อนุญาตข้างล่าง ข้อมูลจำลองดูผ่านโหมดเดโม AI ใช้ขอบเขตตาม 08 ข้อ 5 |
 
 - Next.js route `GET /api/token` ตรวจ session แล้วออก JWT HS256 อายุ 10 นาที claims: `sub` (GitHub ID), `role=owner`, `iss`, `aud`, `exp`
+  - ตอบ `{"token", "seconds"}` เทียบเลข ID ใน session กับ `OWNER_GITHUB_ID` ทุกครั้ง ไม่มี session, หมดอายุ หรือเลขไม่ตรงได้ `401` เหมือนกัน
+  - ทุกคำตอบเป็น `Cache-Control: no-store` ไม่มี CORS และไม่เขียน cookie
+  - หน้าเว็บขอ token ใหม่ก่อนหมดอายุ 1 นาที ถ้า API ตอบ `401` ให้ขอใหม่และลองซ้ำได้ครั้งเดียว
 - API ตรวจลายเซ็น, `iss`, `aud`, `exp` แล้วตรวจสิทธิ์ว่า `role=owner` และ `sub == OWNER_GITHUB_ID`
 - **ค่าคงที่ในโค้ด:** `iss` คือ `quanttouchstone-web` และ `aud` คือ `quanttouchstone-api` เป็นข้อความเดียว ไม่ใช่รายการ รับเฉพาะ HS256 ไม่ยอมให้เวลาคลาดเคลื่อน และต้องมีครบทั้ง `sub`, `role`, `iss`, `aud`, `exp` ขาดตัวใดได้ `401`
 - ส่ง `Authorization` ได้ค่าเดียวในรูป `Bearer <JWT>` แบบอื่นรวมค่าว่างได้ `401` คำตอบ `401` และ `403` ไม่บอกว่าผิดตรงไหน
@@ -17,6 +20,7 @@ Base path `/api/v1` เป็น JSON, FastAPI สร้าง OpenAPI และ
 - **401 กับ 403:** ไม่มี token หรือ token ใช้ไม่ได้ = `401`, token ถูกต้องแต่ `role` ไม่ใช่ owner หรือ `sub` ไม่ตรง = `403 OWNER_ONLY`
 - บทบาท `member` (ผู้ล็อกอินที่ไม่ใช่ owner) เป็นงานเฟส D ใน v1 ทุก token ที่ไม่ใช่ owner ได้ `403`
 - token ผิดหรือหมดอายุตอบ `401` **ห้ามลดสิทธิ์เป็นเดโมเงียบๆ**
+- ทุกคำตอบใต้ `/api/v1` รวมกรณีผิดพลาด มี `Cache-Control: no-store` เพราะที่อยู่เดียวกันตอบเดโมกับ owner ไม่เหมือนกัน
 - ไม่มีสวิตช์หรือทางลัดให้เห็นข้อมูลจริงโดยไม่มี token
 - `/healthz` และ `/readyz` ไม่อ่าน token
 - endpoint อ่านไม่ส่ง `X-Demo-Session` ก็ได้ แต่นับเพดานรวมกันทุกคนที่ไม่ส่ง ส่งมาแต่ไม่ใช่ UUID ตอบ `400` ส่วนการเขียนทุกอย่างและ `POST /backtests/preview` ต้องส่ง ไม่เช่นนั้นตอบ `400` รายการของเดโมที่ไม่ส่งว่างเปล่า

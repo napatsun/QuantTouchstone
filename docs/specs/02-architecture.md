@@ -57,7 +57,7 @@
 | ตาราง | TanStack Table + Virtual | |
 | ดึงข้อมูล | TanStack Query | |
 | ภาษา/ธีม | next-intl, next-themes | |
-| ล็อกอิน | Auth.js + GitHub | จำกัดด้วย GitHub user ID |
+| ล็อกอิน | Auth.js (`@auth/core`) + GitHub, `jose` | จำกัดด้วย GitHub user ID pin เวอร์ชันตรงตัว ตัวเชื่อมกับ Next.js เขียนเองใน `lib/login/server.ts` |
 | API | FastAPI, Pydantic, SQLAlchemy, Alembic | driver ฐานข้อมูลคือ psycopg 3 |
 | คำนวณ | NumPy, pandas, SciPy, statsmodels, arch, scikit-learn | โหลดเฉพาะเมื่อใช้ |
 | ปฏิทินตลาด | exchange_calendars + override เอง | |
@@ -191,9 +191,9 @@ quanttouchstone/
 | `RUN_MODE` | web, api | `local` หรือ `hosted` |
 | `DATABASE_URL` | api, actions | Postgres ใช้รูปแบบ `postgresql+psycopg://` |
 | `API_JWT_SECRET` | web, api | สุ่มอย่างน้อย 32 ไบต์ |
-| `AUTH_SECRET`, `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET` | web | Auth.js |
-| `OWNER_GITHUB_ID` | web, api | เลข ID ไม่ใช่ชื่อผู้ใช้ ว่างได้และไม่มีใครเป็น owner ถ้ามีค่าแต่ไม่ใช่ตัวเลข ASCII ล้วน API ไม่เริ่ม ข้อความบอกแค่ชื่อตัวแปร |
-| `WEB_ORIGIN` | api | CORS อนุญาตที่อยู่นี้ที่เดียว (GET, POST, PUT, DELETE) ว่างแล้วไม่อนุญาตใคร มี `*` แล้ว API ไม่เริ่ม |
+| `AUTH_SECRET`, `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET` | web | Auth.js วิธีสร้างสองตัวหลังอยู่ใน README |
+| `OWNER_GITHUB_ID` | web, api | เลข ID ไม่ใช่ชื่อผู้ใช้ ว่างได้และไม่มีใครเป็น owner ถ้ามีค่าแต่ไม่ใช่ตัวเลข ASCII ล้วน เว็บและ API ไม่เริ่ม ข้อความบอกแค่ชื่อตัวแปร |
+| `WEB_ORIGIN` | web, api | ที่อยู่ของเว็บ ไม่มี path และไม่มี `/` ท้าย **api:** CORS อนุญาตที่อยู่นี้ที่เดียว (GET, POST, PUT, DELETE) ว่างแล้วไม่อนุญาตใคร มี `*` แล้ว API ไม่เริ่ม **web:** ที่อยู่ที่ GitHub ส่งกลับมา ใน `local` ว่างแล้วล็อกอินไม่ได้แต่เดโมใช้ได้ ใน `hosted` ต้องเป็น `https` ผิดรูปแบบแล้วเว็บไม่เริ่ม |
 | `NEXT_PUBLIC_API_URL` | web | ที่อยู่ API |
 | `ALPACA_API_KEY_ID`, `ALPACA_API_SECRET_KEY` | api, CLI เฉพาะ `local` | ราคาและปันผล ใช้ key ของบัญชี paper อ่านข้อมูลอย่างเดียว |
 | `FINNHUB_API_KEY` | api, CLI เฉพาะ `local` | quote, ข่าว และวันประกาศงบของหุ้นสหรัฐ |
@@ -218,10 +218,11 @@ quanttouchstone/
 - `make dev` สร้าง `.env` จาก `.env.example` ถ้ายังไม่มี แล้วสุ่มค่าอย่างน้อย 32 ไบต์ใส่ `API_JWT_SECRET` และ `AUTH_SECRET` ที่ว่างอยู่ ห้ามเขียนทับค่าที่มีแล้ว และห้ามพิมพ์ค่าออกจอ
 - `.env.example` เว้นช่อง secret ว่าง ห้ามใส่ค่าตั้งต้น เพราะ repo เป็นสาธารณะ ใครรู้ค่าก็ปลอม token ของ owner ได้
 - web และ API ไม่ยอมเริ่มถ้า secret ที่ต้องใช้ว่างหรือสั้นกว่า 32 ไบต์ ทั้งสองโหมด ส่วน `VISITOR_TICKET_SECRET` และ `VISITOR_HASH_SECRET` บังคับเฉพาะ `hosted`
+- เว็บและ API ตัดช่องว่างหัวท้ายของ `API_JWT_SECRET` และ `OWNER_GITHUB_ID` ก่อนใช้ เพื่อให้สองฝั่งใช้ค่าเดียวกัน
 - ไม่ตั้ง `OWNER_GITHUB_ID` หรือค่าของ GitHub OAuth ระบบต้องเปิดเดโมได้ แต่ปฏิเสธการล็อกอินทุกคน ห้ามถือว่าค่าว่างตรงกับใคร
 - รหัสผ่าน Postgres ใน Docker เป็นค่าสำหรับพัฒนาได้ เพราะ port ผูกกับ `127.0.0.1`
 
-**กันข้อมูลจริงขึ้น `hosted`:** ถ้า `RUN_MODE=hosted` แล้วพบ `ALPACA_*` หรือ `FINNHUB_API_KEY` ให้ API, `qts` ทุกคำสั่ง และงานบน Actions ไม่เริ่ม ตรวจแค่ว่ามีค่าไหม ข้อความบอกชื่อตัวแปรและห้ามพิมพ์ค่า `qts` ใช้กฎนี้กับทุก `RUN_MODE` ที่ไม่ใช่ `local` และห้ามใส่ key ของสองเจ้านี้ใน secret ของ Render, Vercel หรือ Actions
+**กันข้อมูลจริงขึ้น `hosted`:** ถ้า `RUN_MODE=hosted` แล้วพบ `ALPACA_*` หรือ `FINNHUB_API_KEY` ให้ API, เว็บ, `qts` ทุกคำสั่ง และงานบน Actions ไม่เริ่ม ตรวจแค่ว่ามีค่าไหม ข้อความบอกชื่อตัวแปรและห้ามพิมพ์ค่า `qts` ใช้กฎนี้กับทุก `RUN_MODE` ที่ไม่ใช่ `local` และห้ามใส่ key ของสองเจ้านี้ใน secret ของ Render, Vercel หรือ Actions
 
 `data/private/` ต้องอยู่ใน `.gitignore` ก่อนเขียนไฟล์แรก และคำสั่งที่เขียนลงโฟลเดอร์นี้ต้องตรวจด้วย `git check-ignore` ถ้าไม่ถูกกันให้หยุด
 
