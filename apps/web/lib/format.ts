@@ -1,0 +1,52 @@
+/** Dates and numbers as in spec 09, section 8. A value that is missing is `NoValue`, not a number. */
+
+import type { Language } from "../i18n/languages";
+
+const LOCALES: Record<Language, string> = { th: "th-TH-u-ca-gregory-nu-latn", en: "en-US" };
+
+/** 22 ธ.ค. 2026 or 22 Dec 2026, always of the Gregorian calendar. */
+function day(when: Date, language: Language, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat(LOCALES[language], {
+    ...({ day: "numeric", month: "short", year: "numeric" } as const),
+    timeZone,
+  }).formatToParts(when);
+  const part = (type: string) => parts.find((one) => one.type === type)?.value ?? "";
+  return `${part("day")} ${part("month")} ${part("year")}`;
+}
+
+/** Of a day without a time, like `as_of`: the same day in every time zone. */
+export const formatDate = (date: string, language: Language): string =>
+  day(new Date(`${date}T00:00:00Z`), language, "UTC");
+
+/** 21:30 น. or 21:30 ICT: the time in Thailand, wherever the browser is. */
+export function formatTime(instant: string, language: Language): string {
+  const time = new Intl.DateTimeFormat("en-GB", {
+    ...({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" } as const),
+    timeZone: "Asia/Bangkok",
+  }).format(new Date(instant));
+  return `${time} ${language === "th" ? "น." : "ICT"}`;
+}
+
+export const formatDateTime = (instant: string, language: Language): string =>
+  `${day(new Date(instant), language, "Asia/Bangkok")} ${formatTime(instant, language)}`;
+
+function number(value: number, digits: number, more: Intl.NumberFormatOptions = {}): string {
+  const text = new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    signDisplay: "negative", // no minus before a zero
+    ...more,
+  }).format(value);
+  return text.replace("-", "−");
+}
+
+/** +1.25% of 0.0125, which is how the API sends it. */
+export const formatChange = (share: number): string =>
+  number(share, 2, { style: "percent", signDisplay: "exceptZero" });
+
+export const formatPrice = (price: number): string =>
+  number(price, price !== 0 && Math.abs(price) < 1 ? 4 : 2);
+
+export const formatSharpe = (sharpe: number): string => number(sharpe, 2);
+
+export const formatPValue = (p: number): string => (p < 0.001 ? "< 0.001" : number(p, 3));

@@ -5,17 +5,23 @@ import { useTranslations } from "next-intl";
 import { Popover } from "radix-ui";
 import { type ReactNode, useEffect, useSyncExternalStore } from "react";
 
+import { choice } from "../lib/api/choice";
 import { session } from "../lib/login/session";
+import { Button } from "./button";
+import { Choices } from "./choice";
 import { Chevron, PANEL, TRIGGER } from "./menu";
 
-const BUTTON = "min-h-11 rounded-control px-4 font-bold";
 const PROBLEMS = ["refused", "unreachable", "sign_out_failed"];
+
+const useLogin = () => ({
+  status: useSyncExternalStore(session.subscribe, session.status, () => "checking" as const),
+  isOpen: useSyncExternalStore(session.subscribe, session.isLoginOpen, () => false),
+});
 
 /** The state of the login and nothing else: no data of the market is asked for or shown here. */
 export function Account() {
   const t = useTranslations("login");
-  const status = useSyncExternalStore(session.subscribe, session.status, () => "checking" as const);
-  const isOpen = useSyncExternalStore(session.subscribe, session.isLoginOpen, () => false);
+  const { status, isOpen } = useLogin();
   useEffect(() => session.start(), []);
 
   if (status === "checking") {
@@ -25,7 +31,7 @@ export function Account() {
       </button>
     );
   }
-  if (status === "signed_out") {
+  if (status === "signed_out" || status === "expired") {
     return isOpen ? (
       <button type="button" className={TRIGGER} onClick={() => void session.signIn()}>
         {t("short")}
@@ -33,8 +39,7 @@ export function Account() {
       </button>
     ) : (
       <Panel trigger={t("short")}>
-        <p>{t("unavailable")}</p>
-        <p className="mt-2 text-muted">{t("demo")}</p>
+        <AccountDetails />
       </Panel>
     );
   }
@@ -55,29 +60,53 @@ export function Account() {
           </>
         }
       >
-        <p>{t(`status.${status}`)}</p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {status === "unreachable" && (
-            <button
-              type="button"
-              className={`${BUTTON} bg-primary text-on-primary`}
-              onClick={() => void session.check()}
-            >
-              {t("retry")}
-            </button>
-          )}
-          <button
-            type="button"
-            className={`${BUTTON} border border-control`}
-            onClick={() => void session.signOut()}
-          >
-            {t("sign_out")}
-          </button>
-        </div>
+        <AccountDetails />
       </Panel>
       <span role="status" className="sr-only">
         {isProblem && t(`status.${status}`)}
       </span>
+    </>
+  );
+}
+
+/** What the login is, and what can be done about it. In the panel of the top bar and in /settings. */
+export function AccountDetails() {
+  const t = useTranslations("login");
+  const { status, isOpen } = useLogin();
+  const chosen = useSyncExternalStore(choice.subscribe, choice.now, () => "mine" as const);
+  const isOut = status === "signed_out" || status === "expired";
+  const hasChoice = status === "accepted" || status === "refused" || status === "unreachable";
+  return (
+    <>
+      <p>{t(isOut && !isOpen ? "unavailable" : `status.${status}`)}</p>
+      {isOut && <p className="mt-2 text-muted">{t("demo")}</p>}
+      {hasChoice && (
+        <div className="mt-4">
+          <Choices
+            legend={t("view.label")}
+            value={chosen}
+            onChoose={choice.choose}
+            choices={(["mine", "demo"] as const).map((value) => ({ value, text: t(`view.${value}`) }))}
+          />
+        </div>
+      )}
+      <div className="mt-4 flex flex-wrap gap-2 empty:hidden">
+        {status === "unreachable" && (
+          <Button kind="work" onClick={() => void session.check()}>
+            {t("retry")}
+          </Button>
+        )}
+        {isOut && isOpen && (
+          <Button kind="work" onClick={() => void session.signIn()}>
+            {t("short")} {t("with_github")}
+          </Button>
+        )}
+        {!isOut && status !== "checking" && (
+          <Button kind="other" onClick={() => void session.signOut()}>
+            {t("sign_out")}
+          </Button>
+        )}
+      </div>
     </>
   );
 }
@@ -93,6 +122,7 @@ function Panel(props: { trigger: ReactNode; isOpenFirst?: boolean; children: Rea
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
+          aria-label={useTranslations("login")("account")}
           align="end"
           sideOffset={4}
           collisionPadding={16}

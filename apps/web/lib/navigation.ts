@@ -2,7 +2,13 @@
  * The pages of the menu (spec 09, sections 4 and 5). Set `isReady` in the change that adds a page:
  * its link, its tab and the menu of its group follow from it.
  */
-export type Page = { name: PageName; path: string; isReady: boolean };
+export type Page = {
+  name: PageName;
+  path: string;
+  isReady: boolean;
+  /** It shows what the visitor brought, like a file of their own trades, and nothing simulated. */
+  hidesDemoStrip?: true;
+};
 export type Group = { name: GroupName; pages: [Page, ...Page[]] };
 export type GroupName = "markets" | "lab" | "portfolio" | "assistant" | "tools";
 type PageName =
@@ -26,7 +32,7 @@ export const GROUPS: Group[] = [
     pages: [
       { name: "check", path: "/check", isReady: false },
       { name: "status", path: "/status", isReady: false },
-      { name: "settings", path: "/settings", isReady: false },
+      { name: "settings", path: "/settings", isReady: true },
     ],
   },
 ];
@@ -40,6 +46,9 @@ export const groupPath = ({ pages }: Group): string => (readyPages(pages)[0] ?? 
 
 export const isUnder = (path: string, page: string): boolean =>
   path === page || path.startsWith(`${page}/`);
+
+export const hidesDemoStrip = (path: string, groups = GROUPS): boolean =>
+  groups.some(({ pages }) => pages.some((page) => page.hidesDemoStrip && isUnder(path, page.path)));
 
 export const groupOf = (path: string, groups = GROUPS): Group | undefined =>
   groups.find(({ pages }) => pages.some((page) => isUnder(path, page.path)));

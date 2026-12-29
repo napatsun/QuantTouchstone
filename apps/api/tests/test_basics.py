@@ -4,9 +4,10 @@ import json
 import logging
 import re
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
-from app.errors import ApiError
+from app.errors import STATUS, ApiError
 from app.limits import Limiter
 from app.logs import JsonLines
 from app.startup import StartupError, check_environment
@@ -189,3 +190,16 @@ def test_only_our_web_may_ask(no_database: TestClient) -> None:
     assert no_database.options(STRATEGIES, headers={"Origin": ours, **patch}).status_code == 400
     with pytest.raises(StartupError, match="WEB_ORIGIN"):
         check_environment({"API_JWT_SECRET": "x" * 32, "WEB_ORIGIN": "*"})
+
+
+@pytest.mark.parametrize("language", ["th", "en"])
+def test_every_code_has_a_text_in_the_web(language: str) -> None:
+    root = Path(__file__).parents[3]
+    # A failed job can also have a code of the calculations.
+    code = re.compile(r'BacktestError\(\s*"([A-Z_]+)"')
+    sources = [*root.glob("packages/*/src/**/*.py"), *root.glob("apps/api/app/**/*.py")]
+    of_jobs = {one for source in sources for one in code.findall(source.read_text("utf-8"))}
+    assert "RF_REQUIRED" in of_jobs and of_jobs <= STATUS.keys()
+    messages = json.loads((root / f"apps/web/messages/{language}.json").read_text("utf-8"))
+    assert messages["errors"].keys() == {code.lower() for code in STATUS}
+    assert all(text.strip() for text in messages["errors"].values())

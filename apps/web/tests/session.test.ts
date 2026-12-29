@@ -180,7 +180,30 @@ it("notices a session that ended elsewhere when the tab is opened again", async 
   await become(session, "accepted");
   answers["/api/token"] = () => new Response(null, { status: 401 });
   document.dispatchEvent(new Event("visibilitychange"));
-  await become(session, "signed_out");
+  await become(session, "expired");
+  await session.check(); // still so, until somebody goes on
+  expect(session.status()).toBe("expired");
+  session.acceptEnd();
+  await session.check();
+  expect(session.status()).toBe("signed_out");
+});
+
+it("notices while it asks for data that the session ended", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const { session } = open();
+  await become(session, "accepted");
+  answers["/api/token"] = () => new Response(null, { status: 401 });
+  vi.setSystemTime(Date.now() + 600_000);
+  expect(await session.askApi("/api/v1/strategies")).toBeNull();
+  expect(session.status()).toBe("expired");
+});
+
+it.each(["/api/token", API])("is not expired when %s cannot be reached", async (url) => {
+  const { session } = open();
+  await become(session, "accepted");
+  answers[url] = () => Promise.reject(new TypeError("offline"));
+  document.dispatchEvent(new Event("visibilitychange"));
+  await become(session, "unreachable");
 });
 
 it.each(["/api/token", API])("drops a late answer of %s after signing out", async (url) => {

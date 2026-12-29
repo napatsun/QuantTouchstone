@@ -7,6 +7,9 @@ import { fileURLToPath } from "node:url";
 
 const hash = (script) => `sha256-${createHash("sha256").update(script).digest("base64")}`;
 
+/** What tells the scripts that are the same on every page from the content of a page. */
+const SHARED = { theme: "prefers-color-scheme", colors: "dataset.colors" };
+
 /** The contents of the inline scripts of a page. */
 export function inlineScripts(html, page) {
   const tags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
@@ -28,7 +31,7 @@ export function findHashes(folder) {
     throw new Error(`${names}: would keep pages with an old nonce. Make it dynamic or fully static`);
   }
   const pages = {};
-  const themes = new Set();
+  const shared = Object.fromEntries(Object.keys(SHARED).map((name) => [name, new Set()]));
   for (const [page, { initialRevalidateSeconds }] of Object.entries(routes)) {
     const file = `server/app${page === "/" ? "/index" : page}.html`;
     if (!existsSync(path.join(folder, file))) {
@@ -41,19 +44,25 @@ export function findHashes(folder) {
     pages[page] = [...new Set(scripts.map(hash))];
     if (/^\/(th|en)(\/|$)/.test(page)) {
       // The others are the content of the page as data, which Next.js pushes to `__next_f`.
-      const theme = scripts.filter(
-        (script) => script.includes("prefers-color-scheme") && !script.includes("__next_f"),
-      );
-      if (theme.length !== 1) {
-        throw new Error(`${page}: has ${theme.length} scripts of the theme instead of 1`);
+      const own = scripts.filter((script) => !script.includes("__next_f"));
+      for (const [name, mark] of Object.entries(SHARED)) {
+        const found = own.filter((script) => script.includes(mark));
+        if (found.length !== 1) {
+          throw new Error(`${page}: has ${found.length} scripts of the ${name} instead of 1`);
+        }
+        shared[name].add(hash(found[0]));
       }
-      themes.add(hash(theme[0]));
     }
   }
-  if (pages["/th"] === undefined || pages["/en"] === undefined || themes.size !== 1) {
-    throw new Error("the first page is not static, or the script of the theme is not always the same");
+  if (pages["/th"] === undefined || pages["/en"] === undefined) {
+    throw new Error("the first page is not static");
   }
-  return { shared: [...themes], pages };
+  for (const [name, found] of Object.entries(shared)) {
+    if (found.size !== 1) {
+      throw new Error(`the script of the ${name} is not always the same`);
+    }
+  }
+  return { shared: Object.values(shared).flatMap((found) => [...found]), pages };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

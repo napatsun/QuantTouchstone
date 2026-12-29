@@ -7,6 +7,7 @@ import { FOOTER, readyPages } from "../lib/navigation";
 import { Account } from "./account";
 import { LanguageMenu } from "./language";
 import { MainMenu, Tabs } from "./navigation";
+import { DemoStrip } from "./strip";
 import { ThemeMenu } from "./theme";
 
 const WIDTH = "mx-auto max-w-[1360px] px-6";
@@ -23,6 +24,7 @@ export function Shell({ children }: { children: ReactNode }) {
       >
         {t("skip")}
       </a>
+      <DemoStrip />
       <header
         className={`${WIDTH} flex w-full flex-wrap items-center justify-between py-3 md:gap-x-10 md:py-5`}
       >

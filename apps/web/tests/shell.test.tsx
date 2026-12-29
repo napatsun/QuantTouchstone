@@ -167,7 +167,7 @@ describe("the navigation", () => {
       "/en/lab/backtest",
       "/en/portfolio",
       "/en/assistant",
-      "/en/check",
+      "/en/settings",
     ]);
     expect(links.map((link) => link.getAttribute("aria-current"))).toEqual([null, "true", null, null, null]);
   });
