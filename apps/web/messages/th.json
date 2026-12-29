@@ -60,7 +60,7 @@
       },
       "NO_EVIDENCE": {
         "headline": "Could be luck.",
-        "meaning": "ยังแยกจากโชคไม่ได้"
+        "meaning": "อาจเป็นแค่โชค"
       },
       "FRAGILE": {
         "headline": "Fragile edge",
@@ -68,7 +68,7 @@
       },
       "EVIDENCE_FOUND": {
         "headline": "Looks like a real edge.",
-        "meaning": "พบหลักฐานว่าต่างจากโชค"
+        "meaning": "น่าจะเป็นฝีมือจริง"
       }
     },
     "notes": {
@@ -239,11 +239,11 @@
       },
       "NO_EVIDENCE": {
         "headline": "Could be luck.",
-        "meaning": "ยังแยกจากโชคไม่ได้"
+        "meaning": "อาจเป็นแค่โชค"
       },
       "EVIDENCE_FOUND": {
         "headline": "Looks like a real edge.",
-        "meaning": "พบหลักฐานว่าต่างจากโชค"
+        "meaning": "น่าจะเป็นฝีมือจริง"
       }
     },
     "reasons": {

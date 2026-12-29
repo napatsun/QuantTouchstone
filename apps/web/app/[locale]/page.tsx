@@ -11,10 +11,13 @@ export default async function Home({ params }: PageProps<"/[locale]">) {
   const t = await getTranslations("home");
   return (
     <>
-      <h1 translate="no" className="headline text-title">
-        QuantTouchstone
+      <h1 translate="no" className="headline text-headline-home">
+        {/* May break here: in this size the name is wider than a phone. */}
+        Quant
+        <wbr />
+        Touchstone
       </h1>
-      <p className="mt-4 max-w-2xl text-lg text-muted">{t("status")}</p>
+      <p className="mt-4 max-w-2xl text-lead text-muted">{t("status")}</p>
       <Suspense>
         <LoginProblem />
       </Suspense>

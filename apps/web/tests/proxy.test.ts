@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { publicFiles } from "../lib/public-files";
 import { proxy } from "../proxy";
 import { ORIGIN, setUp } from "./browser";
 
@@ -57,8 +58,21 @@ describe("the language", () => {
     expect(place("/check", headers)).toBe(`/${language}/check`);
   });
 
+  it("takes an address with a dot for a page, unless the file exists", () => {
+    setUp();
+    vi.stubEnv("PUBLIC_FILES", JSON.stringify(publicFiles()));
+    expect(place("/x.y")).toBe("/th/x.y");
+    expect(place("/lab/a.b?c=1", { "accept-language": "en" })).toBe("/en/lab/a.b?c=1");
+    expect(place("/flags/none.svg")).toBe("/th/flags/none.svg");
+    expect(publicFiles()).toEqual(expect.arrayContaining(["/flags/th.svg", "/samples/trades.csv"]));
+    for (const file of publicFiles()) {
+      expect(place(file), file).toBeNull();
+    }
+  });
+
   it("leaves the API, files and pages with a language alone", () => {
     setUp();
+    vi.stubEnv("PUBLIC_FILES", JSON.stringify(publicFiles()));
     for (const path of ["/api/token", "/api/auth/callback/github?code=x", "/api", "/flags/th.svg", "/th", "/en/x"]) {
       expect(place(path), path).toBeNull();
     }

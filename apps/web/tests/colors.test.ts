@@ -44,6 +44,7 @@ it.each(Object.entries(THEMES))("has text that can be read: %s", (_, theme) => {
     }
   }
   expect(contrast(theme["on-primary"], theme.primary)).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(theme["pick-ink"], theme.pick)).toBeGreaterThanOrEqual(4.5);
   for (const mark of ["mark-luck", "mark-real"]) {
     expect(contrast(theme.text, theme[mark]), mark).toBeGreaterThanOrEqual(4.5);
   }
@@ -55,6 +56,15 @@ it("gives every color a value in both themes", () => {
   expect(Object.keys(colors(':root[data-theme="dark"]')).sort()).toEqual(Object.keys(light).sort());
   expect(Object.keys(blue)).toEqual(["gain", "loss"]);
   expect(Object.keys(darkBlue)).toEqual(["gain", "loss"]);
+});
+
+it("has no text smaller than 14 px, and no size outside globals.css", () => {
+  const sizes = [...css.matchAll(/--text-[a-z-]+: (?:clamp\()?(\d+)px/g)].map(([, size]) => Number(size));
+  expect(sizes).toHaveLength(9);
+  expect(Math.min(...sizes)).toBe(14);
+  const files = globSync("{app,components}/**/*.tsx", { cwd: WEB });
+  const text = files.map((file) => readFileSync(path.join(WEB, file), "utf8")).join("\n");
+  expect(text).not.toMatch(/\btext-\[|fontSize|font-size/);
 });
 
 it("has no value of a color outside globals.css", () => {

@@ -26,11 +26,15 @@ function toOwnAddress(request: NextRequest): NextResponse | null {
   });
 }
 
+/** Written into the build by next.config.ts, because a host may keep `public` away from this code. */
+const isFile = (address: string) =>
+  (JSON.parse(process.env.PUBLIC_FILES ?? "[]") as string[]).includes(address);
+
 /** Pages only. The API routes and the files in `public` have no language. */
 function toLanguage(request: NextRequest): NextResponse | null {
   const { pathname, search } = request.nextUrl;
   const [, first] = pathname.split("/");
-  if (!isRead(request) || first === "api" || isLanguage(first) || /\.[^/]+$/.test(pathname)) {
+  if (!isRead(request) || first === "api" || isLanguage(first) || isFile(pathname)) {
     return null;
   }
   const language = firstLanguage(

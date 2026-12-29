@@ -43,7 +43,7 @@ export function MainMenu({ place }: { place: "top" | "bottom" }) {
                 className={
                   isTop
                     ? "flex min-h-11 min-w-11 items-center hover:text-link aria-[current]:font-bold"
-                    : "flex min-h-16 flex-col items-center justify-center gap-0.5 text-sm text-muted -outline-offset-2 aria-[current]:text-link"
+                    : "flex -mt-px min-h-16 flex-col items-center justify-center gap-0.5 border-t-3 border-transparent text-sm text-muted -outline-offset-2 aria-[current]:border-brand aria-[current]:font-bold aria-[current]:text-text"
                 }
               >
                 {!isTop && <Icon aria-hidden className="size-5" />}
@@ -75,7 +75,7 @@ export function Tabs({ groups = GROUPS }: { groups?: typeof GROUPS }) {
             <Link
               href={inLanguage(language, page.path)}
               aria-current={isUnder(path, page.path) ? "page" : undefined}
-              className="flex min-h-11 items-center border-b-2 border-transparent -outline-offset-2 hover:text-link aria-[current]:border-strategy aria-[current]:font-bold"
+              className="flex min-h-11 items-center border-b-2 border-transparent -outline-offset-2 hover:text-link aria-[current]:border-brand aria-[current]:font-bold"
             >
               {t(`pages.${page.name}`)}
             </Link>

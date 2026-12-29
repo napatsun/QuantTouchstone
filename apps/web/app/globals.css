@@ -11,6 +11,8 @@
   --on-primary: #fbfaf7;
   --line: #ddd4c6;
   --control: #8c7b69;
+  --pick: #e3cba2;
+  --pick-ink: #5a3a1e;
   --gain: #1f7350;
   --loss: #b3372b;
   --warn: #8a5a00;
@@ -39,6 +41,8 @@
   --on-primary: #14110e;
   --line: #3a3129;
   --control: #857868;
+  --pick: #5b4327;
+  --pick-ink: #f0d9b5;
   --gain: #6cc199;
   --loss: #ee8a78;
   --warn: #f2b84b;
@@ -82,6 +86,8 @@
   --color-on-primary: var(--on-primary);
   --color-line: var(--line);
   --color-control: var(--control);
+  --color-pick: var(--pick);
+  --color-pick-ink: var(--pick-ink);
   --color-gain: var(--gain);
   --color-loss: var(--loss);
   --color-warn: var(--warn);
@@ -106,12 +112,16 @@
   --text-*: initial;
   --text-sm: 14px;
   --text-base: 16px;
+  --text-lead: 18px;
   --text-lg: 20px;
   --text-xl: 24px;
   --text-logo: clamp(23px, 6.2vw, 34px);
-  --text-title: clamp(44px, 5.6vw, 80px);
-  --text-verdict: clamp(50px, 6.8vw, 96px);
-  --text-hero: clamp(50px, 8.6vw, 118px);
+  --text-headline-home: clamp(50px, 8.6vw, 118px);
+  --text-headline-home--line-height: 1.04;
+  --text-headline-verdict: clamp(50px, 6.8vw, 96px);
+  --text-headline-verdict--line-height: 1.24;
+  --text-headline-page: clamp(32px, 3.2vw, 44px);
+  --text-headline-page--line-height: 1.12;
 
   --radius-*: initial;
   --radius-control: 8px;
@@ -135,16 +145,20 @@
     outline-offset: 3px;
   }
 
+  p {
+    text-wrap: pretty;
+  }
+
   button:not(:disabled) {
     cursor: pointer;
   }
 }
 
+/* Together with one of the three sizes, which bring their own line height. */
 @utility headline {
   font-family: var(--font-qt-display), var(--font-seed-latin), var(--font-seed-thai), serif;
   font-weight: 400;
   letter-spacing: -0.02em;
-  line-height: 1.24;
   text-wrap: balance;
 }
 

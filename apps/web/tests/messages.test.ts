@@ -55,6 +55,13 @@ it("names a verdict in English in both languages, and explains it in each", () =
     FRAGILE: "Fragile edge",
     EVIDENCE_FOUND: "Looks like a real edge.",
   });
+  expect(Object.fromEntries(verdicts.map(([name, { meaning }]) => [name, meaning]))).toEqual({
+    INVALID: "ผลใช้ไม่ได้ มีการใช้ข้อมูลอนาคต",
+    INCONCLUSIVE: "ข้อมูลยังไม่พอ",
+    NO_EVIDENCE: "อาจเป็นแค่โชค",
+    FRAGILE: "มีสัญญาณแต่เปราะบาง",
+    EVIDENCE_FOUND: "น่าจะเป็นฝีมือจริง",
+  });
   for (const [name, { headline, meaning }] of verdicts) {
     const other = english.verdicts.audit[name as keyof typeof english.verdicts.audit];
     expect(other.headline).toBe(headline);
