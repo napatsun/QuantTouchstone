@@ -34,7 +34,74 @@
     "owner_badge": "Private data, do not publish"
   },
   "home": {
-    "status": "In development"
+    "meaning": "Check whether your strategy or your trade history is really better than luck.",
+    "cards": {
+      "title": "What you can check",
+      "strategy": {
+        "title": "Check a strategy",
+        "text": "It goes through one check after another, with the reason where it fails and what it would need.",
+        "action": "Start a test"
+      },
+      "trades": {
+        "title": "Check your trades",
+        "text": "Upload a CSV and see whether the profit is skill or a few lucky trades. The file is not saved.",
+        "action": "Choose a file"
+      },
+      "prices": {
+        "title": "Simulate prices",
+        "text": "See the range of possible prices and the chance to reach a target.",
+        "action": "Try it"
+      },
+      "markets": {
+        "title": "See the market",
+        "text": "The whole market in one picture: which stocks and sectors are up or down.",
+        "action": "Open the map"
+      }
+    }
+  },
+  "luck": {
+    "label": "Try a strategy against chance",
+    "simulated": "Simulated data",
+    "question": "Is this line skill or luck?",
+    "question_text": "The profit looks great, but compare it with random ones first.",
+    "compare": "Compare with {strategies, number} random ones",
+    "counting": "Comparing with random ones",
+    "counted": "Compared with {count, number} of {strategies, number}",
+    "answer": "It is only luck.",
+    "reason": "This line is the best of {strategies, number} random ones.",
+    "again": "See again",
+    "own_trades": "Check your trades",
+    "example": "Example strategy, {days, number} days (about {years, number} years)",
+    "unit": "Starts at {start}, ends at {end}",
+    "view": {
+      "label": "How to show the random ones",
+      "bands": "Bands",
+      "lines": "All lines",
+      "loading": "Loading all lines",
+      "failed": "All lines could not be loaded. The bands still work.",
+      "retry": "Try again"
+    },
+    "chart": {
+      "label": "Chart of the example strategy",
+      "compared": "Chart of the example strategy against {strategies, number} random ones",
+      "day": "Day {day, number} of {days, number}",
+      "strategy": "This strategy",
+      "median": "Middle of the random ones",
+      "half": "50% of the random ones",
+      "samples": "Some random ones",
+      "range": "{from} to {to}",
+      "random": "Random one no. {number, number}",
+      "end": "Last day",
+      "hint": "Values start at {start}. Point at the chart, tap it or use the arrow keys to see them.",
+      "hint_lines": "Each color is one random strategy, {strategies, number} in all. Values start at {start}. Point at a line, tap it or use the arrow keys to see them."
+    },
+    "table": {
+      "show": "Show as a table",
+      "hide": "Hide the table",
+      "caption": "Values of the chart, which start at {start}",
+      "day": "Day",
+      "more": "Show the ranges of the random ones, day {day, number}"
+    }
   },
   "soon": {
     "title": "{name}: coming soon",
@@ -44,6 +111,9 @@
       "portfolio": "This page will help with the weights and the risk of a portfolio.",
       "assistant": "This page will answer questions and show where each number comes from.",
       "tools": "This page will check your trades from a CSV file."
+    },
+    "pages": {
+      "monte_carlo": "This page will simulate the range of possible prices and the chance to reach a target."
     }
   },
   "not_found": {

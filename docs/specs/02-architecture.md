@@ -53,7 +53,7 @@
 | Web | Next.js (App Router), TypeScript strict | |
 | UI | Tailwind CSS, Radix UI, Lucide | token สีใน 09 Radix เป็นชิ้นส่วนเดียวกับที่ shadcn/ui ใช้ |
 | กราฟราคา | TradingView Lightweight Charts | ต้องแสดงเครดิตตาม license |
-| กราฟอื่น | Apache ECharts | treemap, heatmap, fan, frontier |
+| กราฟอื่น | Apache ECharts | treemap, heatmap, fan, frontier **ยกเว้นหน้าแรกหน้าเดียว** ซึ่งวาดเองด้วย SVG และ canvas เพื่อให้เห็นกราฟก่อน JavaScript โหลดและไม่ต้องส่ง library ราว 171 KB (gzip) หน้าอื่นรวมจำลองราคายังใช้ ECharts |
 | ตาราง | TanStack Table + Virtual | |
 | ดึงข้อมูล | TanStack Query | |
 | ภาษา/ธีม | next-intl, next-themes | ไม่ใช้ middleware ของ next-intl เพราะการเลือกภาษาต้องทำหลัง `WEB_ORIGIN` (09 ข้อ 4) |
@@ -74,6 +74,7 @@ quanttouchstone/
 │   ├── web/                 # Next.js
 │   │   ├── app/[locale]/
 │   │   ├── components/
+│   │   ├── data/            # ตัวเลขของหน้าแรก สร้างด้วย scripts/landing_data.py
 │   │   ├── fonts/           # ฟอนต์ สัญญาอนุญาต และสคริปต์ที่สร้าง
 │   │   ├── i18n/            # ภาษาและการเลือกภาษา
 │   │   ├── lib/api/         # client, type สร้างจาก OpenAPI ด้วย scripts/api_types.py
@@ -104,7 +105,7 @@ quanttouchstone/
 │   ├── calibration.md       # ผล calibration ฉบับสรุป (12 ข้อ 4)
 │   ├── decisions/           # ผลเฟส 0 และการตัดสินใจ
 │   └── runbooks/            # วิธีตั้งเวลา, กู้ข้อมูล, key หลุด
-├── scripts/                 # สร้าง .env ครั้งแรก
+├── scripts/                 # สร้าง .env ครั้งแรก, type ของ API และตัวเลขของหน้าแรก
 └── .github/workflows/
 ```
 
