@@ -1,0 +1,87 @@
+"use client";
+
+import { BarChart3, ChartLine, ChartPie, MessageSquare, SlidersHorizontal } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+import { inLanguage, withoutLanguage } from "../i18n/languages";
+import { type GroupName, groupOf, groupPath, GROUPS, isUnder, readyPages } from "../lib/navigation";
+
+const ICONS: Record<GroupName, typeof ChartLine> = {
+  markets: ChartLine,
+  lab: BarChart3,
+  portfolio: ChartPie,
+  assistant: MessageSquare,
+  tools: SlidersHorizontal,
+};
+
+/** The five groups: in the top bar, and at the bottom of a phone. */
+export function MainMenu({ place }: { place: "top" | "bottom" }) {
+  const t = useTranslations("shell");
+  const language = useLocale();
+  const current = groupOf(withoutLanguage(usePathname()));
+  const isTop = place === "top";
+  return (
+    <nav
+      aria-label={t("menu")}
+      className={
+        isTop
+          ? "order-last hidden w-full md:block lg:order-none lg:w-auto lg:grow"
+          : "fixed inset-x-0 bottom-0 z-20 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
+      }
+    >
+      <ul className={isTop ? "flex flex-wrap gap-x-7" : "grid grid-cols-5"}>
+        {GROUPS.map((group) => {
+          const Icon = ICONS[group.name];
+          const isCurrent = group === current;
+          return (
+            <li key={group.name}>
+              <Link
+                href={inLanguage(language, groupPath(group))}
+                aria-current={isCurrent ? "true" : undefined}
+                className={
+                  isTop
+                    ? "flex min-h-11 min-w-11 items-center hover:text-link aria-[current]:font-bold"
+                    : "flex -mt-px min-h-16 flex-col items-center justify-center gap-0.5 border-t-3 border-transparent text-sm text-muted -outline-offset-2 aria-[current]:border-brand aria-[current]:font-bold aria-[current]:text-text"
+                }
+              >
+                {!isTop && <Icon aria-hidden className="size-5" />}
+                {t(`groups.${group.name}`)}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+/** The pages of the group, once it has more than one. */
+export function Tabs({ groups = GROUPS }: { groups?: typeof GROUPS }) {
+  const t = useTranslations("shell");
+  const language = useLocale();
+  const path = withoutLanguage(usePathname());
+  const group = groupOf(path, groups);
+  const pages = readyPages(group?.pages ?? []);
+  if (group === undefined || pages.length < 2) {
+    return null;
+  }
+  return (
+    <nav aria-label={t(`groups.${group.name}`)} className="mx-auto max-w-[1360px] px-6 print:hidden">
+      <ul className="flex gap-6 overflow-x-auto border-b border-line">
+        {pages.map((page) => (
+          <li key={page.name} className="shrink-0">
+            <Link
+              href={inLanguage(language, page.path)}
+              aria-current={isUnder(path, page.path) ? "page" : undefined}
+              className="flex min-h-11 items-center border-b-2 border-transparent -outline-offset-2 hover:text-link aria-[current]:border-brand aria-[current]:font-bold"
+            >
+              {t(`pages.${page.name}`)}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}

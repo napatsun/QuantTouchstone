@@ -1,4 +1,81 @@
 {
+  "shell": {
+    "skip": "ข้ามไปที่เนื้อหา",
+    "menu": "เมนูหลัก",
+    "language": "ภาษา: {name}",
+    "to_first_page": "กลับหน้าแรก",
+    "disclaimer": "ไม่ใช่คำแนะนำการลงทุนและไม่รับประกันผลในอนาคต",
+    "theme": {
+      "label": "ธีม",
+      "light": "สว่าง",
+      "dark": "มืด",
+      "system": "ตามเครื่อง"
+    },
+    "groups": {
+      "markets": "ตลาด",
+      "lab": "วิเคราะห์",
+      "portfolio": "พอร์ต",
+      "assistant": "ผู้ช่วย AI",
+      "tools": "เครื่องมือ"
+    },
+    "pages": {
+      "markets": "ตลาด",
+      "backtest": "ตั้งค่า backtest",
+      "audit": "ผลตรวจ",
+      "monte_carlo": "จำลองราคา",
+      "portfolio": "พอร์ต",
+      "assistant": "ผู้ช่วย AI",
+      "check": "ตรวจผลเทรด",
+      "status": "สถานะข้อมูล",
+      "settings": "ตั้งค่า",
+      "privacy": "ความเป็นส่วนตัว"
+    }
+  },
+  "home": {
+    "status": "กำลังพัฒนา"
+  },
+  "soon": {
+    "title": "{name}: เร็วๆ นี้",
+    "groups": {
+      "markets": "หน้านี้จะแสดงว่าหุ้นตัวไหนและกลุ่มไหนขึ้นหรือลง",
+      "lab": "หน้านี้จะให้ลองกลยุทธ์กับข้อมูลในอดีต แล้วตรวจว่าผลมาจากฝีมือหรือโชค",
+      "portfolio": "หน้านี้จะช่วยดูน้ำหนักและความเสี่ยงของพอร์ต",
+      "assistant": "หน้านี้จะตอบคำถามพร้อมบอกว่าตัวเลขแต่ละตัวมาจากไหน",
+      "tools": "หน้านี้จะตรวจผลเทรดจากไฟล์ CSV ของคุณ"
+    }
+  },
+  "not_found": {
+    "title": "ไม่พบหน้านี้",
+    "text": "ที่อยู่อาจพิมพ์ผิด หรือหน้านี้ถูกย้ายไปแล้ว"
+  },
+  "verdicts": {
+    "audit": {
+      "INVALID": {
+        "headline": "Result not valid",
+        "meaning": "ผลใช้ไม่ได้ มีการใช้ข้อมูลอนาคต"
+      },
+      "INCONCLUSIVE": {
+        "headline": "Not enough data",
+        "meaning": "ข้อมูลยังไม่พอ"
+      },
+      "NO_EVIDENCE": {
+        "headline": "Could be luck.",
+        "meaning": "อาจเป็นแค่โชค"
+      },
+      "FRAGILE": {
+        "headline": "Fragile edge",
+        "meaning": "มีสัญญาณแต่เปราะบาง"
+      },
+      "EVIDENCE_FOUND": {
+        "headline": "Looks like a real edge.",
+        "meaning": "น่าจะเป็นฝีมือจริง"
+      }
+    },
+    "notes": {
+      "not_advice": "ไม่ใช่คำแนะนำการลงทุนและไม่รับประกันผลในอนาคต",
+      "no_evidence": "ไม่พบหลักฐาน ไม่ได้แปลว่ากลยุทธ์ใช้ไม่ได้ อาจเป็นเพราะข้อมูลน้อยหรือลองหลายแบบเกินไป"
+    }
+  },
   "audit": {
     "data": {
       "fail": {
@@ -156,9 +233,18 @@
   },
   "tradecheck": {
     "verdicts": {
-      "INCONCLUSIVE": "ข้อมูลยังไม่พอ",
-      "NO_EVIDENCE": "ยังแยกจากโชคไม่ได้",
-      "EVIDENCE_FOUND": "พบหลักฐานว่าต่างจากโชค"
+      "INCONCLUSIVE": {
+        "headline": "Not enough data",
+        "meaning": "ข้อมูลยังไม่พอ"
+      },
+      "NO_EVIDENCE": {
+        "headline": "Could be luck.",
+        "meaning": "อาจเป็นแค่โชค"
+      },
+      "EVIDENCE_FOUND": {
+        "headline": "Looks like a real edge.",
+        "meaning": "น่าจะเป็นฝีมือจริง"
+      }
     },
     "reasons": {
       "too_few": {
@@ -250,9 +336,10 @@
     }
   },
   "login": {
-    "title": "เจ้าของระบบ",
+    "short": "เข้าสู่ระบบ",
+    "with_github": "ด้วย GitHub",
+    "account": "บัญชี",
     "demo": "ไม่ต้องเข้าสู่ระบบก็ใช้โหมดเดโมได้ ข้อมูลในโหมดเดโมเป็นข้อมูลจำลอง",
-    "sign_in": "เข้าสู่ระบบด้วย GitHub",
     "sign_out": "ออกจากระบบ",
     "retry": "ลองอีกครั้ง",
     "unavailable": "ยังเข้าสู่ระบบไม่ได้ เพราะยังไม่ได้ตั้งค่า GitHub ดูวิธีตั้งใน README",

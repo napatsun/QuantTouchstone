@@ -17,6 +17,7 @@ class Forgotten extends Error {}
 
 export function createSession() {
   let status: Status = "checking";
+  let isLoginOpen = false;
   let token: { value: string; until: number } | null = null;
   let leaving = new AbortController();
   let channel: BroadcastChannel | null = null;
@@ -39,6 +40,9 @@ export function createSession() {
     const asked = Date.now();
     const answer = await fetch("/api/token", { cache: "no-store", signal });
     if (answer.status === 401) {
+      const body = (await answer.json().catch(() => null)) as { login?: unknown } | null;
+      signal.throwIfAborted();
+      isLoginOpen = body?.login === true;
       token = null;
       return null;
     }
@@ -100,7 +104,7 @@ export function createSession() {
     const answer = await fetch(`/api/auth/${action}`, {
       method: "POST",
       headers: { "X-Auth-Return-Redirect": "1" },
-      body: new URLSearchParams({ csrfToken, callbackUrl: "/" }),
+      body: new URLSearchParams({ csrfToken, callbackUrl: location.pathname }),
     });
     const { url } = (await answer.json()) as { url: string };
     return url;
@@ -132,7 +136,7 @@ export function createSession() {
   /** A new page has nothing of the old one in its memory. */
   function leave(): void {
     forget();
-    location.replace("/");
+    location.replace(`/${location.pathname.split("/")[1] ?? ""}`); // the first page in this language
   }
 
   function onPageHide(): void {
@@ -173,6 +177,8 @@ export function createSession() {
 
   return {
     status: () => status,
+    /** Whether the server is set up for a login. Known once the status is `signed_out`. */
+    isLoginOpen: () => isLoginOpen,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -186,3 +192,5 @@ export function createSession() {
 }
 
 export const session = createSession();
+
+export type Session = ReturnType<typeof createSession>;

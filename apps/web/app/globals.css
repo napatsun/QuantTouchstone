@@ -1,0 +1,174 @@
+@import "tailwindcss";
+
+/* The colors of spec 09, section 2. This is the only file that may have the value of a color. */
+:root {
+  --bg: #fbfaf7;
+  --surface: #fffdfa;
+  --raised: #fffdfa;
+  --text: #2b2019;
+  --muted: #6a5d51;
+  --primary: #2b2019;
+  --on-primary: #fbfaf7;
+  --line: #ddd4c6;
+  --control: #8c7b69;
+  --pick: #e3cba2;
+  --pick-ink: #5a3a1e;
+  --gain: #1f7350;
+  --loss: #b3372b;
+  --warn: #8a5a00;
+  --strip: #f1ece3;
+  --line-soft: #e9e2d7;
+  --brand: #6a4526;
+  --link: #7d5a34;
+  --strategy: #e0531f;
+  --strategy-tint: #fbe3d5;
+  --random: #0f6466;
+  --random-50: #93c8c4;
+  --random-90: #c3e0dd;
+  --random-99: #e3f0ee;
+  --mark-luck: #f4c95d;
+  --mark-real: #8fd3a8;
+  --menu-shadow: 0 8px 24px rgb(43 32 25 / 0.12);
+}
+
+:root[data-theme="dark"] {
+  --bg: #14110e;
+  --surface: #1d1814;
+  --raised: #1d1814;
+  --text: #efe8de;
+  --muted: #a99c8d;
+  --primary: #efe8de;
+  --on-primary: #14110e;
+  --line: #3a3129;
+  --control: #857868;
+  --pick: #5b4327;
+  --pick-ink: #f0d9b5;
+  --gain: #6cc199;
+  --loss: #ee8a78;
+  --warn: #f2b84b;
+  --strip: #201b17;
+  --line-soft: #2c2520;
+  --brand: #ddb886;
+  --link: #d3ac78;
+  --strategy: #ff8c52;
+  --strategy-tint: #3a2419;
+  --random: #7ed6d1;
+  --random-50: #2c6462;
+  --random-90: #214240;
+  --random-99: #1a2b2a;
+  --mark-luck: #86600f;
+  --mark-real: #2a754c;
+  --menu-shadow: none;
+}
+
+/* For color blindness: up is blue and down is orange. */
+:root[data-colors="blue-orange"] {
+  --gain: #0b62c4;
+  --loss: #b34700;
+}
+
+:root[data-theme="dark"][data-colors="blue-orange"] {
+  --gain: #5cc0ff;
+  --loss: #ff9e57;
+}
+
+/* "initial" removes the colors and sizes of Tailwind, so that only those of the spec exist. */
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-line: var(--line);
+  --color-control: var(--control);
+  --color-pick: var(--pick);
+  --color-pick-ink: var(--pick-ink);
+  --color-gain: var(--gain);
+  --color-loss: var(--loss);
+  --color-warn: var(--warn);
+  --color-strip: var(--strip);
+  --color-line-soft: var(--line-soft);
+  --color-brand: var(--brand);
+  --color-link: var(--link);
+  --color-strategy: var(--strategy);
+  --color-strategy-tint: var(--strategy-tint);
+  --color-random: var(--random);
+  --color-random-50: var(--random-50);
+  --color-random-90: var(--random-90);
+  --color-random-99: var(--random-99);
+  --color-mark-luck: var(--mark-luck);
+  --color-mark-real: var(--mark-real);
+
+  --font-*: initial;
+  --font-sans: var(--font-seed-latin), var(--font-seed-thai), sans-serif;
+  --font-display: var(--font-qt-display), serif;
+  --font-figures: var(--font-qt-figures), var(--font-seed-latin), var(--font-seed-thai), sans-serif;
+
+  --text-*: initial;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lead: 18px;
+  --text-lg: 20px;
+  --text-xl: 24px;
+  --text-logo: clamp(23px, 6.2vw, 34px);
+  --text-headline-home: clamp(50px, 8.6vw, 118px);
+  --text-headline-home--line-height: 1.04;
+  --text-headline-verdict: clamp(50px, 6.8vw, 96px);
+  --text-headline-verdict--line-height: 1.24;
+  --text-headline-page: clamp(32px, 3.2vw, 44px);
+  --text-headline-page--line-height: 1.12;
+
+  --radius-*: initial;
+  --radius-control: 8px;
+  --radius-card: 12px;
+
+  --shadow-*: initial;
+  --shadow-menu: var(--menu-shadow);
+}
+
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-seed-latin), var(--font-seed-thai), sans-serif;
+    font-size: 16px;
+    line-height: 1.65;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--link);
+    outline-offset: 3px;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* Together with one of the three sizes, which bring their own line height. */
+@utility headline {
+  font-family: var(--font-qt-display), var(--font-seed-latin), var(--font-seed-thai), serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

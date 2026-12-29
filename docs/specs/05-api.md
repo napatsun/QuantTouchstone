@@ -11,6 +11,7 @@ Base path `/api/v1` เป็น JSON, FastAPI สร้าง OpenAPI และ
 
 - Next.js route `GET /api/token` ตรวจ session แล้วออก JWT HS256 อายุ 10 นาที claims: `sub` (GitHub ID), `role=owner`, `iss`, `aud`, `exp`
   - ตอบ `{"token", "seconds"}` เทียบเลข ID ใน session กับ `OWNER_GITHUB_ID` ทุกครั้ง ไม่มี session, หมดอายุ หรือเลขไม่ตรงได้ `401` เหมือนกัน
+  - `401` ตอบ `{"login": true|false}` บอกว่าเครื่องแม่ข่ายตั้งค่า GitHub ครบหรือไม่ หน้าเว็บใช้เลือกว่าปุ่มเข้าสู่ระบบทำอะไร ค่านี้มาจากการตั้งค่าอย่างเดียว จึงเหมือนกันทุกสาเหตุ ห้ามทำให้แยกออกว่าไม่ผ่านเพราะอะไร
   - ทุกคำตอบเป็น `Cache-Control: no-store` ไม่มี CORS และไม่เขียน cookie
   - หน้าเว็บขอ token ใหม่ก่อนหมดอายุ 1 นาที ถ้า API ตอบ `401` ให้ขอใหม่และลองซ้ำได้ครั้งเดียว
 - API ตรวจลายเซ็น, `iss`, `aud`, `exp` แล้วตรวจสิทธิ์ว่า `role=owner` และ `sub == OWNER_GITHUB_ID`

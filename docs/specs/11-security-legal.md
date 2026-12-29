@@ -41,7 +41,13 @@
 - สิทธิ์อ่านข้อมูลผูกกับผู้เรียก ไม่ผูกกับ LLM key ผู้เยี่ยมชมจึงเรียก tool ได้เฉพาะข้อมูลจำลอง และข้อมูล Alpaca กับ Finnhub เข้า LLM ไม่ได้แม้เป็น owner (08 ข้อ 5)
 
 ## 4. เว็บและ input
-- CSP: script เฉพาะตัวเองพร้อม nonce, `connect-src` เฉพาะ API, `frame-ancestors 'none'` ตอนนี้มีเฉพาะ `frame-ancestors` ส่วนที่เหลือทำในงาน #26
+- **CSP** ส่งจากที่เดียวคือ `proxy.ts` (ค่าอยู่ใน `lib/csp.ts`) กับทุกคำตอบยกเว้นไฟล์ build ใน `/_next/`: `default-src`, `style-src` และ `font-src` เป็น `'self'`, `img-src 'self' data:`, `connect-src 'self'` และ API, `object-src`, `base-uri` และ `frame-ancestors` เป็น `'none'`, `form-action 'self'`
+  - `script-src` เป็น `'self'` กับ hash ของ script ในหน้า static แต่ละหน้า หรือ nonce ในหน้า dynamic ห้ามมี `'unsafe-inline'` และ `'unsafe-eval'` มีเทสต์
+  - `scripts/csp-hashes.mjs` คำนวณ hash หลัง `next build` ถ้าหาไม่ครบ build ล้ม และเว็บไม่เริ่มถ้าไม่มีไฟล์ hash ห้ามถอยไปใช้ค่าที่อ่อนกว่า
+  - ทุก route ต้องเป็น static ครบตอน build หรือเป็น dynamic เพราะหน้าที่ Next.js สร้างแล้วเก็บทีหลังจะค้าง nonce เก่าไว้ build ล้มถ้ามี
+  - `style-src-attr 'unsafe-inline'` ยอมให้เฉพาะ attribute `style` ซึ่งเมนูและกราฟต้องใช้และรันโค้ดไม่ได้ เมนูของ Radix ต้องใช้ `modal={false}` เพราะแบบ modal ใส่ `<style>` ลงในหน้า
+  - `next dev` เท่านั้นที่ผ่อนให้มี `'unsafe-eval'` และ style ในหน้า
+  - เมื่อเพิ่ม TradingView Lightweight Charts ต้องตรวจ style ที่ library ใส่เองกับ CSP นี้ก่อน
 - แสดง Markdown จาก AI ผ่าน sanitizer ไม่รับ HTML ดิบ ลิงก์รับเฉพาะ `https`
 - CORS เฉพาะ `WEB_ORIGIN`
 - CSV: ตรวจขนาดก่อนอ่าน, parse แบบไม่รันสูตร, เวลาส่งออกให้เติม `'` หน้าข้อความที่ขึ้นต้นด้วย `= + - @` (ไม่รวมคอลัมน์ตัวเลข)
@@ -67,6 +73,18 @@
 - แจ้งผู้ใช้ AI ก่อนใช้ครั้งแรกว่าข้อความถูกส่งให้ผู้ให้บริการเจ้าไหน และแผนฟรีอาจนำไปใช้พัฒนาโมเดลหรือมีคนเปิดอ่าน
 - ผู้เยี่ยมชม (`hosted`): เก็บเฉพาะ HMAC ของ IP ที่เปลี่ยนทุกวัน และจำนวนคำถามกับงาน ลบภายใน 2 วัน
 - มีหน้า Privacy สั้นๆ สองภาษาที่ `/privacy`
+
+**สิ่งที่เก็บในเบราว์เซอร์** มีเท่านี้ เพิ่มใหม่ต้องเพิ่มในตารางนี้และหน้า Privacy
+
+| ชื่อ | ที่เก็บ | เก็บอะไร | เขียนเมื่อไร | อายุ |
+|---|---|---|---|---|
+| `theme` | localStorage | สว่าง, มืด หรือตามเครื่อง | เลือกธีม | จนผู้ใช้ลบ |
+| `NEXT_LOCALE` | cookie | `th` หรือ `en` | เลือกภาษาเองเท่านั้น | 1 ปี |
+| โหมดเดโมหรือของฉัน | sessionStorage | โหมดที่เลือก | สลับโหมด | จนปิดแท็บ |
+| `X-Demo-Session` | localStorage | UUID สุ่ม | เริ่มใช้เดโม | 24 ชั่วโมง ต่อเวลาเมื่อสร้างงานใหม่ |
+| cookie ของ Auth.js | cookie `HttpOnly` | session ที่เข้ารหัส (เลข ID ของ GitHub และเวลา) และค่ากันปลอมคำขอระหว่างเข้าสู่ระบบ | เริ่มหรือเข้าสู่ระบบ | session 7 วัน ที่เหลือจนปิดเบราว์เซอร์หรือไม่กี่นาที |
+
+โหมดและ `X-Demo-Session` เริ่มใช้เมื่อหน้าเว็บดึงข้อมูลจาก API token ของ API อยู่ในหน่วยความจำเท่านั้น ไม่เขียนลงเบราว์เซอร์
 
 ## 7. สิทธิ์ข้อมูล
 สรุปจากการอ่านเงื่อนไขใน [0002](../decisions/0002-external-providers.md), [0003](../decisions/0003-gemini.md) และ [0004](../decisions/0004-replace-yahoo.md)
