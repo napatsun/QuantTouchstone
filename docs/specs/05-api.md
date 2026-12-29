@@ -13,7 +13,8 @@ Base path `/api/v1` เป็น JSON, FastAPI สร้าง OpenAPI และ
   - ตอบ `{"token", "seconds"}` เทียบเลข ID ใน session กับ `OWNER_GITHUB_ID` ทุกครั้ง ไม่มี session, หมดอายุ หรือเลขไม่ตรงได้ `401` เหมือนกัน
   - `401` ตอบ `{"login": true|false}` บอกว่าเครื่องแม่ข่ายตั้งค่า GitHub ครบหรือไม่ หน้าเว็บใช้เลือกว่าปุ่มเข้าสู่ระบบทำอะไร ค่านี้มาจากการตั้งค่าอย่างเดียว จึงเหมือนกันทุกสาเหตุ ห้ามทำให้แยกออกว่าไม่ผ่านเพราะอะไร
   - ทุกคำตอบเป็น `Cache-Control: no-store` ไม่มี CORS และไม่เขียน cookie
-  - หน้าเว็บขอ token ใหม่ก่อนหมดอายุ 1 นาที ถ้า API ตอบ `401` ให้ขอใหม่และลองซ้ำได้ครั้งเดียว
+  - หน้าเว็บขอ token ใหม่ก่อนหมดอายุ 1 นาที ถ้า API ตอบ `401` ให้ขอใหม่ และลองซ้ำได้ครั้งเดียวเฉพาะ `GET`
+- Next.js route `GET /api/mode` ตอบ `{"mode": "local"}` หรือ `{"mode": "hosted"}` จาก `RUN_MODE` เท่านั้น ห้ามบอกค่าอื่นของเครื่องแม่ข่าย เป็น `Cache-Control: no-store` และไม่มี CORS หน้าเว็บถามเฉพาะเมื่อ API ไม่ตอบหรือช้า ถามไม่สำเร็จให้ทำแบบ `local` (09 ข้อ 7)
 - API ตรวจลายเซ็น, `iss`, `aud`, `exp` แล้วตรวจสิทธิ์ว่า `role=owner` และ `sub == OWNER_GITHUB_ID`
 - **ค่าคงที่ในโค้ด:** `iss` คือ `quanttouchstone-web` และ `aud` คือ `quanttouchstone-api` เป็นข้อความเดียว ไม่ใช่รายการ รับเฉพาะ HS256 ไม่ยอมให้เวลาคลาดเคลื่อน และต้องมีครบทั้ง `sub`, `role`, `iss`, `aud`, `exp` ขาดตัวใดได้ `401`
 - ส่ง `Authorization` ได้ค่าเดียวในรูป `Bearer <JWT>` แบบอื่นรวมค่าว่างได้ `401` คำตอบ `401` และ `403` ไม่บอกว่าผิดตรงไหน
@@ -53,7 +54,7 @@ Base path `/api/v1` เป็น JSON, FastAPI สร้าง OpenAPI และ
 
 ผิดพลาด:
 ```json
-{"error": {"code": "LIMIT_EXCEEDED", "message_key": "errors.limit",
+{"error": {"code": "LIMIT_EXCEEDED", "message_key": "errors.limit_exceeded",
            "details": {"max_paths": 2000, "command": "uv run --env-file .env qts mc run …"},
            "request_id": "..."}}
 ```
@@ -142,6 +143,8 @@ endpoint ใหม่ที่มีตัวเลขของตลาดห�
 | 429 | `RATE_LIMITED`, `QUEUE_FULL`, `AI_VISITOR_LIMIT`, `AI_DAILY_QUOTA`, `AI_BUSY` |
 | 500 | `INTERNAL` |
 | 502 / 503 / 504 | `PROVIDER_ERROR` / `DATABASE_UNAVAILABLE`, `WARMING_UP`, `AI_DISABLED`, `AI_NOT_CHECKED` / `AI_TIMEOUT` |
+
+`message_key` คือ `errors.` ตามด้วย `code` ตัวเล็ก ข้อความอยู่ใน `messages/{th,en}.json` มีเทสต์ว่าครบทุกรหัสที่ API ส่งได้ รหัสที่หน้าเว็บไม่รู้จักใช้ข้อความกลางพร้อม `request_id`
 
 `DATABASE_UNAVAILABLE` คือต่อฐานข้อมูลไม่ได้ ส่วน `WARMING_UP` คือกำลังเริ่มและรอได้ ทั้ง `500` และ `503` ห้ามมีข้อความของ error, ที่อยู่ หรือรายละเอียดการเชื่อมต่อ ทั้งใน response และ log
 

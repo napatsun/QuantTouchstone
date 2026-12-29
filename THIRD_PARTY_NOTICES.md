@@ -131,6 +131,8 @@ Everything that `pnpm install --prod` installs for `apps/web`.
 | @swc/counter | Apache-2.0 |
 | @swc/helpers | Apache-2.0 |
 | @swc/types | Apache-2.0 |
+| @tanstack/query-core | MIT |
+| @tanstack/react-query | MIT |
 | baseline-browser-mapping | Apache-2.0 |
 | browserslist | MIT |
 | caniuse-lite | CC-BY-4.0 |
@@ -162,6 +164,8 @@ Everything that `pnpm install --prod` installs for `apps/web`.
 | node-addon-api | MIT |
 | node-releases | MIT |
 | oauth4webapi | MIT |
+| openapi-fetch | MIT |
+| openapi-typescript-helpers | MIT |
 | picocolors | ISC |
 | picomatch | MIT |
 | postcss | MIT |
@@ -178,6 +182,7 @@ Everything that `pnpm install --prod` installs for `apps/web`.
 | sharp | Apache-2.0 |
 | source-map-js | BSD-3-Clause |
 | styled-jsx | MIT |
+| supports-color | MIT |
 | tslib | 0BSD |
 | update-browserslist-db | MIT |
 | use-callback-ref | MIT |

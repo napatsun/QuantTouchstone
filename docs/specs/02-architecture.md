@@ -76,7 +76,7 @@ quanttouchstone/
 │   │   ├── components/
 │   │   ├── fonts/           # ฟอนต์ สัญญาอนุญาต และสคริปต์ที่สร้าง
 │   │   ├── i18n/            # ภาษาและการเลือกภาษา
-│   │   ├── lib/api/         # client สร้างจาก OpenAPI
+│   │   ├── lib/api/         # client, type สร้างจาก OpenAPI ด้วย scripts/api_types.py
 │   │   ├── scripts/         # hash ของ CSP หลัง build
 │   │   └── messages/{th,en}.json
 │   └── api/                 # FastAPI

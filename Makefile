@@ -21,6 +21,7 @@ lint: install ## Check format, types and import rules
 	$(UV_RUN) ruff check .
 	$(UV_RUN) mypy
 	$(UV_RUN) lint-imports
+	$(UV_RUN) python scripts/api_types.py --check
 	pnpm --dir apps/web run lint
 	pnpm --dir apps/web run typecheck
 

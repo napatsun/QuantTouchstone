@@ -29,7 +29,9 @@
       "status": "Data status",
       "settings": "Settings",
       "privacy": "Privacy"
-    }
+    },
+    "demo_strip": "Simulated data, not real prices",
+    "owner_badge": "Private data, do not publish"
   },
   "home": {
     "status": "In development"
@@ -349,12 +351,78 @@
       "accepted": "Signed in, and the API accepts you as the owner",
       "refused": "Signed in, but the API does not accept it. Check that the web and the API have the same API_JWT_SECRET and OWNER_GITHUB_ID.",
       "unreachable": "The status is not known. Check that the API is running.",
-      "sign_out_failed": "Signing out did not work. Try again."
+      "sign_out_failed": "Signing out did not work. Try again.",
+      "expired": "Your sign-in has expired."
     },
     "errors": {
       "AccessDenied": "This GitHub account is not the owner. If it should be, check OWNER_GITHUB_ID as the README says.",
       "OAuthCallbackError": "GitHub did not allow the sign-in. It was cancelled, or the callback URL is not the one in the README.",
       "other": "Signing in did not work. Try again. If it still fails, see the README."
+    },
+    "view": {
+      "label": "Data shown",
+      "mine": "Mine",
+      "demo": "Demo"
     }
+  },
+  "settings": {
+    "title": "Display and account settings",
+    "text": "These are kept only in this browser.",
+    "theme": "Theme",
+    "language": "Language",
+    "colors": {
+      "label": "Colors for up and down",
+      "hint": "Choose blue and orange if green and red are hard to tell apart.",
+      "normal": "Green and red",
+      "blue-orange": "Blue and orange",
+      "up": "Up",
+      "down": "Down"
+    },
+    "account": "Account"
+  },
+  "states": {
+    "loading": "Loading",
+    "partial": "Showing {shown} of {total}. Data is missing for {missing}.",
+    "waking": {
+      "title": "Waking the server, this takes about 1 minute",
+      "text": "This page goes on by itself when the server is ready."
+    },
+    "expired": {
+      "title": "Your sign-in has expired",
+      "text": "Your data is hidden now. Sign in again to go on, or see the demo with simulated data.",
+      "to_demo": "See the demo"
+    },
+    "stale": {
+      "badge": "Stale",
+      "text": "Data up to {date}, not updated yet.",
+      "text_without_date": "The data is not updated yet."
+    },
+    "problem": {
+      "title": "Cannot show the data",
+      "no_answer_title": "Cannot reach the server",
+      "no_answer": "Check that the API is running, then try again.",
+      "unsure": "The request may or may not have arrived. Check the latest entries before you send it again, so that it is not done twice.",
+      "unknown": "A problem that this page does not know. Try again. If it stays, look for the request ID in the log of the API.",
+      "request_id": "Request ID: {id}",
+      "retry": "Try again"
+    }
+  },
+  "errors": {
+    "bad_request": "The request is not valid. Reload this page and try again.",
+    "csv_invalid": "Cannot read the CSV file. Check it and choose it again.",
+    "unauthenticated": "You need to sign in to do this.",
+    "owner_only": "Only the owner of this system can use this.",
+    "not_found": "Not found. It may be deleted or expired. Go back and choose again.",
+    "method_not_allowed": "The API does not support this request. Check that the web and the API have the same version.",
+    "conflict": "Not possible, because the state has changed. Reload this page to see the latest state.",
+    "file_too_large": "The file is too large. Choose a smaller one.",
+    "validation": "Some values are not valid. Check what you entered and try again.",
+    "rf_required": "Enter the risk-free rate (rf) first.",
+    "limit_exceeded": "This is too large for the web page. Make it smaller and try again.",
+    "insufficient_data": "Not enough data for this calculation. Choose a longer period or another asset.",
+    "rate_limited": "Too many requests. Wait 1 minute and try again.",
+    "queue_full": "The queue is full. Wait until a job is done and try again.",
+    "internal": "Something broke in the system. Try again. If it stays, look for the request ID in the log of the API.",
+    "database_unavailable": "The API cannot reach the database. Check that it is running, then try again."
   }
 }

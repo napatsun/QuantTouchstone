@@ -7,7 +7,7 @@ import { chooseLanguage, LANGUAGES, type Language } from "../i18n/languages";
 import { ChoiceMenu } from "./menu";
 
 /** Each language in its own words. */
-const NAMES: Record<Language, string> = { th: "ไทย", en: "English" };
+export const NAMES: Record<Language, string> = { th: "ไทย", en: "English" };
 
 const Flag = ({ language }: { language: Language }) => (
   <Image src={`/flags/${language}.svg`} alt="" width={22} height={22} unoptimized className="shrink-0" />
@@ -26,11 +26,7 @@ export function LanguageMenu() {
         </>
       }
       value={language}
-      onChoose={(value) => {
-        if (value !== language) {
-          chooseLanguage(value);
-        }
-      }}
+      onChoose={(value) => value !== language && chooseLanguage(value)}
       choices={LANGUAGES.map((value) => ({
         value,
         lang: value,

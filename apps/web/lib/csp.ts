@@ -5,8 +5,8 @@ import path from "node:path";
 
 /**
  * The hashes of the inline scripts that `scripts/csp-hashes.mjs` found in the build. Static pages
- * cannot have a nonce, so each has its own list. `shared` is the script of the theme, which is on
- * every page.
+ * cannot have a nonce, so each has its own list. `shared` are the scripts of the theme and of the
+ * colors, which are on every page.
  */
 export type Hashes = { shared: string[]; pages: Record<string, string[]> };
 

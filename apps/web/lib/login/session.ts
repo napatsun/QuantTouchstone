@@ -5,12 +5,16 @@
  * signing out here or in another tab, going to another page, and coming back with the back button.
  */
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "";
+import { choice } from "../api/choice";
+import { reach } from "../api/server";
+
 const EARLY_MS = 60_000; // a new token is asked for this long before the old one ends
 const SIGNED_OUT = "signed-out";
 
 export type Status =
-  "checking" | "signed_out" | "accepted" | "refused" | "unreachable" | "sign_out_failed";
+  | ("checking" | "signed_out" | "accepted" | "refused" | "unreachable" | "sign_out_failed")
+  /** It was accepted in this page, and ended without anybody signing out here. */
+  | "expired";
 
 /** The page forgot the login while an answer was on its way. */
 class Forgotten extends Error {}
@@ -18,6 +22,7 @@ class Forgotten extends Error {}
 export function createSession() {
   let status: Status = "checking";
   let isLoginOpen = false;
+  let wasAccepted = false;
   let token: { value: string; until: number } | null = null;
   let leaving = new AbortController();
   let channel: BroadcastChannel | null = null;
@@ -25,6 +30,7 @@ export function createSession() {
 
   function show(next: Status): void {
     status = next;
+    wasAccepted = next === "accepted" || (wasAccepted && next !== "checking" && next !== "signed_out");
     listeners.forEach((listener) => listener());
   }
 
@@ -35,6 +41,9 @@ export function createSession() {
     token = null;
     show(next);
   }
+
+  /** There is no session any more. Not the same as an API that cannot be reached. */
+  const end = () => forget(wasAccepted ? "expired" : "signed_out");
 
   async function freshToken(signal: AbortSignal): Promise<string | null> {
     const asked = Date.now();
@@ -55,25 +64,40 @@ export function createSession() {
     return value;
   }
 
-  /** Null: not signed in. After a 401 of the API it tries once more, with a new token. */
-  async function askApi(path: string): Promise<Response | null> {
-    const { signal } = leaving;
+  /**
+   * Null: not signed in. After a 401 of the API a GET is tried once more, with a new token. Nothing
+   * else is ever sent twice.
+   */
+  async function askApi(path: string, init: RequestInit = {}): Promise<Response | null> {
+    const signal = init.signal ? AbortSignal.any([leaving.signal, init.signal]) : leaving.signal;
+    const isRead = (init.method ?? "GET") === "GET";
     let value =
       token !== null && Date.now() < token.until ? token.value : await freshToken(signal);
     for (let isSecond = false; value !== null; isSecond = true) {
-      const answer = await fetch(API + path, {
-        headers: { Authorization: `Bearer ${value}` },
+      const headers = new Headers(init.headers);
+      headers.set("Authorization", `Bearer ${value}`);
+      const answer = await reach(path, {
+        ...init,
+        headers,
         cache: "no-store",
         credentials: "omit",
         redirect: "error",
         signal,
       });
       signal.throwIfAborted();
-      if (answer.status !== 401 || isSecond) {
+      if (answer.status !== 401) {
+        return answer;
+      }
+      token = null;
+      if (isSecond) {
+        show("refused");
+      }
+      if (isSecond || !isRead) {
         return answer;
       }
       value = await freshToken(signal);
     }
+    end();
     return null;
   }
 
@@ -81,11 +105,15 @@ export function createSession() {
   async function check(): Promise<void> {
     const { signal } = leaving;
     try {
-      const hadToken = (await freshToken(signal)) !== null;
-      const answer = hadToken ? await askApi("/api/v1/strategies") : null;
+      if ((await freshToken(signal)) === null) {
+        end();
+        return;
+      }
+      const answer = await askApi("/api/v1/strategies");
       if (answer === null) {
-        forget("signed_out");
-      } else if (answer.ok) {
+        return; // it said so already
+      }
+      if (answer.ok) {
         show("accepted");
       } else {
         show(answer.status === 401 || answer.status === 403 ? "refused" : "unreachable");
@@ -136,6 +164,7 @@ export function createSession() {
   /** A new page has nothing of the old one in its memory. */
   function leave(): void {
     forget();
+    choice.choose("mine"); // the next login starts without a choice
     location.replace(`/${location.pathname.split("/")[1] ?? ""}`); // the first page in this language
   }
 
@@ -185,6 +214,8 @@ export function createSession() {
     },
     askApi,
     check,
+    /** Somebody read that the login expired, and goes on without one. */
+    acceptEnd: () => show("signed_out"),
     signIn,
     signOut,
     start,

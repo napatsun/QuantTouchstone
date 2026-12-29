@@ -42,8 +42,9 @@
 
 ## 4. เว็บและ input
 - **CSP** ส่งจากที่เดียวคือ `proxy.ts` (ค่าอยู่ใน `lib/csp.ts`) กับทุกคำตอบยกเว้นไฟล์ build ใน `/_next/`: `default-src`, `style-src` และ `font-src` เป็น `'self'`, `img-src 'self' data:`, `connect-src 'self'` และ API, `object-src`, `base-uri` และ `frame-ancestors` เป็น `'none'`, `form-action 'self'`
-  - `script-src` เป็น `'self'` กับ hash ของ script ในหน้า static แต่ละหน้า หรือ nonce ในหน้า dynamic ห้ามมี `'unsafe-inline'` และ `'unsafe-eval'` มีเทสต์
+  - `script-src` เป็น `'self'` กับ hash ของ script ในหน้า static แต่ละหน้า (รวม script ของธีมและของสีตาบอดสี) หรือ nonce ในหน้า dynamic ห้ามมี `'unsafe-inline'` และ `'unsafe-eval'` มีเทสต์
   - `scripts/csp-hashes.mjs` คำนวณ hash หลัง `next build` ถ้าหาไม่ครบ build ล้ม และเว็บไม่เริ่มถ้าไม่มีไฟล์ hash ห้ามถอยไปใช้ค่าที่อ่อนกว่า
+  - **ต้องลองก่อน deploy (เฟส D):** `proxy.ts` อ่าน `.next/csp-hashes.json` ตอนรัน ลองแล้วเฉพาะ `next start` ยังไม่เคยลองบน Vercel ว่าไฟล์นี้ไปกับ deploy และอ่านได้
   - ทุก route ต้องเป็น static ครบตอน build หรือเป็น dynamic เพราะหน้าที่ Next.js สร้างแล้วเก็บทีหลังจะค้าง nonce เก่าไว้ build ล้มถ้ามี
   - `style-src-attr 'unsafe-inline'` ยอมให้เฉพาะ attribute `style` ซึ่งเมนูและกราฟต้องใช้และรันโค้ดไม่ได้ เมนูของ Radix ต้องใช้ `modal={false}` เพราะแบบ modal ใส่ `<style>` ลงในหน้า
   - `next dev` เท่านั้นที่ผ่อนให้มี `'unsafe-eval'` และ style ในหน้า
@@ -80,11 +81,12 @@
 |---|---|---|---|---|
 | `theme` | localStorage | สว่าง, มืด หรือตามเครื่อง | เลือกธีม | จนผู้ใช้ลบ |
 | `NEXT_LOCALE` | cookie | `th` หรือ `en` | เลือกภาษาเองเท่านั้น | 1 ปี |
-| โหมดเดโมหรือของฉัน | sessionStorage | โหมดที่เลือก | สลับโหมด | จนปิดแท็บ |
-| `X-Demo-Session` | localStorage | UUID สุ่ม | เริ่มใช้เดโม | 24 ชั่วโมง ต่อเวลาเมื่อสร้างงานใหม่ |
+| `colors` | localStorage | `blue-orange` เท่านั้น สีปกติไม่เก็บ | เลือกสีสำหรับตาบอดสี | จนผู้ใช้ลบหรือเลือกสีปกติ |
+| `mode` | sessionStorage | `demo` เท่านั้น "ของฉัน" ไม่เก็บ | owner เลือกดูเดโม | จนปิดแท็บ เลือก "ของฉัน" หรือออกจากระบบ |
+| `X-Demo-Session` | localStorage | UUID สุ่มและเวลาหมดอายุ | เริ่มใช้เดโม | 24 ชั่วโมง ต่อเวลาเมื่อสร้าง family หรือสร้างงาน |
 | cookie ของ Auth.js | cookie `HttpOnly` | session ที่เข้ารหัส (เลข ID ของ GitHub และเวลา) และค่ากันปลอมคำขอระหว่างเข้าสู่ระบบ | เริ่มหรือเข้าสู่ระบบ | session 7 วัน ที่เหลือจนปิดเบราว์เซอร์หรือไม่กี่นาที |
 
-โหมดและ `X-Demo-Session` เริ่มใช้เมื่อหน้าเว็บดึงข้อมูลจาก API token ของ API อยู่ในหน่วยความจำเท่านั้น ไม่เขียนลงเบราว์เซอร์
+`X-Demo-Session` เริ่มใช้เมื่อหน้าเว็บดึงข้อมูลจาก API token ของ API อยู่ในหน่วยความจำเท่านั้น ไม่เขียนลงเบราว์เซอร์
 
 ## 7. สิทธิ์ข้อมูล
 สรุปจากการอ่านเงื่อนไขใน [0002](../decisions/0002-external-providers.md), [0003](../decisions/0003-gemini.md) และ [0004](../decisions/0004-replace-yahoo.md)

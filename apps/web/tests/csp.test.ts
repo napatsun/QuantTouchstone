@@ -10,6 +10,7 @@ import { findHashes } from "../scripts/csp-hashes.mjs";
 
 const sha = (text: string) => `sha256-${createHash("sha256").update(text).digest("base64")}`;
 const THEME = 'matchMedia("(prefers-color-scheme: dark)")';
+const COLORS = "document.documentElement.dataset.colors=1";
 const html = (...scripts: string[]) =>
   `<html><script src="/a.js" async=""></script>${scripts.map((one) => `<script>${one}</script>`).join("")}`;
 
@@ -35,29 +36,30 @@ function build(
   }
   writeFileSync(path.join(folder, "prerender-manifest.json"), JSON.stringify({ routes, dynamicRoutes }));
 }
-const GOOD = { "/th": html(THEME, "one"), "/en": html(THEME, "two") };
+const GOOD = { "/th": html(COLORS, THEME, "one"), "/en": html(COLORS, THEME, "two") };
 
 describe("the hashes of a build", () => {
   it("has every inline script of every page", () => {
-    build({ ...GOOD, "/th/check": html(THEME, `__next_f.push("${THEME}")`) });
+    build({ ...GOOD, "/th/check": html(COLORS, THEME, `__next_f.push("${THEME}")`) });
     expect(findHashes(folder)).toEqual({
-      shared: [sha(THEME)],
+      shared: [sha(THEME), sha(COLORS)],
       pages: {
-        "/th": [sha(THEME), sha("one")],
-        "/en": [sha(THEME), sha("two")],
-        "/th/check": [sha(THEME), sha(`__next_f.push("${THEME}")`)],
+        "/th": [sha(COLORS), sha(THEME), sha("one")],
+        "/en": [sha(COLORS), sha(THEME), sha("two")],
+        "/th/check": [sha(COLORS), sha(THEME), sha(`__next_f.push("${THEME}")`)],
       },
     });
   });
 
   it.each([
-    ["no script of the theme", { ...GOOD, "/th": html("one") }, {}, "0 scripts of the theme"],
-    ["two of them", { ...GOOD, "/th": html(THEME, `${THEME};`) }, {}, "2 scripts of the theme"],
-    ["another one on one page", { ...GOOD, "/th": html(`${THEME};`) }, {}, "not always the same"],
-    ["no static first page", { "/th": html(THEME) }, {}, "first page is not static"],
+    ["no script of the theme", { ...GOOD, "/th": html(COLORS, "one") }, {}, "0 scripts of the theme"],
+    ["two of them", { ...GOOD, "/th": html(COLORS, THEME, `${THEME};`) }, {}, "2 scripts of the theme"],
+    ["another one on one page", { ...GOOD, "/th": html(COLORS, `${THEME};`) }, {}, "not always the same"],
+    ["no script of the colors", { ...GOOD, "/th": html(THEME) }, {}, "0 scripts of the colors"],
+    ["no static first page", { "/th": html(COLORS, THEME) }, {}, "first page is not static"],
     ["a script without an end", { ...GOOD, "/th": "<script>x" }, {}, "cannot read"],
     ["no script at all", { ...GOOD, "/th": "<html>" }, {}, "cannot read"],
-    ["an attribute with a script", { ...GOOD, "/th": `${html(THEME)}<a onclick="x()">` }, {}, "attribute"],
+    ["an attribute with a script", { ...GOOD, "/th": `${html(COLORS, THEME)}<a onclick="x()">` }, {}, "attribute"],
     ["a page that is built again", GOOD, { revalidate: 60 }, "built again later"],
     ["pages kept later", GOOD, { dynamicRoutes: { "/[x]": { fallback: null } } }, "old nonce"],
   ])("fails with %s", (_, pages, options, message) => {
