@@ -25,6 +25,7 @@ beforeEach(() => {
   vi.stubGlobal("window", window);
   vi.stubGlobal("document", document);
   vi.stubGlobal("location", {
+    pathname: "/en/markets",
     assign: (url: string) => places.push(url),
     replace: (url: string) => places.push(url),
   });
@@ -110,10 +111,21 @@ it.each([
   }
 });
 
+it("knows whether the server has a login", async () => {
+  for (const [body, isOpen] of [[{ login: true }, true], [{ login: false }, false], [null, false]] as const) {
+    answers["/api/token"] = () => Response.json(body, { status: 401 });
+    const { session } = open();
+    await become(session, "signed_out");
+    expect(session.isLoginOpen()).toBe(isOpen);
+  }
+});
+
 it("goes to GitHub", async () => {
   const { session } = open();
   await session.signIn();
   expect(places).toEqual(["https://github.com/x"]);
+  const form = asked.find(({ url }) => url === "/api/auth/signin/github")?.init.body;
+  expect(new URLSearchParams(form as URLSearchParams).get("callbackUrl")).toBe("/en/markets");
   answers["/api/auth/csrf"] = () => Promise.reject(new Error("offline"));
   await session.signIn();
   expect(session.status()).toBe("unreachable");
@@ -126,7 +138,7 @@ it("signs out in every tab", async () => {
   answers["/api/token"] = () => new Response(null, { status: 401 });
   await one.session.signOut();
   expect(one.session.status()).toBe("checking");
-  await vi.waitFor(() => expect(places).toEqual(["/", "/"])); // both load a new page
+  await vi.waitFor(() => expect(places).toEqual(["/en", "/en"])); // both load a new page
   expect(two.session.status()).toBe("checking");
   asked = [];
   expect(await two.session.askApi("/api/v1/strategies")).toBeNull();

@@ -15,7 +15,7 @@
 
 `quanttouchstone` ต้องมี branch coverage ≥ 90% ส่วนอื่น ≥ 70% ส่วนอื่นคือ `apps/api` และ `pipelines` ไม่รวม `scripts/` `make test` และ CI ตรวจทั้งสองเกณฑ์ด้วยตัวเลขรวม statement และ branch ของ coverage.py
 
-เว็บเริ่มวัด coverage ใน Sprint 5 (#26) ด้วยเกณฑ์ ≥ 70% เช่นกัน ก่อนหน้านั้นยังไม่วัด
+เว็บวัดด้วย Vitest (v8) เกณฑ์ ≥ 70% ทั้ง statement, branch, function และ line ใน `make test` และ CI
 
 ## 2. ค่าอ้างอิง
 คำนวณไว้แล้วด้วย NumPy/SciPy ยอมคลาดเคลื่อนสัมพัทธ์ 1e-6 เว้นแต่ระบุ

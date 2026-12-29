@@ -51,12 +51,12 @@
 | ส่วน | เลือก | หมายเหตุ |
 |---|---|---|
 | Web | Next.js (App Router), TypeScript strict | |
-| UI | Tailwind CSS, shadcn/ui | token สีใน 09 |
+| UI | Tailwind CSS, Radix UI, Lucide | token สีใน 09 Radix เป็นชิ้นส่วนเดียวกับที่ shadcn/ui ใช้ |
 | กราฟราคา | TradingView Lightweight Charts | ต้องแสดงเครดิตตาม license |
 | กราฟอื่น | Apache ECharts | treemap, heatmap, fan, frontier |
 | ตาราง | TanStack Table + Virtual | |
 | ดึงข้อมูล | TanStack Query | |
-| ภาษา/ธีม | next-intl, next-themes | |
+| ภาษา/ธีม | next-intl, next-themes | ไม่ใช้ middleware ของ next-intl เพราะการเลือกภาษาต้องทำหลัง `WEB_ORIGIN` (09 ข้อ 4) |
 | ล็อกอิน | Auth.js (`@auth/core`) + GitHub, `jose` | จำกัดด้วย GitHub user ID pin เวอร์ชันตรงตัว ตัวเชื่อมกับ Next.js เขียนเองใน `lib/login/server.ts` |
 | API | FastAPI, Pydantic, SQLAlchemy, Alembic | driver ฐานข้อมูลคือ psycopg 3 |
 | คำนวณ | NumPy, pandas, SciPy, statsmodels, arch, scikit-learn | โหลดเฉพาะเมื่อใช้ |
@@ -74,7 +74,10 @@ quanttouchstone/
 │   ├── web/                 # Next.js
 │   │   ├── app/[locale]/
 │   │   ├── components/
+│   │   ├── fonts/           # ฟอนต์ สัญญาอนุญาต และสคริปต์ที่สร้าง
+│   │   ├── i18n/            # ภาษาและการเลือกภาษา
 │   │   ├── lib/api/         # client สร้างจาก OpenAPI
+│   │   ├── scripts/         # hash ของ CSP หลัง build
 │   │   └── messages/{th,en}.json
 │   └── api/                 # FastAPI
 │       └── app/{routers,services,auth,llm,db}/   # สูตรของ indicators_latest และกฎวันล่าสุดที่ควรมีอยู่ใน db

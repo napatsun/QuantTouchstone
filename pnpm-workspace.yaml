@@ -1,3 +1,7 @@
 packages:
   - apps/web
 engineStrict: true
+# Neither has to build anything: next-intl uses them only to extract messages, which is not used here.
+allowBuilds:
+  "@parcel/watcher": false
+  "@swc/core": false

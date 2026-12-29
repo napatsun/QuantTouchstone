@@ -266,6 +266,31 @@ describe("/api/token", () => {
     expect((await new Browser().token(headers)).status).toBe(401);
   });
 
+  it("gives the same 401 for every cause, so that nobody learns which one it was", async () => {
+    const secret = SETTINGS.AUTH_SECRET;
+    const withCookie = (value: string) => {
+      const browser = new Browser();
+      browser.cookies.set(COOKIE, value);
+      return browser.token();
+    };
+    const old = await loggedIn();
+    const answers = [
+      await new Browser().token(),
+      await withCookie("x"),
+      await withCookie(await encode({ token: { sub: "4243" }, secret, salt: COOKIE })),
+      await withCookie(await encode({ token: { sub: OWNER }, secret, salt: COOKIE, maxAge: -60 })),
+    ];
+    vi.setSystemTime(Date.now() + 31 * DAY);
+    answers.push(await old.token());
+    for (const answer of answers) {
+      expect(answer.status).toBe(401);
+      expect(await answer.text()).toBe('{"login":true}');
+      expect(Object.fromEntries(answer.headers)).toEqual(Object.fromEntries(answers[0]?.headers ?? []));
+    }
+    setUp({ AUTH_GITHUB_ID: "" });
+    expect(await (await new Browser().token()).json()).toEqual({ login: false });
+  });
+
   it("ends when AUTH_SECRET is changed", async () => {
     const browser = await loggedIn();
     setUp({ AUTH_SECRET: "z".repeat(40) });

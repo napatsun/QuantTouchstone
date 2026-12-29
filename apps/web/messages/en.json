@@ -1,4 +1,81 @@
 {
+  "shell": {
+    "skip": "Skip to the content",
+    "menu": "Main menu",
+    "language": "Language: {name}",
+    "to_first_page": "Back to the first page",
+    "disclaimer": "This is not investment advice and does not guarantee future results.",
+    "theme": {
+      "label": "Theme",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "groups": {
+      "markets": "Markets",
+      "lab": "Analysis",
+      "portfolio": "Portfolio",
+      "assistant": "Assistant",
+      "tools": "Tools"
+    },
+    "pages": {
+      "markets": "Markets",
+      "backtest": "Backtest setup",
+      "audit": "Audit result",
+      "monte_carlo": "Price simulation",
+      "portfolio": "Portfolio",
+      "assistant": "Assistant",
+      "check": "Trade check",
+      "status": "Data status",
+      "settings": "Settings",
+      "privacy": "Privacy"
+    }
+  },
+  "home": {
+    "status": "In development"
+  },
+  "soon": {
+    "title": "{name}: coming soon",
+    "groups": {
+      "markets": "This page will show which stocks and sectors went up or down.",
+      "lab": "This page will try a strategy on past data and check whether the result is skill or luck.",
+      "portfolio": "This page will help with the weights and the risk of a portfolio.",
+      "assistant": "This page will answer questions and show where each number comes from.",
+      "tools": "This page will check your trades from a CSV file."
+    }
+  },
+  "not_found": {
+    "title": "This page does not exist",
+    "text": "The address may be wrong, or the page has moved."
+  },
+  "verdicts": {
+    "audit": {
+      "INVALID": {
+        "headline": "Result not valid",
+        "meaning": "The result cannot be used, because it uses data of the future"
+      },
+      "INCONCLUSIVE": {
+        "headline": "Not enough data",
+        "meaning": "Not enough data yet"
+      },
+      "NO_EVIDENCE": {
+        "headline": "Could be luck.",
+        "meaning": "Cannot be told apart from luck yet"
+      },
+      "FRAGILE": {
+        "headline": "Fragile edge",
+        "meaning": "There is a signal, but it is fragile"
+      },
+      "EVIDENCE_FOUND": {
+        "headline": "Looks like a real edge.",
+        "meaning": "Evidence that it differs from luck"
+      }
+    },
+    "notes": {
+      "not_advice": "This is not investment advice and does not guarantee future results.",
+      "no_evidence": "No evidence does not mean that the strategy does not work. There may be too little data, or too many versions were tried."
+    }
+  },
   "audit": {
     "data": {
       "fail": {
@@ -156,9 +233,18 @@
   },
   "tradecheck": {
     "verdicts": {
-      "INCONCLUSIVE": "Not enough data yet",
-      "NO_EVIDENCE": "Cannot be told apart from luck yet",
-      "EVIDENCE_FOUND": "Evidence that it differs from luck"
+      "INCONCLUSIVE": {
+        "headline": "Not enough data",
+        "meaning": "Not enough data yet"
+      },
+      "NO_EVIDENCE": {
+        "headline": "Could be luck.",
+        "meaning": "Cannot be told apart from luck yet"
+      },
+      "EVIDENCE_FOUND": {
+        "headline": "Looks like a real edge.",
+        "meaning": "Evidence that it differs from luck"
+      }
     },
     "reasons": {
       "too_few": {
@@ -250,9 +336,10 @@
     }
   },
   "login": {
-    "title": "Owner",
+    "short": "Sign in",
+    "with_github": "with GitHub",
+    "account": "Account",
     "demo": "The demo works without signing in. Its data is simulated.",
-    "sign_in": "Sign in with GitHub",
     "sign_out": "Sign out",
     "retry": "Try again",
     "unavailable": "Signing in is not available, because GitHub is not set up yet. The README shows how.",

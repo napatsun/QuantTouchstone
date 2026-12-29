@@ -1,0 +1,45 @@
+/**
+ * The pages of the menu (spec 09, sections 4 and 5). Set `isReady` in the change that adds a page:
+ * its link, its tab and the menu of its group follow from it.
+ */
+export type Page = { name: PageName; path: string; isReady: boolean };
+export type Group = { name: GroupName; pages: [Page, ...Page[]] };
+export type GroupName = "markets" | "lab" | "portfolio" | "assistant" | "tools";
+type PageName =
+  | ("markets" | "backtest" | "audit" | "monte_carlo" | "portfolio")
+  | ("assistant" | "check" | "status" | "settings" | "privacy");
+
+export const GROUPS: Group[] = [
+  { name: "markets", pages: [{ name: "markets", path: "/markets", isReady: false }] },
+  {
+    name: "lab",
+    pages: [
+      { name: "backtest", path: "/lab/backtest", isReady: false },
+      { name: "audit", path: "/lab/audit", isReady: false },
+      { name: "monte_carlo", path: "/lab/monte-carlo", isReady: false },
+    ],
+  },
+  { name: "portfolio", pages: [{ name: "portfolio", path: "/portfolio", isReady: false }] },
+  { name: "assistant", pages: [{ name: "assistant", path: "/assistant", isReady: false }] },
+  {
+    name: "tools",
+    pages: [
+      { name: "check", path: "/check", isReady: false },
+      { name: "status", path: "/status", isReady: false },
+      { name: "settings", path: "/settings", isReady: false },
+    ],
+  },
+];
+
+export const FOOTER: Page[] = [{ name: "privacy", path: "/privacy", isReady: false }];
+
+export const readyPages = (pages: Page[]): Page[] => pages.filter(({ isReady }) => isReady);
+
+/** Where the menu goes: the first page that exists, else the address of the first one to come. */
+export const groupPath = ({ pages }: Group): string => (readyPages(pages)[0] ?? pages[0]).path;
+
+export const isUnder = (path: string, page: string): boolean =>
+  path === page || path.startsWith(`${page}/`);
+
+export const groupOf = (path: string, groups = GROUPS): Group | undefined =>
+  groups.find(({ pages }) => pages.some((page) => isUnder(path, page.path)));
