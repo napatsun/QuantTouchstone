@@ -209,7 +209,8 @@ describe("an error", () => {
   });
 
   it("does not tell to send a change again without a look", () => {
-    show(<ProblemMessage problem={new Problem("unsure")} />);
+    show(<ProblemMessage problem={new Problem("unsure")} retry={() => {}} />);
+    expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByRole("alert").textContent).toContain(thai.states.problem.unsure);
     expect(screen.queryByText(/รหัสคำขอ/)).toBeNull();
   });

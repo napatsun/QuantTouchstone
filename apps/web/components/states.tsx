@@ -111,7 +111,10 @@ function Failed(props: { title: string; text: string; requestId?: string | null;
   );
 }
 
-/** What happened and what to do. A code that this page does not know gets the text for all others. */
+/**
+ * What happened and what to do. A code that this page does not know gets the text for all others.
+ * There is never a button to send a change again that may have arrived.
+ */
 export function ProblemMessage({ problem, retry }: { problem: Problem; retry?: () => void }) {
   const [t, errors] = [useTranslations("states.problem"), useTranslations("errors")];
   const key = problem.code?.toLowerCase() as Parameters<typeof errors>[0] | undefined;
@@ -120,12 +123,13 @@ export function ProblemMessage({ problem, retry }: { problem: Problem; retry?: (
   if (problem.reason !== "answer") {
     text = t(problem.reason);
   }
+  const canRetry = problem.reason !== "unsure" && (problem.canRetry || !isKnown);
   return (
     <Failed
       title={t(problem.reason === "answer" ? "title" : "no_answer_title")}
       text={text}
       requestId={problem.requestId}
-      retry={problem.canRetry || !isKnown ? retry : undefined}
+      retry={canRetry ? retry : undefined}
     />
   );
 }

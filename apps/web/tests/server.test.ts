@@ -197,6 +197,71 @@ describe("the API in hosted", () => {
     expect(asked.length).toBe(before);
   });
 
+  /** Neither is answered at first. Then the server wakes up, and only /healthz is. */
+  async function wakeInSilence(method: string) {
+    const first = Promise.withResolvers<Response>();
+    const signals: (AbortSignal | null | undefined)[] = [];
+    answers[DATA] = (init) => (signals.push(init.signal), first.promise);
+    answers[HEALTH] = never;
+    const seen = open({ method });
+    await after(10);
+    expect(server.isWaking()).toBe(true);
+    answers[HEALTH] = () => Response.json({ status: "ok" });
+    await after(5);
+    expect(server.isWaking()).toBe(false);
+    return { first, signals, seen };
+  }
+
+  it("sends a GET once more when the first is still silent 5 seconds after waking", async () => {
+    const { signals, seen } = await wakeInSilence("GET");
+    await after(4.9);
+    expect(count(DATA)).toBe(1);
+    expect(signals[0]?.aborted).toBe(false);
+    answers[DATA] = () => Response.json({}, { status: 203 });
+    await after(0.2);
+    expect(signals[0]?.aborted).toBe(true);
+    expect(seen).toEqual({ status: 203 });
+    await after(3600);
+    expect(count(DATA)).toBe(2);
+  });
+
+  it("sends a silent GET only once more, also when that fails", async () => {
+    const { seen } = await wakeInSilence("GET");
+    answers[DATA] = refuse;
+    await after(5.1);
+    expect(seen.problem).toEqual(new Problem("no_answer"));
+    await after(3600);
+    expect(count(DATA)).toBe(2);
+  });
+
+  it.each(["POST", "PUT", "DELETE"])(
+    "is unsure about a %s that is still silent 30 seconds after waking",
+    async (method) => {
+      const { signals, seen } = await wakeInSilence(method);
+      await after(29.9);
+      expect(seen).toEqual({});
+      expect(signals[0]?.aborted).toBe(false);
+      await after(0.2);
+      expect(seen.problem).toEqual(new Problem("unsure"));
+      expect(signals[0]?.aborted).toBe(true);
+      await after(3600);
+      expect(count(DATA)).toBe(1);
+    },
+  );
+
+  it.each([
+    ["GET", 4.9],
+    ["POST", 29.9],
+  ] as const)("takes the first answer of a %s that comes in time after waking", async (method, wait) => {
+    const { first, seen } = await wakeInSilence(method);
+    await after(wait);
+    first.resolve(Response.json({}));
+    await after(0);
+    expect(seen).toEqual({ status: 200 });
+    await after(3600);
+    expect(count(DATA)).toBe(1);
+  });
+
   it.each([
     ["GET", refuse, "no_answer", 0],
     ["GET", never, "no_answer", 10],

@@ -9,6 +9,9 @@ export const API = process.env.NEXT_PUBLIC_API_URL ?? "";
 export const SLOW_MS = 5000; // without an answer for this long, ask whether the server is there
 export const EVERY_MS = 5000;
 export const LIMIT_MS = 90_000;
+/** How long a request from before the server woke up may stay silent: a GET, and any other one. */
+export const READ_AFTER_MS = 5000;
+export const WRITE_AFTER_MS = 30_000;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -102,27 +105,30 @@ export async function reach(path: string, init: RequestInit = {}): Promise<Respo
   const signal = AbortSignal.any([giveUp.signal, ...(init.signal ? [init.signal] : [])]);
   let isOver = false;
 
-  /** Ends only when the server is asleep and stays so. A long calculation is left alone. */
-  async function sleepsOn(): Promise<"asleep"> {
+  /** Ends only for a server that was asleep. A long calculation is left alone. */
+  async function isLost(): Promise<"asleep" | "silent"> {
     await sleep(SLOW_MS);
     const isGone = !isOver && (await isHosted()) && !(await isAwake(EVERY_MS));
-    if (isGone && !isOver && !(await wakeUp())) {
+    if (!isGone || isOver) {
+      return new Promise(() => undefined);
+    }
+    if (!(await wakeUp())) {
       return "asleep";
     }
-    return new Promise(() => undefined);
+    await sleep(isRead ? READ_AFTER_MS : WRITE_AFTER_MS);
+    return "silent"; // the host lost the request while the server woke up
   }
 
   const first = attempt(API + path, { ...init, signal }).finally(() => (isOver = true));
-  const answer = await Promise.race([first, sleepsOn()]);
-  if (answer === "asleep") {
-    first.catch(() => undefined);
-    giveUp.abort();
-    throw none();
-  }
-  if (answer !== null) {
+  const answer = await Promise.race([first, isLost()]);
+  if (answer instanceof Response) {
     return answer;
   }
-  const woke = (await isHosted()) && (await wakeUp());
+  if (answer !== null) {
+    first.catch(() => undefined);
+    giveUp.abort();
+  }
+  const woke = answer === "silent" || (answer === null && (await isHosted()) && (await wakeUp()));
   init.signal?.throwIfAborted();
   const second = woke && isRead ? await attempt(API + path, init) : null;
   if (second === null) {
