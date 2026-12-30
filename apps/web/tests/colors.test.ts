@@ -76,3 +76,9 @@ it("has no value of a color outside globals.css", () => {
     .filter((file) => raw.test(readFileSync(path.join(WEB, file), "utf8")));
   expect(wrong).toEqual([]);
 });
+
+it("keeps the edge of the paper light when the page is dark", () => {
+  // The dark theme sets color-scheme on the element itself, so only !important wins.
+  const print = css.split("\n@media print {")[1]?.split("\n}")[0] ?? "";
+  expect(print).toContain("color-scheme: light !important;");
+});

@@ -274,6 +274,11 @@
     margin: 12mm;
   }
 
+  /* The dark theme sets this on the element, and the edge of the paper would be black. */
+  :root {
+    color-scheme: light !important;
+  }
+
   html,
   body {
     background: #ffffff;
