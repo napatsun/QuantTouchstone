@@ -154,11 +154,14 @@ export function EquityChart({ run, name }: { run: RunDetail; name: string }) {
   const [point, setPoint] = useState<number | null>(null);
   const [isTable, setIsTable] = useState(false);
   const { equity } = run;
-  const days = t.rich("title", {
-    start: formatDate(run.start, language),
-    end: formatDate(run.end, language),
-    word: (word) => <span className="whitespace-nowrap">{word}</span>,
-  });
+  // A line may break between these parts and not inside one: a browser splits Thai words and dates.
+  const days = (
+    <>
+      <span className="whitespace-nowrap">{t("returns")}</span>{" "}
+      <span className="whitespace-nowrap">{t("from", { date: formatDate(run.start, language) })}</span>{" "}
+      <span className="whitespace-nowrap">{t("to", { date: formatDate(run.end, language) })}</span>
+    </>
+  );
 
   // A finger leaves the value there until it is somewhere else.
   const slider = useRef<HTMLDivElement>(null);

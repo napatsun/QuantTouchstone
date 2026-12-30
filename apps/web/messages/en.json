@@ -926,7 +926,9 @@
     },
     "found": "With {n_trials, number} counted tries, this result is still above what luck explains, and it survives every other check that applies. That is evidence that the past result differs from luck, not that it will go on.",
     "equity": {
-      "title": "<word>returns</word> from {start} to {end}",
+      "returns": "returns",
+      "from": "from {date}",
+      "to": "to {date}",
       "strategy": "Strategy",
       "buy_hold": "Buy and hold",
       "held": "Buy and hold: {value}",

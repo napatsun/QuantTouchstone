@@ -223,6 +223,17 @@ describe("the charts", () => {
     expect(within(bins!).getAllByRole("row")).toHaveLength(5);
   });
 
+  it.each([
+    ["th", ["ผลตอบแทน", "3 ม.ค. 2022", "ถึง 18 ธ.ค. 2026"]],
+    ["en", ["returns", "from 3 Jan 2022", "to 18 Dec 2026"]],
+  ] as const)("never breaks a line inside a word or a date of the title, in %s", async (language, parts) => {
+    await open(report(), { language });
+    const title = screen.getAllByRole("heading", { level: 2 }).find((one) => one.textContent?.includes(parts[0]));
+    const whole = [...title!.querySelectorAll(".whitespace-nowrap")].map((one) => one.textContent);
+    expect(whole).toEqual(parts);
+    expect(title!.textContent).toContain(parts.join(" "));
+  });
+
   it("says the real number of rounds, those without a Sharpe, and the size of the group", async () => {
     const pbo = { ...failed("dsr.fail"), id: "G4_PBO", reason_key: "audit.pbo.info", status: "info" } as const;
     await open(
