@@ -16,6 +16,7 @@ from app.limits import Limiter
 from app.logs import JsonLines
 from app.services import tradecheck
 from fastapi.testclient import TestClient
+from quanttouchstone.tradecheck import band
 from sqlalchemy import Engine, text
 
 from apps.api.tests.lab import V1, sizes
@@ -26,6 +27,8 @@ TRADES = {"format": "trades", "n_tried": 1, "initial_capital": 10_000}
 EQUITY = {"format": "equity", "n_tried": 3}
 DAYS = b"date,equity\n2026-01-01,100\n2026-01-02,101\n2026-01-03,100\n"
 SECRET = "Zq8secret"
+SYMBOL = "Sy7mbol"
+UNUSED = "Un5used"
 
 
 def send(client: TestClient, content: bytes, fields: Any, name: str = "x.csv") -> Any:
@@ -69,6 +72,30 @@ def test_the_sample_of_the_web_app(visitor: TestClient, mixed_database: Engine) 
     assert again == data
     dearer = send(visitor, SAMPLE.read_bytes(), TRADES | {"extra_cost_bps": 50}).json()["data"]
     assert dearer["luck"]["mean"] < data["luck"]["mean"]
+
+
+def test_trades_days_and_the_band(visitor: TestClient) -> None:
+    data = send(visitor, SAMPLE.read_bytes(), TRADES | {"n_tried": 101}).json()["data"]
+    trades, days, found = data["trades"], data["days"], data["luck"]["band"]
+    assert set(trades) == {"number", "symbol", "closed_on", "profit", "best"}  # and nothing else
+    assert {len(trades[name]) for name in set(trades) - {"best"}} == {60}
+    assert len(trades["best"]) == data["concentration"]["removed"] == 3
+    assert sum(trades["profit"]) == pytest.approx(data["concentration"]["total"])
+    assert days["last_trade"][-1] == 60
+    assert found["date"] == days["date"]
+    assert found["notes"] == [
+        {"key": "tradecheck.notes.band_tries", "args": {"n_tried": 101, "used": 100}}
+    ]
+    assert 0 < data["luck"]["share_as_good"] < 1
+    account = send(visitor, DAYS, EQUITY).json()["data"]
+    assert account["trades"] is account["luck"]["band"] is account["luck"]["share_as_good"] is None
+    assert account["days"]["date"] == ["2026-01-02", "2026-01-03"]
+    assert account["drawdown"]["worst_period"] == {
+        "start_date": "2026-01-02",
+        "start_trade": None,
+        "end_date": "2026-01-03",
+        "end_trade": None,
+    }
 
 
 def test_it_works_without_a_database(no_database: TestClient) -> None:
@@ -264,7 +291,10 @@ def test_nothing_of_the_file_is_kept(
     capfd: pytest.CaptureFixture[str],
     tmp_path: Path,
 ) -> None:
-    """A secret in a cell, in the header, in the name of the file and in `columns`."""
+    """A secret in a cell, in the header, in the name of the file and in `columns`.
+
+    Only the symbols come back, to the person who sent them, and only in their own list.
+    """
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     real = tempfile.SpooledTemporaryFile.rollover
     written = []
@@ -277,7 +307,8 @@ def test_nothing_of_the_file_is_kept(
         logging.getLogger(name).disabled = False
     caplog.set_level(logging.DEBUG)
     rows = "".join(
-        f"{SECRET}{n},long,2026-01-{1 + n % 28:02},2026-02-{1 + n % 28:02},1,10,11,0,{SECRET}\n"
+        f"{SYMBOL}{n},long,2026-01-{1 + n % 28:02},2026-0{2 + n % 56 // 28}-{1 + n % 28:02},"
+        f"1,10,{11 if n % 56 % 3 else 9},0,{UNUSED}\n"
         for n in range(4000)
     ).encode()
     names = b"symbol,side,entry_time,exit_time,quantity,entry_price,exit_price,fees"
@@ -305,11 +336,18 @@ def test_nothing_of_the_file_is_kept(
     broken = f'--b\r\nContent-Disposition: form-data; name="{SECRET}\r\n{SECRET}'.encode()
     head = {"Content-Type": f"multipart/form-data; boundary=b; x={SECRET}"}
     answers.append(visitor.post(URL, content=broken, headers=head))
+
+    def in_a_thread(*_: Any, **__: Any) -> Any:
+        raise ValueError(SYMBOL)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(band, "stationary_bootstrap", in_a_thread)
+        answers.append(send(visitor, good, TRADES, f"{SECRET}.csv"))
     monkeypatch.setattr(tradecheck, "_check", lambda *_: 1 / int(SECRET))  # a mistake of ours
     answers.append(send(visitor, good, TRADES, f"{SECRET}.csv"))
 
     statuses = [answer.status_code for answer in answers]
-    assert statuses == [200, 200, 400, 400, 400, 400, 400, 200, *[422] * 4, 413, 422, 500]
+    assert statuses == [200, 200, 400, 400, 400, 400, 400, 200, *[422] * 4, 413, 422, 500, 500]
     logged = [JsonLines().format(record) for record in caplog.records if "app" in record.name]
     logged += [record.getMessage() for record in caplog.records if "httpx" not in record.name]
     shown = capfd.readouterr()
@@ -322,6 +360,17 @@ def test_nothing_of_the_file_is_kept(
             for table in tables.all()
             for row in connection.execute(text(f"SELECT t::text FROM {table} t")).scalars()
         ]
-    for place in (*(answer.text for answer in answers), *logged, shown.out, shown.err, *stored):
-        assert SECRET not in place
+    texts = []
+    for answer in answers:
+        assert answer.headers["Cache-Control"] == "no-store"
+        body = answer.json()
+        if answer.status_code == 200:
+            symbols = body["data"]["trades"].pop("symbol")
+            mark = UNUSED if len(texts) == 7 else SYMBOL  # there `columns` chose the other column
+            assert len(symbols) == 4000 and all(one.startswith(mark) for one in symbols)
+            assert body["data"]["luck"]["band"] is not None
+            assert SECRET not in answer.text
+        texts.append(json.dumps(body))
+    for place in (*texts, *logged, shown.out, shown.err, *stored):
+        assert not any(mark in place for mark in (SECRET, SYMBOL, UNUSED))
     assert written == [] and list(tmp_path.rglob("*")) == []

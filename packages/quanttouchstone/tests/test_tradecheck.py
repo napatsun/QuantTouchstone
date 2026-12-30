@@ -5,7 +5,9 @@ import logging
 import math
 import re
 import time
+import tracemalloc
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -17,6 +19,7 @@ from quanttouchstone.audit import _random as audit_random
 from quanttouchstone.audit.deflated_sharpe import deflated_sharpe
 from quanttouchstone.backtest import _random as backtest_random
 from quanttouchstone.montecarlo import _random as montecarlo_random
+from quanttouchstone.montecarlo import mean_block_length, stationary_bootstrap
 from quanttouchstone.synthetic import _random as synthetic_random
 from quanttouchstone.tradecheck import (
     CsvInvalid,
@@ -24,6 +27,7 @@ from quanttouchstone.tradecheck import (
     Problem,
     TradeCheck,
     _random,
+    band,
     check,
     check_equity,
     check_trades,
@@ -47,6 +51,32 @@ REFERENCE = (
     "D,LONG,2026-01-01,2026-01-05,10,100,103,0",
 )
 GOOD = REFERENCE[0]
+OLD_TRADES = [
+    0.002002294117647056,
+    0.00015638872549019066,
+    0.003779314215686273,
+    0.2555522868573277,
+    0.16699656279509842,
+    0.7266970792879511,
+    1021.1699999999985,
+    649.5599999999986,
+    -0.020634797630613044,
+    -0.047322734704319275,
+    0.0,
+]
+OLD_EQUITY = [
+    0.00035932016774786036,
+    -0.0006536752491179664,
+    0.001305277605025567,
+    0.04022534975623594,
+    0.07542626734113891,
+    0.2897861389887262,
+    0.08315609275185021,
+    -0.12222563802780251,
+    -0.09801156804022249,
+    -0.2100277802181254,
+    0.0695,
+]
 
 
 def trades_csv(*rows: str, header: str = HEADER) -> bytes:
@@ -385,11 +415,263 @@ def test_order_and_symbols_within_a_day_do_not_matter() -> None:
     random = np.random.default_rng(9)
     _, *rows = trades_on_days(random.normal(1, 10, (40, 8))).decode().split()
     expected = run(trades_csv(*rows))
-    assert expected.luck.dsr is not None
+    assert expected.luck.dsr is not None and expected.trades is not None
     for _ in range(3):
         random.shuffle(rows)
         renamed = [f"R{random.integers(1_000)},{row.partition(',')[2]}" for row in rows]
-        assert run(trades_csv(*renamed)) == expected
+        found = run(trades_csv(*renamed))
+        assert found.trades is not None  # the list has the new names and their order
+        assert sorted(found.trades.profit) == sorted(expected.trades.profit)
+        assert replace(found, trades=expected.trades) == expected
+
+
+# Trades, days and the band of luck
+
+
+def luck_band(results: Any, **options: Any) -> Any:
+    dates = [str(day) for day in range(len(results))]
+    with band.workers() as pool:
+        return band.luck_band(results, dates, pool=pool, **{"total": 0, "scale": 1, **options})
+
+
+def equity_of(data: bytes, **options: Any) -> TradeCheck:
+    return check_equity(data, **{"n_tried": 1, **options})
+
+
+def lists(result: TradeCheck) -> tuple[check.Trades, check.Days]:
+    assert result.trades is not None
+    return result.trades, result.days
+
+
+def band_of(result: TradeCheck) -> tuple[band.Band, Any]:
+    """The band, and its percentiles with one line per level."""
+    found = result.luck.band
+    assert found is not None
+    return found, np.array([found.p5, found.p25, found.p50, found.p75, found.p95])
+
+
+def test_reference_trades_and_days() -> None:
+    trades, days = lists(result := run(trades_csv(*REFERENCE)))
+    dates = ("2026-01-02", "2026-01-03", "2026-01-04", "2026-01-05")
+    assert trades == check.Trades(
+        (1, 2, 3, 4), ("A", "B", "C", "D"), dates, (99, 99, -102, 30), (1,)
+    )
+    assert days == check.Days(dates, (99, 198, 96, 126), (1, 2, 3, 4))
+    assert result.drawdown.worst_period == check.WorstPeriod(dates[1], 2, dates[2], 3)
+    assert (result.luck.band, result.luck.share_as_good) == (None, None)  # only four days
+    assert result.reasons
+
+
+def test_several_trades_on_one_day() -> None:
+    """The worst period is that of the ends of the days, like the drawdown itself."""
+    data = trades_on_days([[5, -3, 10], [-20, 4, 1], [2, 2, 2]])
+    trades, days = lists(result := run(data))
+    assert trades.symbol == ("S0", "S1", "S2") * 3
+    assert days.last_trade == (3, 6, 9)
+    assert days.cumulative == pytest.approx((12, -3, 3))
+    assert result.drawdown.worst_period == check.WorstPeriod("2015-01-01", 3, "2015-01-02", 6)
+
+
+@pytest.mark.parametrize("extra", [0, 7.5])
+def test_the_lists_fit_the_other_numbers(extra: float) -> None:
+    random = np.random.default_rng(4)
+    rows = trades_on_days(random.normal(1, 30, (60, 3))).decode().split()[1:]
+    expected = run(trades_csv(*rows), extra_cost_bps=extra)
+    trades, days = lists(expected)
+    total = expected.concentration.total
+    assert math.fsum(trades.profit) == total == days.cumulative[-1]
+    left = [
+        one
+        for number, one in zip(trades.number, trades.profit, strict=True)
+        if number not in trades.best
+    ]
+    assert math.fsum(left) == pytest.approx(expected.concentration.remaining, rel=1e-12)
+    assert len(trades.best) == expected.concentration.removed == 9
+    value = 1 + np.array([0, *days.cumulative]) / 10_000
+    worst = expected.drawdown.worst_period
+    assert worst is not None and worst.start_date is not None
+    start, end = (days.date.index(day) + 1 for day in (worst.start_date, worst.end_date))
+    assert value[end] / value[start] - 1 == pytest.approx(expected.drawdown.actual, rel=1e-9)
+    random.shuffle(rows)
+    assert run(trades_csv(*rows), extra_cost_bps=extra) == expected
+
+
+def test_best_trades_with_equal_profits() -> None:
+    profits = [1.0] * 40
+    profits[30], profits[7] = 5, 5
+    assert lists(run(trades_with(profits)))[0].best == (8, 31)
+    assert lists(run(trades_with([1.0] * 40)))[0].best == (1, 2)
+
+
+def test_worst_period() -> None:
+    def period(*profits: float, capital: float = 100) -> Any:
+        found = run(trades_with(profits), initial_capital=capital).drawdown
+        worst = found.worst_period
+        assert (worst is None) == (found.actual == 0)
+        return worst and (worst.start_trade, worst.end_trade, worst.start_date is None)
+
+    assert period(1, 2, 0, 3) is None
+    assert period(-5, -5, 20) == (0, 2, True)  # from the start
+    assert period(10, -5, 5, -20, 1) == (3, 4, False)  # the last of two equal highs
+    assert period(10, -20, 5, -5, 3) == (1, 2, False)  # the first of two equal lows
+    assert period(10, -120, -50, 500) == (1, 2, False)  # the first day without anything left
+    account = equity_of(equity_csv("2026-01-01,100,0", "2026-01-02,90,0", "2026-01-03,120,0"))
+    assert account.drawdown.worst_period == check.WorstPeriod(None, None, "2026-01-02", None)
+
+
+def test_days_of_an_account() -> None:
+    result = equity_of(equity_csv("2026-01-02,110,5", "2026-01-01,100,0", "2026-01-03,105,0"))
+    assert result.trades is None and result.days.last_trade is None
+    assert result.days.date == ("2026-01-02", "2026-01-03")  # the first row has no return
+    assert result.days.cumulative == pytest.approx((0.05, 105 / 110 * 1.05 - 1))
+
+
+@pytest.mark.parametrize("tries", [1, 5, 20])
+def test_weights_are_the_same_as_real_tries(tries: int) -> None:
+    """Draw `tries` new lines, keep the best and repeat: the band must cut these at its levels.
+
+    Both sides are samples. The error of a share p from n lines is sqrt(p (1 - p) / n), where the
+    weighted lines count as 1 / sum(weights^2) lines. Five of these errors are allowed.
+    """
+    results = noise(40, mean=0.1)
+    length, repeats = mean_block_length(results), 4_000
+    found = luck_band(results, running=band.add_up, block_length=length, n_tried=tries, seed=42)
+    assert found is not None
+    rows = np.concatenate(list(stationary_bootstrap(40, length, seed=7, rounds=tries * repeats)))
+    lines = np.cumsum((results - results.mean())[rows], axis=1).reshape(repeats, tries, 40)
+    best = lines[np.arange(repeats), lines[:, :, -1].argmax(axis=1)]
+    weights = band.best_of_weights(np.arange(band.LINES, dtype=float), tries)
+    size = 1 / (1 / repeats + np.sum(weights**2))
+    one = found[0]
+    levels = np.array([one.p5, one.p25, one.p50, one.p75, one.p95])
+    for level, line in zip(band.LEVELS, levels, strict=True):
+        error = math.sqrt(level * (1 - level) / size)
+        # On the first days there are few different values, so many lines are equal to `line`.
+        below, up_to = (best < line - 1e-9).mean(axis=0), (best <= line + 1e-9).mean(axis=0)
+        assert (below - level).max() < 5 * error and (level - up_to).max() < 5 * error
+    reached = float((best[:, -1] >= 0).mean())
+    assert found[1] == pytest.approx(reached, abs=5 * math.sqrt(0.25 / size))
+
+
+def test_weights() -> None:
+    ends = np.array([3.0, 1.0, 2.0, 1.0])
+    assert band.best_of_weights(ends, 1) == pytest.approx([0.25] * 4)
+    # Of the two equal ends the one that was drawn first has the lower rank.
+    assert band.best_of_weights(ends, 2) * 16 == pytest.approx([7, 1, 5, 3])
+    random = np.random.default_rng(0)
+    values = random.normal(size=(3, 1_000))
+    plain = np.quantile(values, band.LEVELS, axis=1, method="inverted_cdf").T
+    assert (band.weighted_percentiles(values, np.full(1_000, 1e-3)) == plain).all()
+
+
+@pytest.mark.parametrize("mean", [0.3, -0.8])
+def test_band(mean: float) -> None:
+    """Also for a history that only loses in the end: luck starts from 0, not from its loss."""
+    data = trades_with(noise(100, mean=mean))
+    spread = 10 * math.sqrt(100)
+    ends, shares = [], []
+    for tries in (1, 5, 20, 100):
+        found, levels = band_of(result := run(data, n_tried=tries))
+        assert (np.diff(levels, axis=0) >= 0).all()
+        assert found.date == result.days.date
+        assert (found.n_tried_used, found.rounds, found.notes) == (tries, 10_000, ())
+        ends.append(levels[:, -1])
+        shares.append(result.luck.share_as_good)
+    assert (np.diff(ends, axis=0) > 0).all()
+    assert abs(ends[0][2]) < 0.05 * spread
+    assert shares == sorted(shares) and 0 <= shares[0] <= shares[-1] <= 1
+    assert (shares[0] < 0.5) == (mean > 0)
+    assert run(data, n_tried=100) == result
+    assert band_of(run(data, n_tried=100, seed=1))[0] != found
+
+
+def test_more_than_a_hundred_tries() -> None:
+    data = trades_with(noise(60))
+    most, more = run(data, n_tried=100), run(data, n_tried=10**6)
+    found = band_of(more)[0]
+    assert found.notes == (Message("tradecheck.notes.band_tries", {"n_tried": 10**6, "used": 100}),)
+    assert replace(found, notes=()) == band_of(most)[0]
+    assert more.luck.share_as_good == most.luck.share_as_good
+    assert more.notes == most.notes
+    assert more.luck.expected_best > most.luck.expected_best  # type: ignore[operator]
+
+
+@pytest.mark.parametrize("days", [599, 600, 601, 1500])
+def test_points_of_the_band(days: int) -> None:
+    result = run(trades_with(noise(days)))
+    found, levels = band_of(result)
+    assert len(found.date) == levels.shape[1] == min(days, 600)
+    assert (found.date[0], found.date[-1]) == (result.days.date[0], result.days.date[-1])
+    assert list(found.date) == sorted(set(found.date) & set(result.days.date))
+    assert len(result.days.date) == days
+
+
+def test_band_of_an_account() -> None:
+    found, levels = band_of(result := equity_of(equity_with(noise(250) / 1e3)))
+    assert (np.diff(levels, axis=0) >= 0).all() and levels.min() >= -1
+    # Compounding takes about half the variance from the median.
+    assert levels[2, -1] == pytest.approx(math.expm1(-250 * 0.01**2 / 2), abs=0.02)
+    assert found.date[0] == result.days.date[0]
+
+
+def test_a_line_that_lost_everything_stays_there() -> None:
+    lines = np.array([[0.5, -1.4, 3, -5, 1], [0.5, 0, -0.5, 0, 1]])
+    band.compound(lines)
+    assert lines.tolist() == [[0.5, -1, -1, -1, -1], [0.5, 0.5, -0.25, -0.25, 0.5]]
+    # Its mean of 0.5 makes the loss of 90% one of more than 100%.
+    returns = np.array([-0.9, 1.0, 1.0, 0.9] * 40)
+    _, levels = band_of(equity_of(equity_with(returns)))
+    assert levels[0, -1] == -1 and np.isfinite(levels).all()
+
+
+def test_not_enough_data_has_no_band() -> None:
+    for result in (
+        run(trades_with(noise(29))),
+        run(trades_with(np.abs(noise(80)))),
+        run(trades_with(-np.abs(noise(80)))),  # only losses
+        run(trades_with([1.0] * 40)),
+        equity_of(equity_with(noise(100) / 1e3)),
+    ):
+        assert (result.luck.band, result.luck.share_as_good) == (None, None)
+        assert result.verdict == "INCONCLUSIVE" and result.reasons
+        assert len(result.days.date) == result.n_days
+        json.dumps(result.as_dict(), allow_nan=False)
+
+
+def test_threads_change_nothing_and_raise_their_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+    data = [(trades_with(noise(70)), run), (equity_with(noise(700) / 1e3), equity_of)]
+    expected = [read(content) for content, read in data]
+    monkeypatch.setattr(band, "THREADS", 1)
+    assert [read(content) for content, read in data] == expected
+
+    def broken(*_: Any, **__: Any) -> Any:
+        raise RuntimeError("a mistake")
+
+    monkeypatch.setattr(band, "stationary_bootstrap", broken)
+    with pytest.raises(RuntimeError, match="a mistake"):
+        run(data[0][0])
+
+
+def test_the_old_numbers_are_the_same() -> None:
+    """Of the samples, from before there was a band."""
+    trades = run((WEB / "public/samples/trades.csv").read_bytes(), n_tried=5)
+    equity = equity_of((WEB / "public/samples/equity.csv").read_bytes(), n_tried=5)
+    for result, numbers in ((trades, OLD_TRADES), (equity, OLD_EQUITY)):
+        luck, drawdown = result.luck, result.drawdown
+        found = [
+            luck.mean,
+            luck.low,
+            luck.high,
+            luck.sharpe,
+            luck.expected_best,
+            luck.dsr,
+            result.concentration.total,
+            result.concentration.remaining,
+            drawdown.actual,
+            drawdown.simulated_95,
+            drawdown.probability,
+        ]
+        assert found == pytest.approx(numbers, rel=1e-9)
 
 
 # Simulated histories
@@ -400,10 +682,13 @@ def share_found(
     count: int,
     write: Callable[[Any], bytes] = trades_with,
 ) -> float:
+    """The band is left out: it takes most of the time and has no part in the verdict."""
     found = 0
-    for number in range(count):
-        data = write(draw(np.random.default_rng([number, count])))
-        found += run(data, initial_capital=100_000, seed=number).verdict == "EVIDENCE_FOUND"
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(check, "luck_band", lambda *_, **__: (None, None))
+        for number in range(count):
+            data = write(draw(np.random.default_rng([number, count])))
+            found += run(data, initial_capital=100_000, seed=number).verdict == "EVIDENCE_FOUND"
     return found / count
 
 
@@ -624,6 +909,21 @@ def test_numbers_that_no_float_can_hold() -> None:
     assert error.value.problems == (Problem("NOT_COMPUTABLE"),)
 
 
+def test_a_line_of_luck_that_no_float_can_hold() -> None:
+    """The only case in which a file with a result before the band has none now."""
+    results = np.array([1e150] * 3 + [-1e-3, 1e-3] * 30)
+    options = {"running": band.compound, "block_length": 5.0, "n_tried": 1, "seed": 42}
+    assert luck_band(results, **options) is None
+
+
+def test_the_whole_file_is_refused_then(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(check, "luck_band", lambda *_, **__: None)
+    for data, read in ((trades_with(noise(60)), run), (equity_with(noise(200) / 1e3), equity_of)):
+        with pytest.raises(CsvInvalid) as error:
+            read(data)
+        assert error.value.problems == (Problem("NOT_COMPUTABLE"),)
+
+
 # Privacy
 
 
@@ -649,14 +949,19 @@ def test_values_never_leave_the_file(caplog: pytest.LogCaptureFixture, capsys: A
             # The errors of the parsers have the value, so they must not come along.
             assert error.value.__cause__ is None and error.value.__context__ is None
         result = run(trades_csv(GOOD.replace("A,", f"{secret},", 1)))
-    assert secret not in json.dumps(result.as_dict(), allow_nan=False)
+    shown_to_the_user = result.as_dict()
+    assert shown_to_the_user["trades"].pop("symbol") == (secret,)  # the only place
+    assert secret not in json.dumps(shown_to_the_user, allow_nan=False)
+    assert secret not in repr(result)
     assert not caplog.records
     assert capsys.readouterr() == ("", "")
 
 
 @pytest.mark.parametrize("text", ["=1+1", "+cmd", "-cmd", "@SUM(A1)"])
 def test_formulas_are_only_text(text: str) -> None:
-    assert run(trades_csv(GOOD.replace("A,", f"{text},", 1))) == run(trades_csv(GOOD))
+    found, plain = run(trades_csv(GOOD.replace("A,", f"{text},", 1))), run(trades_csv(GOOD))
+    assert found.trades is not None and found.trades.symbol == (text,)
+    assert replace(found, trades=plain.trades) == plain
 
 
 # Options
@@ -763,3 +1068,14 @@ def test_speed() -> None:
     start = time.perf_counter()
     run(data)
     assert time.perf_counter() - start < 2
+
+
+def test_memory() -> None:
+    """The lines of 5,000 days would need 400 MB. Only 600 of the days are kept."""
+    data = trades_with(noise(MAX_ROWS))
+    tracemalloc.start()
+    try:
+        run(data)
+        assert tracemalloc.get_traced_memory()[1] < 250e6
+    finally:
+        tracemalloc.stop()

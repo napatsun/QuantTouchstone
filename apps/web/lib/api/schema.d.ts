@@ -738,6 +738,30 @@ export interface components {
              */
             family_id: string;
         };
+        /**
+         * Band
+         * @description Percentiles of the running result on some of the days, in the unit of `days.cumulative`.
+         */
+        Band: {
+            /** Date */
+            date: string[];
+            /** P5 */
+            p5: number[];
+            /** P25 */
+            p25: number[];
+            /** P50 */
+            p50: number[];
+            /** P75 */
+            p75: number[];
+            /** P95 */
+            p95: number[];
+            /** N Tried Used */
+            n_tried_used: number;
+            /** Rounds */
+            rounds: number;
+            /** Notes */
+            notes: components["schemas"]["Message"][];
+        };
         /** Bar */
         Bar: {
             /**
@@ -1018,6 +1042,18 @@ export interface components {
             database_bytes: number | null;
         };
         /**
+         * Days
+         * @description One entry per day in each list. The start is 0, before the first day.
+         */
+        Days: {
+            /** Date */
+            date: string[];
+            /** Cumulative */
+            cumulative: number[];
+            /** Last Trade */
+            last_trade: number[] | null;
+        };
+        /**
          * DistributionShown
          * @description Percentiles. `p2_5` and `p97_5` are the ends of the 95% interval.
          */
@@ -1063,6 +1099,7 @@ export interface components {
             /** Probability */
             probability: number | null;
             message: components["schemas"]["Message"];
+            worst_period: components["schemas"]["WorstPeriod"] | null;
         };
         /** Envelope[AuditDetail] */
         Envelope_AuditDetail_: {
@@ -1505,6 +1542,9 @@ export interface components {
             expected_best?: number | null;
             /** Dsr */
             dsr?: number | null;
+            /** Share As Good */
+            share_as_good?: number | null;
+            band?: components["schemas"]["Band"] | null;
         };
         /** Message */
         Message: {
@@ -2296,6 +2336,24 @@ export interface components {
             rounds: number;
             /** Ignored Columns */
             ignored_columns: number;
+            trades: components["schemas"]["Trades"] | null;
+            days: components["schemas"]["Days"];
+        };
+        /**
+         * Trades
+         * @description One entry per trade in each list, in the order of the calculation: by closing time.
+         */
+        Trades: {
+            /** Number */
+            number: number[];
+            /** Symbol */
+            symbol: string[];
+            /** Closed On */
+            closed_on: string[];
+            /** Profit */
+            profit: number[];
+            /** Best */
+            best: number[];
         };
         /** Universe */
         Universe: {
@@ -2381,6 +2439,20 @@ export interface components {
             args: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * WorstPeriod
+         * @description From the highest value to the lowest one after it, at the end of a day.
+         */
+        WorstPeriod: {
+            /** Start Date */
+            start_date: string | null;
+            /** Start Trade */
+            start_trade: number | null;
+            /** End Date */
+            end_date: string;
+            /** End Trade */
+            end_trade: number | null;
         };
         /** YearlyRate */
         YearlyRate: {
