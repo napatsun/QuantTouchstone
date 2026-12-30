@@ -35,7 +35,7 @@ export function Cards() {
                 <span className="text-sm leading-normal text-muted md:hidden">{t(`${name}.short`)}</span>
                 <span className="mt-2 text-pretty text-muted max-md:hidden">{t(`${name}.text`)}</span>
                 <span className="mt-auto pt-3 max-md:hidden">
-                  <span className="inline-flex items-center gap-2 border-b-2 border-current pb-1 font-bold text-link">
+                  <span className="inline-flex items-center gap-2 border-b-2 border-current pb-1 font-bold">
                     {t(`${name}.action`)}
                     <ArrowRight
                       aria-hidden

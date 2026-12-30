@@ -274,7 +274,7 @@ export function Luck() {
           aria-expanded={isTable}
           aria-controls={isTable ? table : undefined}
           onClick={() => setIsTable(!isTable)}
-          className="whitespace-nowrap max-md:min-w-11 max-md:border-0 max-md:px-0 max-md:text-right max-md:text-link"
+          className="whitespace-nowrap max-md:min-w-11 max-md:border-0 max-md:px-0 max-md:text-right max-md:font-normal max-md:text-text max-md:underline max-md:decoration-control max-md:underline-offset-4 max-md:hover:text-link"
         >
           {onPhone && (
             <span className="md:hidden">{t(isTable ? "phone.hide" : "phone.show")}</span>
