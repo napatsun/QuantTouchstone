@@ -46,6 +46,7 @@ def same_in_the_list(client: TestClient, family_id: str) -> list[Any]:
     listed = ask(client, "GET", f"/backtests?family_id={family_id}")["data"]["items"]
     for row in listed:
         whole = ask(client, "GET", f"/backtests/{row['id']}")["data"]
+        assert row["seed"] == whole["seed"]
         assert row["metrics"] == {name: whole["metrics"][name] for name in LISTED}
         assert row["notes"] == {name: why for name, why in whole["notes"].items() if name in LISTED}
         assert set(row["notes"]) == {n for n, value in row["metrics"].items() if value is None}
@@ -400,7 +401,7 @@ def test_the_limits(
     assert error(visitor, "POST", path, 422, body)[1]["max_configs"] == 100
     # The limit is about the days with a price, after the adjustment.
     body = request(one, instrument, start=days[-1260], end="2999-01-01")
-    assert ask(visitor, "POST", path, 200, body)
+    assert ask(visitor, "POST", path, 200, body)["data"]["days"] == 1260
     body = request(one, instrument, start=days[-1261], end=days[-1])
     code, details = error(visitor, "POST", path, 422, body)
     assert "qts backtest run" in details.pop("command")
@@ -551,6 +552,27 @@ def test_the_preview_is_what_happens(anyone: TestClient, long_market: Engine) ->
         assert n_trials(anyone, one) == before + new
         job = ask(anyone, "GET", f"/jobs/{sent['data']['job_id']}")
         assert job["meta"]["warnings"] == expected
+
+
+def test_the_preview_counts_the_days_that_are_run(anyone: TestClient, long_market: Engine) -> None:
+    one, instrument, days = family(anyone), item(anyone), price_days(long_market)
+    body = request(one, instrument)
+    assert ask(anyone, "POST", "/backtests/preview", 200, body)["data"]["days"] == 1260
+    # Days without a price are not trading days: only what is left after the adjustment counts.
+    body |= {"start": days[-70], "end": "2999-01-01"}
+    shown = ask(anyone, "POST", "/backtests/preview", 200, body)["data"]
+    assert (shown["start"], shown["end"], shown["days"]) == (days[-70], days[-1], 70)
+    done = run(anyone, body)["data"]
+    assert done["metrics"]["n_obs"] == shown["days"] - 1  # the first day has no return
+
+
+def test_the_list_has_the_seed(anyone: TestClient, long_market: Engine) -> None:
+    """Two runs of `random` that differ only in it can be told apart."""
+    one, instrument = family(anyone), item(anyone)
+    for seed in (7, 8):
+        body = request(one, instrument, strategy="random", params={"hold": 10}, seed=seed)
+        run(anyone, body)
+    assert [row["seed"] for row in same_in_the_list(anyone, one)] == [8, 7]
 
 
 def test_the_same_was_tried_in_another_family(anyone: TestClient, long_market: Engine) -> None:

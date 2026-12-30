@@ -174,6 +174,8 @@ class Resolved:
     grid: Grid
     start: date
     end: date
+    days: int
+    """Trading days from `start` to `end`: what `Limits.days` is about."""
     costs: Costs
     rate: float | str | None
     """None: there is none for THB, and nobody may guess it."""
@@ -271,6 +273,7 @@ def resolve(
         grid=grid,
         start=start,
         end=end,
+        days=count,
         costs=costs,
         rate=rate,
         rate_source=rate_source,
@@ -490,6 +493,7 @@ class CostsShown(Model):
 class Preview(Model):
     start: date
     end: date
+    days: int = Field(description="Trading days from `start` to `end`, both included")
     costs: CostsShown
     rf: Rate | None
     rf_source: Literal["request", "env", "series", "demo"] | None
@@ -512,6 +516,7 @@ def preview(reader: Reader, asked: BacktestRequest, now: datetime) -> Envelope[P
     data = Preview(
         start=found.start,
         end=found.end,
+        days=found.days,
         costs=CostsShown(
             commission_bps=found.costs.commission_bps, slippage_bps=found.costs.slippage_bps
         ),

@@ -1702,6 +1702,11 @@ export interface components {
              * Format: date
              */
             end: string;
+            /**
+             * Days
+             * @description Trading days from `start` to `end`, both included
+             */
+            days: number;
             costs: components["schemas"]["CostsShown"];
             /** Rf */
             rf: components["schemas"]["SeriesRate"] | components["schemas"]["YearlyRate"] | null;
@@ -1987,6 +1992,11 @@ export interface components {
             costs: components["schemas"]["CostsShown"];
             /** Rf */
             rf: components["schemas"]["SeriesRate"] | components["schemas"]["YearlyRate"];
+            /**
+             * Seed
+             * @description Only `random` draws numbers, so only there it matters
+             */
+            seed: number;
             /**
              * Configs
              * @description How many sets of parameters were run
