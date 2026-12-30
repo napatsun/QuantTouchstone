@@ -233,7 +233,7 @@ export function LuckChart(props: {
   const left = (100 * at) / LAST;
   const isOther = lines !== null && point !== null && chosen !== LANDING.best;
   return (
-    <div className="relative h-[172px] pr-[54px] max-md:order-3 max-md:mx-6 max-md:mt-1.5 md:h-[430px] md:pr-19">
+    <div className="relative h-[160px] pr-[54px] max-md:order-3 max-md:mx-6 max-md:mt-1.5 md:h-[430px] md:pr-19">
       <div
         ref={slider}
         role="slider"
