@@ -1,12 +1,14 @@
 """Helpers for the tests of families, backtests and jobs."""
 
 import json
+import re
 import time
 from datetime import date, timedelta
 from typing import Any
 
 import jwt
 import pytest
+from app.logs import REQUEST_ID
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
@@ -57,6 +59,28 @@ def ask(client: TestClient, method: str, path: str, status: int = 200, body: Any
     answer = client.request(method, V1 + path, json=body)
     assert answer.status_code == status, answer.text
     return json.loads(answer.text, parse_constant=pytest.fail)  # no NaN and no Infinity
+
+
+def searchable(answer: Any) -> str:
+    """The headers and the body, to look for what must not be in them.
+
+    Only the value of the request id is left out: it is random, so it can have any digits in it.
+    The same value in any other place stays.
+    """
+    request_id = answer.headers[REQUEST_ID]
+    # What `uuid4().hex` makes, so nothing else can hide here.
+    assert re.fullmatch(r"[0-9a-f]{12}4[0-9a-f]{3}[89ab][0-9a-f]{15}", request_id), request_id
+    body = answer.text
+    if answer.status_code >= 400:
+        assert answer.json()["error"]["request_id"] == request_id
+        field = f'"request_id":"{request_id}"'
+        assert body.count(field) == 1, body
+        body = body.replace(field, '"request_id":""')
+    headers = [
+        f"{name}: {'' if name.lower() == REQUEST_ID.lower() else value}"
+        for name, value in answer.headers.multi_items()
+    ]
+    return "\n".join((*headers, body))
 
 
 def error(client: TestClient, method: str, path: str, status: int, body: Any = None) -> Any:

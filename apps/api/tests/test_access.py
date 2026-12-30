@@ -20,7 +20,7 @@ from jsonschema import Draft202012Validator
 from sqlalchemy import Engine
 
 from apps.api.tests.conftest import MARKS
-from apps.api.tests.lab import OWNER_ID, bearer, token
+from apps.api.tests.lab import OWNER_ID, bearer, searchable, token
 
 # No token is read here, and no market data is shown.
 PUBLIC = {
@@ -239,7 +239,7 @@ def test_the_demo_never_shows_real_data(
     for name, suffix, body in every_request():
         for ids in (*real, own):
             answer = send(visitor, name, suffix, body, ids)
-            assert marks_in(answer.text) == set(), name
+            assert marks_in(searchable(answer)) == set(), name
             about_an_id = "{" in name + suffix or body in ABOUT_AN_ID
             if ids is not own and about_an_id:
                 assert (answer.status_code, answer.json()["error"]["code"]) == (404, "NOT_FOUND")
@@ -261,7 +261,9 @@ def test_the_demo_never_shows_real_data(
             assert send(visitor, name, "", new_run, mixed).status_code == 404
     # The same requests do show these rows to the owner, so the test above can fail.
     shown = {
-        name for name, *rest in every_request() if marks_in(send(owner, name, *rest, real[0]).text)
+        name
+        for name, *rest in every_request()
+        if marks_in(searchable(send(owner, name, *rest, real[0])))
     }
     assert shown == REQUESTS.keys() - WITHOUT_DATA
     assert visitor.get(f"{V1}/markets/heatmap?universe=SP500").status_code == 404
@@ -362,7 +364,7 @@ def test_a_good_token_of_somebody_else(
 def test_nothing_of_a_token_is_logged(demo: TestClient, caplog: pytest.LogCaptureFixture) -> None:
     for value in (*BAD_TOKENS.values(), token(sub="777123"), token()):
         sent = {"Authorization": f"Bearer {value}".encode("latin-1")}
-        text = demo.get(f"{V1}/strategies", headers=sent).text
+        text = searchable(demo.get(f"{V1}/strategies", headers=sent))
         written = text + "".join(
             record.getMessage() + str(vars(record)) for record in caplog.records
         )
