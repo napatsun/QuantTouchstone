@@ -56,4 +56,20 @@ export const formatPrice = (price: number): string =>
 
 export const formatSharpe = (sharpe: number): string => number(sharpe, 2);
 
+/** +0.04 or −0.07, in a table where the sign is the first thing to see. */
+export const formatSignedSharpe = (sharpe: number): string =>
+  number(sharpe, 2, { signDisplay: "exceptZero" });
+
+/** 16.3% or −29.2%: a share that is no gain. */
+export const formatShare = (share: number, digits = 1): string => number(share, digits, { style: "percent" });
+
+export const formatCount = (count: number): string => number(count, 0);
+
+/** As short as it is exact: 2, 2.5 or 0.1. */
+export const formatPlain = (value: number): string => String(value).replace("-", "−");
+
+/** มี.ค. 2022 or Mar 2022, at an end of a small chart. */
+export const formatMonth = (date: string, language: Language): string =>
+  formatDate(date, language).replace(/^\S+ /, "");
+
 export const formatPValue = (p: number): string => (p < 0.001 ? "< 0.001" : number(p, 3));

@@ -48,7 +48,7 @@
   - ทุก route ต้องเป็น static ครบตอน build หรือเป็น dynamic เพราะหน้าที่ Next.js สร้างแล้วเก็บทีหลังจะค้าง nonce เก่าไว้ build ล้มถ้ามี
   - `style-src-attr 'unsafe-inline'` ยอมให้เฉพาะ attribute `style` ซึ่งเมนูและกราฟต้องใช้และรันโค้ดไม่ได้ เมนูของ Radix ต้องใช้ `modal={false}` เพราะแบบ modal ใส่ `<style>` ลงในหน้า
   - `next dev` เท่านั้นที่ผ่อนให้มี `'unsafe-eval'` และ style ในหน้า
-  - เมื่อเพิ่ม TradingView Lightweight Charts ต้องตรวจ style ที่ library ใส่เองกับ CSP นี้ก่อน
+  - TradingView Lightweight Charts 5.4.0 ตรวจกับ CSP นี้แล้วทั้งจากโค้ดและในเบราว์เซอร์: มี `<style>` เดียวคือของโลโก้ จึงปิดด้วย `attributionLogo: false` แล้วแสดงข้อความตาม NOTICE กับลิงก์ไป tradingview.com ใต้กราฟแทน ที่เหลือตั้ง style ผ่าน JavaScript ซึ่ง CSP ยอม ไม่ได้ผ่อน CSP เปลี่ยนเวอร์ชันแล้วต้องตรวจใหม่
 - แสดง Markdown จาก AI ผ่าน sanitizer ไม่รับ HTML ดิบ ลิงก์รับเฉพาะ `https`
 - CORS เฉพาะ `WEB_ORIGIN`
 - CSV: ตรวจขนาดก่อนอ่าน, parse แบบไม่รันสูตร, เวลาส่งออกให้เติม `'` หน้าข้อความที่ขึ้นต้นด้วย `= + - @` (ไม่รวมคอลัมน์ตัวเลข)
@@ -83,6 +83,7 @@
 | `NEXT_LOCALE` | cookie | `th` หรือ `en` | เลือกภาษาเองเท่านั้น | 1 ปี |
 | `colors` | localStorage | `blue-orange` เท่านั้น สีปกติไม่เก็บ | เลือกสีสำหรับตาบอดสี | จนผู้ใช้ลบหรือเลือกสีปกติ |
 | `mode` | sessionStorage | `demo` เท่านั้น "ของฉัน" ไม่เก็บ | owner เลือกดูเดโม | จนปิดแท็บ เลือก "ของฉัน" หรือออกจากระบบ |
+| `backtest-job:demo`, `backtest-job:mine` | sessionStorage | รหัสงานและรหัส family เท่านั้น ไม่มีราคา ผล หรือสมมติฐาน | เริ่มรัน backtest | จนงานจบหรือปิดแท็บ ของ owner ลบเมื่อออกจากระบบด้วย |
 | `X-Demo-Session` | localStorage | UUID สุ่มและเวลาหมดอายุ | เริ่มใช้เดโม | 24 ชั่วโมง ต่อเวลาเมื่อสร้าง family หรือสร้างงาน |
 | cookie ของ Auth.js | cookie `HttpOnly` | session ที่เข้ารหัส (เลข ID ของ GitHub และเวลา) และค่ากันปลอมคำขอระหว่างเข้าสู่ระบบ | เริ่มหรือเข้าสู่ระบบ | session 7 วัน ที่เหลือจนปิดเบราว์เซอร์หรือไม่กี่นาที |
 

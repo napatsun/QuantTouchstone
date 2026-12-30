@@ -380,7 +380,8 @@ describe("the cards", () => {
   });
 
   it("do not bring a tab before its page is real", () => {
-    expect(readyPages(GROUPS.find(({ name }) => name === "lab")?.pages ?? [])).toEqual([]);
+    const ready = readyPages(GROUPS.find(({ name }) => name === "lab")?.pages ?? []);
+    expect(ready.map(({ name }) => name)).toEqual(["backtest"]);
   });
 
   it("are the only place with the colors of their pictures", () => {

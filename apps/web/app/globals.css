@@ -192,6 +192,8 @@
   --radius-*: initial;
   --radius-control: 8px;
   --radius-card: 12px;
+  /* Fields and buttons of the dense tool pages. */
+  --radius-field: 6px;
 
   --shadow-*: initial;
   --shadow-menu: var(--menu-shadow);

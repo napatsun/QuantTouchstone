@@ -33,17 +33,19 @@ export type Answer<T> =
 /**
  * An answer of the API for whoever looks at the page. `key` must name everything that `ask` uses:
  * `useAnswer(["prices", id], (api, signal) => api.GET("/api/v1/…", { params, signal }))`.
+ * With `isOff` it asks nothing yet, and is `loading`.
  */
 export function useAnswer<T>(
   key: readonly unknown[],
   ask: (api: Api, signal: AbortSignal) => Promise<{ data?: T; error?: unknown; response: Response }>,
+  { isOff = false } = {},
 ): Answer<T> {
   const view = useView();
   const isServerWaking = useSyncExternalStore(onWaking, isWaking, () => false);
   const query = useQuery(
     {
       queryKey: [view, ...key],
-      enabled: view === "demo" || view === "mine",
+      enabled: !isOff && (view === "demo" || view === "mine"),
       queryFn: ({ signal }) => unwrap(ask(view === "mine" ? api.mine : api.demo, signal)),
     },
     cache,

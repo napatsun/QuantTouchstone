@@ -111,18 +111,24 @@ function Failed(props: { title: string; text: string; requestId?: string | null;
   );
 }
 
-/**
- * What happened and what to do. A code that this page does not know gets the text for all others.
- * There is never a button to send a change again that may have arrived.
- */
+/** What happened and what to do. A code that this page does not know gets the text for all others. */
+export function useProblemText(): (problem: Problem) => string {
+  const [t, errors] = [useTranslations("states.problem"), useTranslations("errors")];
+  return ({ reason, code }) => {
+    if (reason !== "answer") {
+      return t(reason);
+    }
+    const key = code?.toLowerCase() as Parameters<typeof errors>[0] | undefined;
+    return key !== undefined && errors.has(key) ? errors(key) : t("unknown");
+  };
+}
+
+/** There is never a button to send a change again that may have arrived. */
 export function ProblemMessage({ problem, retry }: { problem: Problem; retry?: () => void }) {
   const [t, errors] = [useTranslations("states.problem"), useTranslations("errors")];
-  const key = problem.code?.toLowerCase() as Parameters<typeof errors>[0] | undefined;
-  const isKnown = key !== undefined && errors.has(key);
-  let text = isKnown ? errors(key) : t("unknown");
-  if (problem.reason !== "answer") {
-    text = t(problem.reason);
-  }
+  const text = useProblemText()(problem);
+  const isKnown =
+    problem.code !== null && errors.has(problem.code.toLowerCase() as Parameters<typeof errors>[0]);
   const canRetry = problem.reason !== "unsure" && (problem.canRetry || !isKnown);
   return (
     <Failed

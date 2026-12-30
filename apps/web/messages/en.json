@@ -312,10 +312,276 @@
       "EXTERNAL_TRIALS_WITHOUT_SHARPE": "{trials, number} variants tried elsewhere have no Sharpe ratio, so the variance in the DSR comes only from the variants tried here."
     }
   },
+  "backtest": {
+    "title": "Test a strategy",
+    "lead": "Try one variant at a time. Every one is counted.",
+    "facts": {
+      "days": "Period",
+      "range": "{start} to {end}",
+      "count": "Trading days",
+      "rf": "Risk-free",
+      "costs": "Costs",
+      "costs_value": "{total} bps per side",
+      "yearly": "{rate}% a year",
+      "series": "13-week US Treasury bill (UST13W)",
+      "from_demo": "(demo value)",
+      "from_env": "(set by the owner)",
+      "missing": "Not filled in yet"
+    },
+    "family": {
+      "label": "Experiment group",
+      "hypothesis": "Hypothesis: {text}",
+      "more": "Read all",
+      "less": "Show less",
+      "expires": "Expires {time}",
+      "new": "New group",
+      "many": "The latest {count, number} groups are shown",
+      "first_title": "Start with a hypothesis",
+      "why": "Write down what you expect to work, and why, before you try. A reason found after the result makes luck look like skill.",
+      "name": "Name of the group",
+      "name_example": "For example: Trend of DM01",
+      "hypothesis_field": "Hypothesis",
+      "hypothesis_example": "For example: a price that went up keeps going up, because buyers follow each other",
+      "required": "Fill in this field",
+      "create": "Create the group",
+      "creating": "Creating",
+      "cancel": "Cancel",
+      "look": "Look at the list of groups"
+    },
+    "external": {
+      "label": "How many did you try elsewhere?",
+      "hint": "You can raise it later, never lower it",
+      "below": "It cannot go down. {current, number} is saved now.",
+      "save": "Save",
+      "saving": "Saving",
+      "unsaved": "Not saved yet. A run uses the old number."
+    },
+    "asset": {
+      "label": "Asset",
+      "choose": "Choose an asset",
+      "hint": "Type a symbol, or a part of a name in Thai or English",
+      "none": "Nothing found for “{text}”. Try fewer letters, or the symbol instead of the name.",
+      "found": "{count, number} found",
+      "searching": "Searching",
+      "close": "Close",
+      "no_open_price": "This one only has closing prices, so it cannot be tested. Choose another."
+    },
+    "strategy": "Strategy",
+    "strategies": {
+      "buy_hold": {
+        "name": "Buy and hold",
+        "short": "Buy and hold",
+        "row": "Buy and hold",
+        "about": "Holds for the whole period"
+      },
+      "sma_cross": {
+        "name": "Moving average cross (SMA)",
+        "short": "SMA cross",
+        "row": "SMA",
+        "about": "Holds while the fast average is above the slow one, otherwise cash",
+        "params": {
+          "fast": "Fast (days)",
+          "slow": "Slow (days)"
+        }
+      },
+      "ema_trend": {
+        "name": "Price above its average (EMA)",
+        "short": "Above EMA",
+        "row": "EMA",
+        "about": "Holds while the price is above the EMA, otherwise cash",
+        "params": {
+          "n": "EMA (days)"
+        }
+      },
+      "rsi_reversion": {
+        "name": "Buy after a fall (RSI)",
+        "short": "RSI fall",
+        "row": "RSI",
+        "about": "Buys when RSI is below the buy level and holds until it is above the sell level, otherwise cash",
+        "params": {
+          "low": "Buy below",
+          "exit": "Sell above"
+        }
+      },
+      "macd": {
+        "name": "MACD above its signal",
+        "short": "MACD",
+        "row": "MACD",
+        "about": "Holds while MACD is above its signal line, otherwise cash",
+        "params": {
+          "fast": "Fast (days)",
+          "slow": "Slow (days)",
+          "signal": "Signal (days)"
+        }
+      },
+      "bollinger": {
+        "name": "Below the band (Bollinger)",
+        "short": "Bollinger",
+        "row": "Bollinger",
+        "about": "Buys when the close is below the lower band and holds until it reaches the middle one, otherwise cash",
+        "params": {
+          "n": "Middle (days)",
+          "k": "Width (SD)"
+        }
+      },
+      "donchian": {
+        "name": "New high (Donchian)",
+        "short": "Donchian",
+        "row": "Donchian",
+        "about": "Buys when the close is above the high of the entry days and holds until it is below the low of the exit days, otherwise cash",
+        "params": {
+          "n": "Entry (days)",
+          "m": "Exit (days)"
+        }
+      },
+      "random": {
+        "name": "Random",
+        "short": "Random",
+        "row": "Random",
+        "about": "Holds on random days, to see what pure luck looks like",
+        "params": {
+          "hold": "Average hold (days)"
+        }
+      }
+    },
+    "fields": {
+      "less": "Less: {name}",
+      "more": "More: {name}",
+      "commission": "Commission (bps)",
+      "slippage": "Slippage (bps)",
+      "extra": "More settings",
+      "start": "First day",
+      "end": "Last day",
+      "days_hint": "Leave both empty for the period of the latest run in the group, or the latest 1,260 days",
+      "rf": "Risk-free rate a year (%)",
+      "rf_demo": "Leave it empty for the demo value",
+      "rf_series": "Leave it empty for the 13-week US Treasury bill (UST13W)",
+      "rf_env": "If it is empty, the value set by the owner is used: {rate}%",
+      "rf_needed": "Fill it in yourself. There is no suggested value for Thai baht.",
+      "seed": "Random seed",
+      "seed_hint": "The same number always gives the same result"
+    },
+    "issues": {
+      "range": "Enter a {isWhole, select, yes {whole number} other {number}} from {minimum} to {maximum}",
+      "order": "“{smaller}” must be less than “{larger}”",
+      "both_days": "Fill in both days, or neither",
+      "day_order": "The first day must not be after the last one"
+    },
+    "latest": {
+      "use": "Use the latest data",
+      "warning": "This starts a new comparison group and counts as a new variant",
+      "confirm": "Use data up to {date}",
+      "cancel": "Keep the period"
+    },
+    "count": {
+      "title": "{count, number} tried so far",
+      "none": "Not counted again, because you tried this one before",
+      "one": "This will be number {number, number}",
+      "many": "This adds {more, number}, because you have seen the results of its neighbours",
+      "why": "The more you try, the better a result must be to pass",
+      "each": "1 bar = {each, number} variants"
+    },
+    "warnings": {
+      "title": "{count, plural, one {# warning} other {# warnings}}",
+      "to_external": "Go to “How many did you try elsewhere?”"
+    },
+    "run": {
+      "button": "Run backtest",
+      "why_no_asset": "Choose an asset first",
+      "why_issue": "Correct “{field}” first",
+      "why_rf": "Fill in the risk-free rate before you run",
+      "why_checking": "Checking the settings",
+      "why_problem": "It cannot run until the problem above is solved",
+      "why_busy": "Wait until this job ends",
+      "to_field": "Go to the field",
+      "retry": "Try again",
+      "sending": "Sending the request",
+      "queued": "Waiting in the queue",
+      "running": "Running {percent}",
+      "cancel": "Cancel the job",
+      "cancelling": "Cancelling",
+      "cancel_failed": "It was not cancelled: {text}",
+      "trouble": "The status is not known right now. This asks again by itself, and the job goes on.",
+      "dismiss": "Close the message",
+      "done": "Done. {name} on {symbol}: Sharpe {sharpe}, {cagr} a year, worst fall {drawdown}. Nobody has checked yet whether it was luck.",
+      "done_plain": "Done. The result is in the table of its group. Nobody has checked yet whether it was luck.",
+      "no_value": "no value",
+      "failed": "The run failed: {text}",
+      "interrupted": "The job was cut off because the server stopped. It does not count. You can run it again.",
+      "cancelled": "Cancelled. Nothing was kept, and it does not count.",
+      "gone": "This job is not there any more. It may have expired. Look for its result in the table before you run again.",
+      "refused": "It did not run: {text}",
+      "wait": "Wait {seconds, number} seconds and try again",
+      "hidden": "This group is hidden now. Choose another.",
+      "no_family": "This group or asset is not there any more. A demo group expires after 24 hours. Choose again, or create a new one.",
+      "unsure": "Nobody knows whether the request arrived, so it is not sent again. Looking for a waiting job.",
+      "unsure_pending": "Nobody knows whether the request arrived, but this group has a job that is not finished. The table is loaded again when it ends.",
+      "check": "Check now",
+      "checking": "Checking",
+      "arrived": "The request did arrive. Its result is in the table.",
+      "not_arrived": "There is no waiting job and no new result. The request probably did not arrive. You can run it again.",
+      "still_pending": "A job has been waiting for unusually long. Look at the table before you run again, because it may be done twice.",
+      "command": "You can run it on your own computer with this command",
+      "copy": "Copy the command",
+      "copied": "Copied",
+      "copy_failed": "It could not be copied. Select the text and copy it."
+    },
+    "chart": {
+      "title": "Data for the test",
+      "close": "Close of {symbol}",
+      "last": "latest {price}",
+      "on": "{date} · {price}",
+      "about": "Chart of the close of {symbol} from {start} to {end}: lowest {low}, highest {high}, latest {price}",
+      "to_table": "Show as a table",
+      "to_chart": "Show as a chart",
+      "month": "Last day of the month",
+      "price": "Close",
+      "no_asset": "Choose an asset to see its price",
+      "failed": "The chart could not be drawn. The table still works."
+    },
+    "table": {
+      "title": "{runs, plural, one {# run} other {# runs}} in this group",
+      "title_phone": "Latest variants",
+      "hint": "Press a heading to sort",
+      "counted": "counted as {trials, number}",
+      "with_external": "with {external, number} tried elsewhere",
+      "with_repeats": "the same variant again is not counted",
+      "with_neighbours": "some runs count as more than one",
+      "shown": "The latest {shown, number} of {runs, number} are shown",
+      "all": "Show all {runs, number}",
+      "empty": "Nothing was tried yet. Choose the settings and run to see the first result.",
+      "name": "Variant",
+      "sharpe": "Sharpe",
+      "cagr": "A year",
+      "volatility": "Volatility",
+      "max_drawdown": "Worst fall",
+      "entries": "Entries",
+      "held_share": "Held",
+      "use": "Use the settings of {name}",
+      "new": "just now",
+      "costs": "costs {commission}+{slippage} bps",
+      "rf_yearly": "risk-free {rate}%",
+      "rf_series": "risk-free UST13W",
+      "seed": "seed {seed}",
+      "at": "run on {time}"
+    },
+    "no_values": {
+      "TOO_FEW_DAYS": "Fewer than 60 days, so this cannot be calculated",
+      "NOT_DEFINED": "This cannot be calculated because the return never moved, for example when nothing was bought",
+      "other": "There is no value, and no reason was kept"
+    }
+  },
   "runs": {
     "warnings": {
-      "TRIED_IN_OTHER_FAMILY": "{families, number} other families have tried this strategy on this asset, with {trials, number} configs that this family does not count. If those results helped you to choose this one, add them to the trials outside the system yourself. That number is {external_trials, number} now. It is not changed for you, because nobody knows if it has them already, and it can never go down.",
-      "TRIALS_ADDED_SINCE": "This audit was made when the family had {n_trials, number} trials. It has {n_trials_now, number} now. More trials make it harder to pass, so run a new audit to use the number of today."
+      "TRIED_IN_OTHER_FAMILY": "{families, number} other families have tried this strategy on this asset, with {trials, number} configs that this family does not count. If those results helped you to choose this one, add them to “How many did you try elsewhere?” yourself. That number is {external_trials, number} now. It is not changed for you, because nobody knows if it has them already, and it can never go down.",
+      "TRIALS_ADDED_SINCE": "This audit was made when the family had {n_trials, number} trials. It has {n_trials_now, number} now. More trials make it harder to pass, so run a new audit to use the number of today.",
+      "WINDOW_ADJUSTED": "You asked for {asked_start} to {asked_end}. The trading days in it are {start} to {end}, so those are used.",
+      "WINDOW_MISMATCH": "{start} to {end} is not the period of the latest run of this asset ({last_start} to {last_end}), so the results cannot be compared directly.",
+      "CONFIGS_DROPPED": "{configs, number} variants were left out because their values contradict each other, such as a fast average that is not faster than the slow one.",
+      "JOBS_PENDING": "This group has {jobs, number} jobs that are not finished. The count may grow when they end.",
+      "SENSITIVITY_COUNTED": "{trials, number} neighbours are counted too, because you saw their results before you switched to this one.",
+      "DIVIDEND_GAP": "{missing, number} dividends of {symbol} may be missing from {start} to {end}. The real result may differ.",
+      "other": "A warning that this page does not know: {code}"
     }
   },
   "tradecheck": {
