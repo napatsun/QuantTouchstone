@@ -6,10 +6,16 @@ import numpy as np
 MODULE_KEY = int.from_bytes(b"trad")
 
 # The position of a name selects its stream. Add new names at the end, never reorder or remove one.
-STREAMS = ("bootstrap",)
+STREAMS = ("bootstrap", "luck_band")
 
 
 def stream_seed(seed: int, name: str) -> int:
     """A seed of our own for the sampler of `montecarlo`, which takes a seed and not a generator."""
+    return stream_seeds(seed, name, 1)[0]
+
+
+def stream_seeds(seed: int, name: str, count: int) -> list[int]:
+    """The same for a stream that is drawn in `count` separate parts."""
     key = (MODULE_KEY, STREAMS.index(name))
-    return int(np.random.SeedSequence(seed, spawn_key=key).generate_state(1, np.uint64)[0])
+    states = np.random.SeedSequence(seed, spawn_key=key).generate_state(count, np.uint64)
+    return [int(state) for state in states]

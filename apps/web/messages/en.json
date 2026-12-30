@@ -419,7 +419,8 @@
       "FLOW_TOO_LARGE": "The money in or out must be less than the account value of that day. Check its sign and date."
     },
     "notes": {
-      "daily_results": "The file has {trades, number} trades that closed on {days, number} days. Luck and drawdown use the total result of each day, because trades that close on the same day often move together. Counting every trade on its own would make the evidence look stronger than it is. Concentration and costs still use single trades."
+      "daily_results": "The file has {trades, number} trades that closed on {days, number} days. Luck and drawdown use the total result of each day, because trades that close on the same day often move together. Counting every trade on its own would make the evidence look stronger than it is. Concentration and costs still use single trades.",
+      "band_tries": "You said that you tried {n_tried, number} versions, but the luck band is for {used, number}. The real band should be higher than this."
     }
   },
   "login": {
