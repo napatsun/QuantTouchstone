@@ -410,8 +410,6 @@ function Shown(props: {
             <span className="font-bold">{verdicts(`${report.verdict}.meaning`)}</span>{" "}
             <span className="text-muted">{line}</span>
           </p>
-          {/* The foot of the page has it on a screen. */}
-          <p className="mt-1 hidden text-sm text-muted print:block">{shell("disclaimer")}</p>
         </div>
         {buttons("phone:hidden")}
       </div>
@@ -448,6 +446,8 @@ function Shown(props: {
             {t(isOpen ? "hide_method" : "see_method")}
           </button>
           {note("mt-3 phone:hidden")}
+          {/* The foot of the page has it on a screen. */}
+          <p className="mt-3 hidden text-sm text-muted print:block">{shell("disclaimer")}</p>
         </section>
         <section className="min-w-0 pt-6 split:border-r split:border-line split:pr-7 split:pb-6 print:break-inside-avoid">
           <ChanceChart report={report} isBusy={isOff} onAgain={again} />

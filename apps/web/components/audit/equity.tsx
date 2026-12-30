@@ -154,9 +154,10 @@ export function EquityChart({ run, name }: { run: RunDetail; name: string }) {
   const [point, setPoint] = useState<number | null>(null);
   const [isTable, setIsTable] = useState(false);
   const { equity } = run;
-  const days = t("title", {
+  const days = t.rich("title", {
     start: formatDate(run.start, language),
     end: formatDate(run.end, language),
+    word: (word) => <span className="whitespace-nowrap">{word}</span>,
   });
 
   // A finger leaves the value there until it is somewhere else.
@@ -233,9 +234,7 @@ export function EquityChart({ run, name }: { run: RunDetail; name: string }) {
             />
             <span className="wide:font-bold">{name}</span>{" "}
             <span className="text-muted">
-              <span className={`phone:inline-block ${readout === null ? "" : "wide:hidden print:inline"}`}>
-                {days}
-              </span>
+              <span className={readout === null ? "" : "wide:hidden print:inline"}>{days}</span>
               {readout !== null && <span className="phone:hidden print:hidden">{readout}</span>}
             </span>
           </h2>
@@ -253,7 +252,7 @@ export function EquityChart({ run, name }: { run: RunDetail; name: string }) {
         </div>
       )}
       <div className={isTable ? "hidden print:block" : ""}>
-        <div className="relative mt-4 h-32.5 phone:mr-15 wide:mr-25 wide:ml-13 wide:h-62.5">
+        <div className="relative mt-4 h-32.5 phone:mr-15 wide:mr-25 wide:ml-13 wide:h-62.5 print:h-52">
           <div
             ref={slider}
             role="slider"
