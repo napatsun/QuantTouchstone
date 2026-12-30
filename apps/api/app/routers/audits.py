@@ -14,7 +14,7 @@ router = APIRouter(prefix="/audits", tags=["quant"])
 
 @router.get("", dependencies=[DEMO_AND_OWNER], responses=errors(NOT_FOUND))
 def get_audits(query: Annotated[AuditsQuery, Query()], data: Data) -> Envelope[AuditList]:
-    """The audits of one run, newest first."""
+    """The audits of one run, or of every family that is not hidden. Newest first."""
     return audits.list_audits(data, query)
 
 

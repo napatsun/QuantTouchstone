@@ -24,12 +24,14 @@ from quanttouchstone.montecarlo._bootstrap import CHUNK
 from quanttouchstone.montecarlo._distribution import Distribution, distribution
 from quanttouchstone.montecarlo._random import stream
 
-__all__ = ["Permutation", "permutation"]
+__all__ = ["Histogram", "Permutation", "permutation"]
 
 MARGIN = 20  # days between a shift and the lookback, and between a shift and a full circle
 MIN_SHIFTS = 200
 LONG_HOLD = 0.95  # quantile of the holding periods
 TOLERANCE = 1e-12  # Sharpe ratios per period this close are equal
+MAX_BINS = 40
+MIN_WIDTH = 0.001  # of a bin, in Sharpe ratio per year
 
 # Days of prices that a signal depends on. An average with a long tail counts twice its period.
 # buy_hold and random do not use prices.
@@ -48,6 +50,19 @@ REMEMBERS = ("rsi_reversion", "bollinger", "donchian")
 
 
 @dataclass(frozen=True)
+class Histogram:
+    """The rounds in bins of the same width. One edge is the Sharpe ratio of the run itself.
+
+    All bins from there on have exactly the rounds that the p-value counts as good as the run, also
+    those that are only equal within the last digits.
+    """
+
+    edges: tuple[float, ...]
+    """Per year, one more than `counts`. A bin has its lower edge, and the last one both."""
+    counts: tuple[int, ...]
+
+
+@dataclass(frozen=True)
 class Permutation:
     p_value: float | None
     reason: Literal["ZERO_DEVIATION", "TOO_FEW_SHIFTS"] | None
@@ -56,6 +71,11 @@ class Permutation:
     """Per year, of the run, from returns from close to close."""
     best_sharpe: Distribution | None
     """Per year: the best of the group in each round."""
+    as_good: int
+    """Rounds that are as good as the run or better: p = (1 + as_good) / (rounds + 1)."""
+    without_sharpe: int
+    """Rounds in which no config of the group has a Sharpe ratio. They are not in the histogram."""
+    histogram: Histogram | None
     configs: int
     """Size of the comparison group."""
     lookback: int
@@ -100,15 +120,20 @@ def permutation(
         reason = "TOO_FEW_SHIFTS"
     elif actual == -np.inf:
         reason = "ZERO_DEVIATION"
-    best = None
+    best = good = None
     if reason is None:
         shifts = _shifts(first, last, rounds, seed)
         best = _best_ratios(asset, held, costs, shifts)
+        good = _as_good(best, actual)
+    as_good = 0 if good is None else int(np.sum(good))
     return Permutation(
-        p_value=None if best is None else _p_value(best, actual),
+        p_value=None if best is None else (1 + as_good) / (len(best) + 1),
         reason=reason,
         sharpe=None if actual == -np.inf else actual * scale,
         best_sharpe=_summary(best, scale),
+        as_good=as_good,
+        without_sharpe=0 if best is None else int(np.sum(~np.isfinite(best))),
+        histogram=None if best is None or good is None else _histogram(best, good, actual, scale),
         configs=len(group),
         lookback=lookback,
         first_shift=first,
@@ -198,9 +223,30 @@ def _best_ratios(
     return best
 
 
-def _p_value(best: Floats, actual: float) -> float:
+def _as_good(best: Floats, actual: float) -> npt.NDArray[np.bool_]:
     tolerance = TOLERANCE * max(1, abs(actual))
-    return (1 + int(np.sum(best >= actual - tolerance))) / (len(best) + 1)
+    found: npt.NDArray[np.bool_] = best >= actual - tolerance
+    return found
+
+
+def _histogram(best: Floats, good: npt.NDArray[np.bool_], actual: float, scale: float) -> Histogram:
+    """Bins to both sides of `actual`. The p-value says which side a round is on."""
+    below = actual - best[~good & np.isfinite(best)]  # distances, all above 0
+    above = np.maximum(best[good] - actual, 0)
+    left, right = below.max(initial=0), above.max(initial=0)
+    # Two bins are kept free, because each side is rounded up to whole bins.
+    width = max((left + right) / (MAX_BINS - 2), MIN_WIDTH / scale)
+    n_left = math.ceil(left / width)
+    n_right = max(math.ceil(right / width), int(good.any()))
+    counts = np.zeros(n_left + n_right, dtype=np.int64)
+    np.add.at(counts, n_left - np.ceil(below / width).astype(np.int64), 1)
+    places = np.minimum(np.floor(above / width).astype(np.int64), n_right - 1)
+    np.add.at(counts, n_left + places, 1)
+    sharpe = actual * scale
+    return Histogram(
+        edges=tuple(sharpe + k * width * scale for k in range(-n_left, n_right + 1)),
+        counts=tuple(int(n) for n in counts),
+    )
 
 
 def _summary(best: Floats | None, scale: float) -> Distribution | None:

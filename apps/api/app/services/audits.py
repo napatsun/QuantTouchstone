@@ -24,7 +24,7 @@ from app.db.read import Reader
 from app.db.research import Audit, Run
 from app.db.rights import is_hosted
 from app.errors import INSUFFICIENT_DATA, LIMIT_EXCEEDED, NOT_FOUND, ApiError
-from app.schemas import Envelope, Model, WarningItem
+from app.schemas import Envelope, Model, Note, Notes, WarningItem
 from app.services import checks
 from app.services.answers import meta, sources_of
 from app.services.commands import command
@@ -51,10 +51,11 @@ from app.services.requests import (
     tried_elsewhere,
     warning,
 )
-from app.services.runs import INSTRUMENTS, data_warnings
+from app.services.runs import INSTRUMENTS, NOT_DEFINED, data_warnings
 from app.worker import Tick, Work
 
 MIN_PATHS = 1000
+NOT_RECORDED, OUT_OF_REACH, TOO_FEW_SHIFTS = "NOT_RECORDED", "OUT_OF_REACH", "TOO_FEW_SHIFTS"
 # Measured on 2,520 days, with a reserve: the part of one config, and what the size does not change.
 SECONDS_PER_MEMBER, SECONDS_FOR_ALL = 0.025, 3.0
 
@@ -221,22 +222,56 @@ class AuditConfig(Model):
     external_trials: int = Field(description="The part of `n_trials` that the user told")
 
 
+class DsrShown(Model):
+    """Both per year, also if the gate passes."""
+
+    sharpe: float | None
+    sharpe_required: float | None = Field(
+        description="With all else the same. `OUT_OF_REACH`: no Sharpe ratio would be enough"
+    )
+
+
+class PermutationShown(Model):
+    """The random rounds of G5. No single round is kept, only how many are in each bin.
+
+    One of `edges` is exactly `sharpe`. The bins from there on have `as_good` rounds, and
+    p = (1 + as_good) / (rounds + 1).
+    """
+
+    sharpe: float = Field(
+        description="Per year, from close to close. Trades at the open give a slightly other one"
+    )
+    as_good: int = Field(description="Rounds that are as good as the run, or better")
+    rounds: int
+    rounds_without_sharpe: int = Field(description="In no bin. `counts` has all others")
+    edges: list[float] = Field(description="One more than `counts`, from low to high")
+    counts: list[int] = Field(description="Up to 40")
+
+
 class AuditDetail(AuditItem):
     family_id: UUID
     gates: list[GateShown]
     warnings: list[WarningItem] = Field(description="Of the report. They do not change the verdict")
     config: AuditConfig
+    dsr: DsrShown | None
+    permutation: PermutationShown | None
+    notes: Notes = Field(
+        description="Why `dsr`, a value in it or `permutation` is empty. `NOT_RECORDED`: the "
+        "report is older than this field"
+    )
     seed: int
     code_version: str
     data_hash: str = Field(description="Of the data of every config in the family")
 
 
 class AuditsQuery(PageQuery):
-    backtest_id: UUID
+    backtest_id: UUID | None = Field(
+        None, description="Without it: of every family that is not hidden"
+    )
 
 
 def list_audits(reader: Reader, asked: AuditsQuery) -> Envelope[AuditList]:
-    if research.run(reader, asked.backtest_id) is None:
+    if asked.backtest_id is not None and research.run(reader, asked.backtest_id) is None:
         raise ApiError(NOT_FOUND)
     found = research.audits(reader, asked.backtest_id, asked.limit + 1, asked.before)
     shown, cursor = split(found, asked.limit)
@@ -263,18 +298,39 @@ def answer(reader: Reader, found: Audit, run: Run) -> Envelope[AuditDetail]:
     (instrument,) = reader.all(INSTRUMENTS, ids=run.instrument_ids)
     first = date.fromisoformat(run.metrics["data_from"])
     gaps = dividend_gaps(reader, instrument, first, run.whole_config.end)
+    config = {name: value for name, value in found.config.items() if name != "details"}
     data = AuditDetail(
         **_shared(found),
         family_id=run.family_id,
         gates=[GateShown(**gate) for gate in found.gates],
         warnings=[*gaps, *(WarningItem(**one) for one in found.warnings)],
-        config=AuditConfig(**found.config),
+        config=AuditConfig(**config),
+        **_details(found),
         seed=found.seed,
         code_version=found.code_version,
         data_hash=found.data_hash,
     )
     about = checks.meta_of(reader, run, instrument, found.sources, _since(reader, found, run))
     return Envelope(data=data, meta=about)
+
+
+def _details(found: Audit) -> dict[str, Any]:
+    """The numbers of G3 and G5 for the page. A report from before spec 1.6.35 has none."""
+    details = found.config.get("details")
+    if details is None:
+        why = dict.fromkeys(("dsr", "permutation"), Note(empty=NOT_RECORDED))
+        return {"dsr": None, "permutation": None, "notes": why}
+    gates = {gate["id"]: gate for gate in found.gates}
+    notes = {}
+    if details["dsr"]["sharpe"] is None:
+        notes["dsr.sharpe"] = Note(empty=NOT_DEFINED)
+    if details["dsr"]["sharpe_required"] is None:
+        no_dsr = gates["G3_DSR"]["value"] is None
+        notes["dsr.sharpe_required"] = Note(empty=NOT_DEFINED if no_dsr else OUT_OF_REACH)
+    if details["permutation"] is None:
+        short = gates["G5_PERMUTATION"]["reason_key"] == "audit.permutation.too_few_shifts"
+        notes["permutation"] = Note(empty=TOO_FEW_SHIFTS if short else NOT_DEFINED)
+    return {**details, "notes": notes}
 
 
 def _since(reader: Reader, found: Audit, run: Run) -> list[WarningItem]:

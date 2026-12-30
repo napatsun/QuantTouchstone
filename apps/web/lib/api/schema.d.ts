@@ -349,7 +349,7 @@ export interface paths {
         };
         /**
          * Get Audits
-         * @description The audits of one run, newest first.
+         * @description The audits of one run, or of every family that is not hidden. Newest first.
          */
         get: operations["get_audits_api_v1_audits_get"];
         put?: never;
@@ -636,6 +636,15 @@ export interface components {
              */
             warnings: components["schemas"]["WarningItem"][];
             config: components["schemas"]["AuditConfig"];
+            dsr: components["schemas"]["DsrShown"] | null;
+            permutation: components["schemas"]["PermutationShown"] | null;
+            /**
+             * Notes
+             * @description Why `dsr`, a value in it or `permutation` is empty. `NOT_RECORDED`: the report is older than this field
+             */
+            notes: {
+                [key: string]: components["schemas"]["Note"];
+            };
             /** Seed */
             seed: number;
             /** Code Version */
@@ -1101,6 +1110,19 @@ export interface components {
             message: components["schemas"]["Message"];
             worst_period: components["schemas"]["WorstPeriod"] | null;
         };
+        /**
+         * DsrShown
+         * @description Both per year, also if the gate passes.
+         */
+        DsrShown: {
+            /** Sharpe */
+            sharpe: number | null;
+            /**
+             * Sharpe Required
+             * @description With all else the same. `OUT_OF_REACH`: no Sharpe ratio would be enough
+             */
+            sharpe_required: number | null;
+        };
         /** Envelope[AuditDetail] */
         Envelope_AuditDetail_: {
             data: components["schemas"]["AuditDetail"];
@@ -1518,6 +1540,20 @@ export interface components {
             /** Quality Flag */
             quality_flag: number;
         };
+        /** LatestAudit */
+        LatestAudit: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            verdict: components["schemas"]["quanttouchstone__audit__gates__Verdict"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** LessThan */
         LessThan: {
             /** Smaller */
@@ -1729,6 +1765,42 @@ export interface components {
             last_shift: number;
             /** Every Shift */
             every_shift: boolean;
+        };
+        /**
+         * PermutationShown
+         * @description The random rounds of G5. No single round is kept, only how many are in each bin.
+         *
+         *     One of `edges` is exactly `sharpe`. The bins from there on have `as_good` rounds, and
+         *     p = (1 + as_good) / (rounds + 1).
+         */
+        PermutationShown: {
+            /**
+             * Sharpe
+             * @description Per year, from close to close. Trades at the open give a slightly other one
+             */
+            sharpe: number;
+            /**
+             * As Good
+             * @description Rounds that are as good as the run, or better
+             */
+            as_good: number;
+            /** Rounds */
+            rounds: number;
+            /**
+             * Rounds Without Sharpe
+             * @description In no bin. `counts` has all others
+             */
+            rounds_without_sharpe: number;
+            /**
+             * Edges
+             * @description One more than `counts`, from low to high
+             */
+            edges: number[];
+            /**
+             * Counts
+             * @description Up to 40
+             */
+            counts: number[];
         };
         /** Preview */
         Preview: {
@@ -2055,6 +2127,8 @@ export interface components {
             notes: {
                 [key: string]: components["schemas"]["Note"];
             };
+            /** @description None: this run was never audited */
+            latest_audit: components["schemas"]["LatestAudit"] | null;
         };
         /** RunList */
         RunList: {
@@ -4319,11 +4393,12 @@ export interface operations {
     };
     get_audits_api_v1_audits_get: {
         parameters: {
-            query: {
+            query?: {
                 limit?: number;
                 /** @description `next_cursor` of the page before this one */
                 cursor?: string | null;
-                backtest_id: string;
+                /** @description Without it: of every family that is not hidden */
+                backtest_id?: string | null;
             };
             header?: {
                 /** @description A random UUID of the browser. Only counted, never logged. */

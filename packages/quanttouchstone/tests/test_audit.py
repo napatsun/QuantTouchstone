@@ -4,6 +4,7 @@ import json
 from dataclasses import replace
 from datetime import date, timedelta
 from hashlib import sha256
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -123,6 +124,7 @@ def test_report(demo: Market, group: list[Config]) -> None:
         "pbo_blocks": 10,
         "g2_cuts": "sample",
         "g2_days_total": 999,
+        "details": report.config["details"],
     }
     lines = sorted(f"{member.config_hash}:{window_hash(member, demo)}" for member in group)
     assert report.data_hash == sha256("\n".join(lines).encode()).hexdigest()
@@ -143,6 +145,80 @@ def test_report(demo: Market, group: list[Config]) -> None:
     for warning in content["warnings"]:
         assert set(warning) == {"code", "args"}
         assert set(warning["args"]) == WARNINGS[warning["code"]]
+
+
+def recorded_cases(demo: Market, group: list[Config]) -> dict[str, tuple[Market, Any, Any]]:
+    """One of each verdict that the strategies of the registry can get."""
+    fast = {"fast": 5, "slow": 20}
+    chosen: dict[str, tuple[Market, Any, Any]] = {"group of 12": (demo, group[4], group)}
+    for name, seed, params in (("found", 1, fast), ("fragile", 3, fast), ("only G5", 3, None)):
+        market = trending(seed)
+        only = config(market, days=900, **({"params": params} if params else {}))
+        chosen[name] = (market, only, [only])
+    only = config(demo, days=250)
+    chosen["too short"] = (demo, only, [only])
+    return chosen
+
+
+def test_the_numbers_from_before_the_chart(demo: Market, group: list[Config]) -> None:
+    """Regression: the details for the page (1.6.35) changed no verdict, value or p-value.
+
+    The file was written by the code before them. Another processor may round the last digit.
+    """
+    recorded = json.loads(Path(__file__).with_name("recorded_audits.json").read_text())
+    found = {}
+    for name, (market, chosen, family) in recorded_cases(demo, group).items():
+        report = audit(chosen, filled(market, family), {1: market}, seed=5, **FAST)
+        found[name] = {
+            "verdict": report.verdict,
+            "gates": {gate.id: [gate.status, gate.reason_key] for gate in report.gates},
+        }
+        before = recorded[name].pop("values")
+        for gate in report.gates:
+            if before[gate.id] is None:
+                assert gate.value is None, (name, gate.id)
+            else:
+                assert gate.value == pytest.approx(before[gate.id], rel=1e-12), (name, gate.id)
+    assert found == recorded
+    assert {one["verdict"] for one in found.values()} == {
+        "INCONCLUSIVE",
+        "NO_EVIDENCE",
+        "FRAGILE",
+        "EVIDENCE_FOUND",
+    }
+
+
+def test_the_details_are_there_if_the_gates_pass(demo: Market, group: list[Config]) -> None:
+    market = trending()
+    only = config(market, params={"fast": 5, "slow": 20})
+    ledger = filled(market, [only])
+    report = audit(only, ledger, {1: market}, seed=5, **FAST)
+    details = report.config["details"]
+    deflated = family_deflated_sharpe(only, ledger, {1: market})
+    assert by_id(report)["G3_DSR"].status == "pass"
+    assert details["dsr"] == {
+        "sharpe": deflated.sharpe,
+        "sharpe_required": deflated.sharpe_required,
+    }
+    assert details["dsr"]["sharpe"] >= details["dsr"]["sharpe_required"]
+    shown = details["permutation"]
+    assert set(shown) == {
+        "sharpe",
+        "as_good",
+        "rounds",
+        "rounds_without_sharpe",
+        "edges",
+        "counts",
+    }
+    right = shown["counts"][shown["edges"].index(shown["sharpe"]) :]
+    p_value = by_id(report)["G5_PERMUTATION"].value
+    assert sum(right) == shown["as_good"]
+    assert p_value == (1 + sum(right)) / (shown["rounds"] + 1)
+
+    short = config(demo, days=250)
+    report = audit(short, filled(demo, [short]), {1: demo}, **FAST)
+    assert report.config["details"]["permutation"] is None
+    assert by_id(report)["G5_PERMUTATION"].reason_key == "audit.permutation.too_few_shifts"
 
 
 def test_family_hash() -> None:

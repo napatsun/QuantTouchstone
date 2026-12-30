@@ -84,7 +84,7 @@ KEPT = {
     "share_approvals": "decisions about reports of the SEC, append-only",
     "strategy_families": "written by the owner, and `trials` needs it",
     "trials": "append-only, and it has no price",
-    "audit_reports": "only summary values",
+    "audit_reports": "only summary values. Of the random rounds, only how many are in each bin",
     "forward_tracks": "which runs the owner follows",
     "forward_signals": "append-only, and it has no price",
     "users": "the owner",

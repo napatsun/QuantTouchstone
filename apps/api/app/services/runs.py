@@ -6,6 +6,7 @@ from typing import Any
 from uuid import UUID
 
 from pydantic import Field
+from quanttouchstone.audit.gates import Verdict
 from quanttouchstone.backtest import BacktestError
 from quanttouchstone.backtest.configs import Config
 from quanttouchstone.backtest.validation import window_hash
@@ -39,6 +40,12 @@ class Summary(Model):
     held_share: float
 
 
+class LatestAudit(Model):
+    id: UUID
+    verdict: Verdict
+    created_at: datetime
+
+
 class RunItem(Model):
     id: UUID
     family_id: UUID
@@ -55,6 +62,7 @@ class RunItem(Model):
     created_at: datetime
     metrics: Summary
     notes: Notes = Field(description="Why a metric is empty")
+    latest_audit: LatestAudit | None = Field(description="None: this run was never audited")
 
 
 class RunList(Model):
@@ -142,8 +150,10 @@ def list_runs(reader: Reader, asked: RunsQuery) -> Envelope[RunList]:
     shown, cursor = split(found, asked.limit)
     ids = sorted({run.instrument_ids[0] for run in shown})
     named = {row["id"]: row for row in reader.all(INSTRUMENTS, ids=ids)}
+    audited = research.latest_audits(reader, [run.id for run in shown])
     items = []
     for run in shown:
+        last = audited.get(run.id)
         values = {name: run.metrics[name] for name in Summary.model_fields}
         items.append(
             RunItem(
@@ -152,10 +162,17 @@ def list_runs(reader: Reader, asked: RunsQuery) -> Envelope[RunList]:
                 configs=len(run.metrics["configs"]),
                 metrics=Summary(**values),
                 notes=_why(run, values),
+                latest_audit=None
+                if last is None
+                else LatestAudit.model_validate(
+                    {"id": last.id, "verdict": last.verdict, "created_at": last.created_at}
+                ),
             )
         )
     sources = sources_of(
-        *(run.sources for run in shown), *(row["sources"] for row in named.values())
+        *(run.sources for run in shown),
+        *(one.sources for one in audited.values()),
+        *(row["sources"] for row in named.values()),
     )
     data = RunList(items=items, next_cursor=cursor)
     return Envelope(data=data, meta=meta(reader.is_demo, sources))

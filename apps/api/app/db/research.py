@@ -83,6 +83,16 @@ class Audit:
 
 
 @dataclass(frozen=True)
+class LatestAudit:
+    """What the list of runs says about the last audit of one of them."""
+
+    id: UUID
+    verdict: str
+    sources: list[str]
+    created_at: datetime
+
+
+@dataclass(frozen=True)
 class Check:
     """The last walk-forward or sensitivity of a run."""
 
@@ -124,6 +134,22 @@ AUDITS = """
 DEMO_AUDITS = """
     SELECT a.id, a.created_at, a.sources, a.result->'report' AS report FROM jobs a
     WHERE a.kind = 'audit' AND a.status = 'succeeded' AND
+"""
+# A family that is hidden is not in any list, and so are its audits.
+SHOWN_RUNS = """
+    a.run_id IN (SELECT r.id FROM backtest_runs r JOIN strategy_families f ON f.id = r.family_id
+      WHERE NOT f.is_hidden)
+"""
+LATEST_AUDITS = """
+    SELECT DISTINCT ON (a.run_id) a.run_id, a.id, a.verdict, a.created_at, j.sources
+    FROM audit_reports a LEFT JOIN jobs j ON j.id = a.id WHERE a.run_id = ANY (:runs)
+    ORDER BY a.run_id, a.created_at DESC, a.id DESC
+"""
+DEMO_LATEST_AUDITS = """
+    SELECT DISTINCT ON (a.request->>'run_id') a.request->>'run_id' AS run_id, a.id,
+      a.result->'report'->>'verdict' AS verdict, a.created_at, a.sources FROM jobs a
+    WHERE a.kind = 'audit' AND a.status = 'succeeded' AND a.request->>'run_id' = ANY (:runs)
+    ORDER BY a.request->>'run_id', a.created_at DESC, a.id DESC
 """
 NEWEST = " ORDER BY created_at DESC, id DESC LIMIT :limit"
 
@@ -227,17 +253,33 @@ def examined(reader: Reader, family_id: UUID) -> list[Run]:
     return [_run(reader, row) for row in rows]
 
 
-def audits(reader: Reader, run_id: UUID, limit: int, before: Page | None = None) -> list[Audit]:
-    """Of one run, newest first."""
+def audits(
+    reader: Reader, run_id: UUID | None, limit: int, before: Page | None = None
+) -> list[Audit]:
+    """Newest first: of one run, or of every family that is in the list of `families`."""
     older, values = _older(before, "a.")
     newest = " ORDER BY a.created_at DESC, a.id DESC LIMIT :limit"
     if reader.is_demo:
-        query = f"{DEMO_AUDITS} a.request->>'run_id' = :run{older}{newest}"
-        values["run"] = str(run_id)
+        which = "a.session_id IS NOT NULL" if run_id is None else "a.request->>'run_id' = :run"
+        query = f"{DEMO_AUDITS} {which}{older}{newest}"
     else:
-        query = f"{AUDITS} a.run_id = :run{older}{newest}"
-        values["run"] = run_id
+        which = SHOWN_RUNS if run_id is None else "a.run_id = :run"
+        query = f"{AUDITS} {which}{older}{newest}"
+    if run_id is not None:
+        values["run"] = str(run_id) if reader.is_demo else run_id
     return [_audit(reader, row) for row in reader.all(query, limit=limit, **values)]
+
+
+def latest_audits(reader: Reader, run_ids: Sequence[UUID]) -> dict[UUID, LatestAudit]:
+    """The last audit of each of these runs, with one query for all of them."""
+    if not run_ids:
+        return {}
+    ids = [str(one) for one in run_ids] if reader.is_demo else list(run_ids)
+    rows = reader.all(DEMO_LATEST_AUDITS if reader.is_demo else LATEST_AUDITS, runs=ids)
+    return {
+        UUID(str(row.pop("run_id"))): LatestAudit(**{**row, "sources": row["sources"] or []})
+        for row in rows
+    }
 
 
 def audit(reader: Reader, audit_id: UUID) -> Audit | None:
