@@ -177,6 +177,22 @@ export function bodyOf(form: Form, strategy: Strategy, family: string, asset: As
   };
 }
 
+/** Exactly the config of a run, to run it again or to ask the preview about its family. */
+export const bodyOfRun = (
+  run: Pick<Run, "family_id" | "strategy" | "instrument_id" | "params" | "start" | "end" | "costs"> &
+    Pick<Run, "rf" | "seed">,
+): Body => ({
+  family_id: run.family_id,
+  strategy: run.strategy,
+  instrument_id: run.instrument_id,
+  params: run.params,
+  start: run.start,
+  end: run.end,
+  costs: { commission_bps: run.costs.commission_bps, slippage_bps: run.costs.slippage_bps },
+  rf: run.rf,
+  seed: run.seed,
+});
+
 const sameRate = (one: Run["rf"], other: Preview["rf"]): boolean =>
   other !== null && ("annual" in one ? "annual" in other && one.annual === other.annual : "series" in other);
 

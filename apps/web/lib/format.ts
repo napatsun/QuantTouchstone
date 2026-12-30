@@ -45,8 +45,8 @@ export const formatChange = (share: number): string =>
   number(share, 2, { style: "percent", signDisplay: "exceptZero" });
 
 /** +265.9% of 2.659, on the first page. */
-export const formatGain = (share: number): string =>
-  number(share, 1, { style: "percent", signDisplay: "exceptZero" });
+export const formatGain = (share: number, digits = 1): string =>
+  number(share, digits, { style: "percent", signDisplay: "exceptZero" });
 
 /** 365.9: money that was 100 at the start. */
 export const formatMoney = (amount: number): string => number(amount, 1);
@@ -54,7 +54,7 @@ export const formatMoney = (amount: number): string => number(amount, 1);
 export const formatPrice = (price: number): string =>
   number(price, price !== 0 && Math.abs(price) < 1 ? 4 : 2);
 
-export const formatSharpe = (sharpe: number): string => number(sharpe, 2);
+export const formatSharpe = (sharpe: number, digits = 2): string => number(sharpe, digits);
 
 /** +0.04 or −0.07, in a table where the sign is the first thing to see. */
 export const formatSignedSharpe = (sharpe: number): string =>

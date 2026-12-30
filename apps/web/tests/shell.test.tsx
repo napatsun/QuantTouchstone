@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { MainMenu, Tabs } from "../components/navigation";
+import { MainMenu, TAB_AGAIN, Tabs } from "../components/navigation";
 import { LoginProblem } from "../components/login-problem";
 import { Shell } from "../components/shell";
 import { Themes } from "../components/theme";
@@ -186,16 +186,47 @@ describe("the navigation", () => {
   });
 
   it("has tabs once a group has two pages, and only for those that exist", () => {
-    at.path = "/th/lab/audit/7";
+    at.path = "/th/portfolio";
     show(<Tabs />);
     expect(screen.queryByRole("navigation")).toBeNull();
     cleanup();
-    const groups = structuredClone(GROUPS);
-    groups[1]?.pages.slice(0, 2).forEach((page) => (page.isReady = true));
-    show(<Tabs groups={groups} />);
+    at.path = "/th/lab/audit/7";
+    show(<Tabs />);
     const links = screen.getAllByRole("link");
     expect(links.map((link) => link.getAttribute("href"))).toEqual(["/th/lab/backtest", "/th/lab/audit"]);
     expect(links.map((link) => link.getAttribute("aria-current"))).toEqual([null, "page"]);
+  });
+
+  it("brings the tab of the page into sight, and moves only the list", () => {
+    at.path = "/th/lab/monte-carlo";
+    const groups = structuredClone(GROUPS);
+    groups[1]?.pages.forEach((page) => (page.isReady = true));
+    const place = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      return (this.tagName === "UL" ? { left: 24, right: 296 } : { left: 250, right: 340 }) as DOMRect;
+    });
+    const intoView = vi.fn();
+    Element.prototype.scrollIntoView = intoView;
+    show(<Tabs groups={groups} />);
+    expect(screen.getAllByRole("link")).toHaveLength(3);
+    expect(screen.getByRole("list").scrollLeft).toBe(44);
+    expect(intoView).not.toHaveBeenCalled();
+    place.mockRestore();
+  });
+
+  it("says that the tab of the open page was pressed again", () => {
+    at.path = "/th/lab/audit";
+    const heard = vi.fn();
+    window.addEventListener(TAB_AGAIN, heard);
+    show(<Tabs />);
+    const [other, own] = screen.getAllByRole("link");
+    [other, own].forEach((link) => link!.addEventListener("click", (event) => event.preventDefault()));
+    fireEvent.click(other!);
+    expect(heard).not.toHaveBeenCalled();
+    fireEvent.click(own!);
+    expect(heard).toHaveBeenCalledTimes(1);
+    window.removeEventListener(TAB_AGAIN, heard);
   });
 
   it("does not link to the pages of the footer before they exist", () => {

@@ -6,6 +6,23 @@
 /* Inside the frame of every page but the first one (components/frame.tsx). */
 @custom-variant tool (&:where([data-frame="tool"] *));
 
+/* A page that can be printed: paper has the layout of a computer, whatever its width is. */
+@custom-variant phone {
+  @media screen and (width < 768px) {
+    @slot;
+  }
+}
+@custom-variant wide {
+  @media print, (width >= 768px) {
+    @slot;
+  }
+}
+@custom-variant split {
+  @media screen and (width >= 1000px) {
+    @slot;
+  }
+}
+
 /* The colors of spec 09, section 2. This is the only file that may have the value of a color. */
 :root {
   --bg: #f8f8f8;
@@ -37,34 +54,37 @@
   --menu-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
 }
 
-:root[data-theme="dark"] {
-  --bg: #181a1b;
-  --surface: #242528;
-  --raised: #242528;
-  --text: #e8e8e8;
-  --muted: #ababad;
-  --primary: #e8e8e8;
-  --on-primary: #181a1b;
-  --line: #434447;
-  --control: #85868a;
-  --pick: #5b4327;
-  --pick-ink: #f0d9b5;
-  --gain: #6cc199;
-  --loss: #f3585f;
-  --warn: #f2b84b;
-  --strip: #26272a;
-  --line-soft: #303134;
-  --brand: #ddb886;
-  --link: #d3ac78;
-  --strategy: #ff8c52;
-  --strategy-tint: #3a2419;
-  --random: #7ed6d1;
-  --random-50: #3b7d78;
-  --random-90: #2b5452;
-  --random-99: #203635;
-  --mark-luck: #7d6200;
-  --mark-real: #2a754c;
-  --menu-shadow: none;
+/* Paper is always light. */
+@media screen {
+  :root[data-theme="dark"] {
+    --bg: #181a1b;
+    --surface: #242528;
+    --raised: #242528;
+    --text: #e8e8e8;
+    --muted: #ababad;
+    --primary: #e8e8e8;
+    --on-primary: #181a1b;
+    --line: #434447;
+    --control: #85868a;
+    --pick: #5b4327;
+    --pick-ink: #f0d9b5;
+    --gain: #6cc199;
+    --loss: #f3585f;
+    --warn: #f2b84b;
+    --strip: #26272a;
+    --line-soft: #303134;
+    --brand: #ddb886;
+    --link: #d3ac78;
+    --strategy: #ff8c52;
+    --strategy-tint: #3a2419;
+    --random: #7ed6d1;
+    --random-50: #3b7d78;
+    --random-90: #2b5452;
+    --random-99: #203635;
+    --mark-luck: #7d6200;
+    --mark-real: #2a754c;
+    --menu-shadow: none;
+  }
 }
 
 /* The same in both themes. */
@@ -105,9 +125,11 @@
   --loss: #b34700;
 }
 
-:root[data-theme="dark"][data-colors="blue-orange"] {
-  --gain: #5cc0ff;
-  --loss: #ff9e57;
+@media screen {
+  :root[data-theme="dark"][data-colors="blue-orange"] {
+    --gain: #5cc0ff;
+    --loss: #ff9e57;
+  }
 }
 
 /* "initial" removes the colors and sizes of Tailwind, so that only those of the spec exist. */
@@ -177,8 +199,10 @@
   --text-figure-phone--line-height: 34px;
   --text-row: 17px;
   --text-row--line-height: 1.5;
-  --text-headline-verdict: clamp(50px, 6.8vw, 96px);
-  --text-headline-verdict--line-height: 1.24;
+  --text-headline-verdict: clamp(46px, 4.6vw, 64px);
+  --text-headline-verdict--line-height: 1.25;
+  --text-headline-verdict-phone: min(9.8vw, 60px);
+  --text-headline-verdict-phone--line-height: 1.25;
   /* Every page but the first one. On a phone its text has the size of the body. */
   --text-title: 26px;
   --text-title--line-height: 1.4;
@@ -235,6 +259,35 @@
   padding-inline: 0.07em;
   background: linear-gradient(transparent 51%, var(--mark-luck) 51% 90%, transparent 90%);
   box-decoration-break: clone;
+}
+
+/* The same for a verdict that there is evidence. */
+@utility highlight-real {
+  padding-inline: 0.07em;
+  background: linear-gradient(transparent 51%, var(--mark-real) 51% 90%, transparent 90%);
+  box-decoration-break: clone;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #ffffff;
+  }
+
+  /* A report has the same words on every page itself. */
+  [data-frame]:has([data-paper]) > :is(aside, footer) {
+    display: none;
+  }
+
+  /* A browser leaves out what is behind the text, and with it the marks and the bars. */
+  * {
+    print-color-adjust: exact;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

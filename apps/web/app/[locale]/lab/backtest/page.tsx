@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function Page({ params }: Props) {
   setRequestLocale((await params).locale as Language);
   return (
-    <PageTexts parts={["backtest", "runs", "states", "errors"]}>
+    <PageTexts parts={["backtest", "runs", "verdicts", "states", "errors"]}>
       <Backtest />
     </PageTexts>
   );
