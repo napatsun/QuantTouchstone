@@ -71,7 +71,7 @@ describe("before the answer", () => {
     // For a phone and for a wide screen. CSS hides one of them.
     expect(html).toContain(phone.strategy);
     expect(html).toContain(phone.hint);
-    expect(html).toContain((language === "th" ? thai : english).luck.simulated);
+    expect(html).toContain((language === "th" ? thai : english).luck.question_text);
     expect(html).toContain("+265.9%");
   });
 

@@ -6,7 +6,7 @@ import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState
 
 import { inLanguage } from "../i18n/languages";
 import { formatGain, formatMoney } from "../lib/format";
-import { dayOf, gain, LANDING, LAST, type Line, loadLines, money } from "../lib/landing";
+import { dayOf, gain, LANDING, LAST, type Line, loadLines } from "../lib/landing";
 import { BUTTON, Button } from "./button";
 import { Choices } from "./choice";
 import { LuckChart } from "./luck-chart";
@@ -132,12 +132,12 @@ export function Luck() {
   return (
     <section
       aria-label={t("label")}
-      className="-mx-6 mt-3.5 overflow-hidden border-y border-line bg-surface max-md:flex max-md:flex-col max-md:pb-3 md:mx-0 md:mt-9 md:rounded-card md:border-x"
+      className="-mx-6 mt-3.5 overflow-hidden border-y border-line max-md:flex max-md:flex-col max-md:bg-surface max-md:pb-3 md:mx-0 md:mt-9 md:rounded-card md:border-x"
     >
       {/* On a phone these blocks are rows of the section, with the chart above the buttons. */}
       <div className="flex-wrap justify-between gap-x-10 gap-y-5 px-7 pt-6 pb-4 max-md:contents md:flex">
         <div className="min-w-0 grow basis-80 max-md:contents">
-          <div className="relative max-md:order-1 max-md:px-6 max-md:pt-3 md:min-h-28">
+          <div className="relative max-md:order-1 max-md:px-6 max-md:pt-3 md:min-h-28 md:max-lg:min-h-28.5">
             {/* Only the answer is read out, and only once it is there. */}
             <div role="status">
               {isDone && (
@@ -208,15 +208,10 @@ export function Luck() {
             )}
           </div>
         </div>
-        <div className="flex flex-col items-end justify-between gap-3 text-right max-md:contents">
+        <div className="ml-auto flex flex-col items-end justify-between gap-3 text-right max-md:contents">
           <div className="max-md:order-2 max-md:px-6 max-md:text-left">
             {onWide && (
-              <div className="max-md:hidden">
-                <p className="inline-block rounded-control border border-control px-2 text-sm font-bold">
-                  {t("simulated")}
-                </p>
-                <p className="mt-1 text-muted">{t("example", { days, years })}</p>
-              </div>
+              <p className="text-muted max-md:hidden">{t("example", { days, years })}</p>
             )}
             <p className="text-figure font-bold max-md:text-figure-phone max-md:whitespace-nowrap">
               {formatGain(gain(LANDING.line[held ?? LAST]))}
@@ -227,11 +222,6 @@ export function Luck() {
                 </span>
               )}
             </p>
-            {onWide && (
-              <p className="text-muted max-md:hidden">
-                {t("unit", { start, end: formatMoney(money(LANDING.line[LAST])) })}
-              </p>
-            )}
           </div>
           <div className="min-h-11.5 max-md:hidden">
             {isDone && (
@@ -270,11 +260,11 @@ export function Luck() {
       />
       <div className="flex min-h-11 flex-row-reverse items-start justify-between gap-x-6 gap-y-2 text-sm text-muted max-md:order-5 max-md:mx-6 max-md:mt-1.5 max-md:items-center max-md:gap-x-2 max-[359px]:min-h-16.5 md:border-t md:border-line-soft md:px-7 md:py-3">
         <Button
-          kind="other"
+          kind="link"
           aria-expanded={isTable}
           aria-controls={isTable ? table : undefined}
           onClick={() => setIsTable(!isTable)}
-          className="whitespace-nowrap max-md:min-w-11 max-md:border-0 max-md:px-0 max-md:text-right max-md:font-normal max-md:text-text max-md:underline max-md:decoration-control max-md:underline-offset-4 max-md:hover:text-link"
+          className="text-right whitespace-nowrap md:shrink-0"
         >
           {onPhone && (
             <span className="md:hidden">{t(isTable ? "phone.hide" : "phone.show")}</span>

@@ -150,6 +150,8 @@
   --text-lead: 18px;
   --text-lg: 20px;
   --text-xl: 24px;
+  --text-section: 30px;
+  --text-section--line-height: 1.5;
   --text-figure: 40px;
   --text-figure--line-height: 1.25;
   --text-claim: clamp(24px, 2.5vw, 34px);
