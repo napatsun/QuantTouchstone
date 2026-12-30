@@ -44,6 +44,13 @@ function number(value: number, digits: number, more: Intl.NumberFormatOptions = 
 export const formatChange = (share: number): string =>
   number(share, 2, { style: "percent", signDisplay: "exceptZero" });
 
+/** +265.9% of 2.659, on the first page. */
+export const formatGain = (share: number): string =>
+  number(share, 1, { style: "percent", signDisplay: "exceptZero" });
+
+/** 365.9: money that was 100 at the start. */
+export const formatMoney = (amount: number): string => number(amount, 1);
+
 export const formatPrice = (price: number): string =>
   number(price, price !== 0 && Math.abs(price) < 1 ? 4 : 2);
 

@@ -61,6 +61,38 @@
   --menu-shadow: none;
 }
 
+/* The same in both themes. */
+:root {
+  /* The 1,000 lines of a simulation, in turn. */
+  --path-1: #148486;
+  --path-2: #3b7dd8;
+  --path-3: #4fa35b;
+  --path-4: #d9a514;
+  --path-5: #d1477a;
+  --path-6: #7a9e1f;
+  --path-7: #2ba6c9;
+  --path-8: #9c5bb5;
+  --path-9: #8d6e4b;
+  --path-10: #e58aa0;
+
+  /* Only for the pictures in components/pictures.tsx. */
+  --art-night: #241b15;
+  --art-price: #ff8c52;
+  --art-wide: #2f6f6b;
+  --art-narrow: #5fb0a9;
+  --art-middle: #d8f3ef;
+  --art-up-1: #1f7350;
+  --art-up-2: #3e8767;
+  --art-up-3: #5c9c7e;
+  --art-up-4: #8db59d;
+  --art-up-5: #a9c2af;
+  --art-up-6: #cbd3c3;
+  --art-down-1: #b3372b;
+  --art-down-2: #c97c6d;
+  --art-down-3: #d9a79a;
+  --art-down-4: #e3d3c6;
+}
+
 /* For color blindness: up is blue and down is orange. */
 :root[data-colors="blue-orange"] {
   --gain: #0b62c4;
@@ -115,6 +147,14 @@
   --text-lead: 18px;
   --text-lg: 20px;
   --text-xl: 24px;
+  --text-figure: 40px;
+  --text-figure--line-height: 1.25;
+  --text-claim: clamp(24px, 2.5vw, 34px);
+  --text-claim--line-height: 1.3;
+  --text-question: clamp(29px, 3.3vw, 46px);
+  --text-question--line-height: 1.4;
+  --text-answer: clamp(42px, 4.2vw, 58px);
+  --text-answer--line-height: 1.2;
   --text-logo: clamp(23px, 6.2vw, 34px);
   --text-headline-home: clamp(50px, 8.6vw, 118px);
   --text-headline-home--line-height: 1.04;
@@ -154,12 +194,19 @@
   }
 }
 
-/* Together with one of the three sizes, which bring their own line height. */
+/* Together with a size, which brings its own line height. */
 @utility headline {
   font-family: var(--font-qt-display), var(--font-seed-latin), var(--font-seed-thai), serif;
   font-weight: 400;
   letter-spacing: -0.02em;
   text-wrap: balance;
+}
+
+/* A pen over the lower half of the letters: a verdict that it may be luck. */
+@utility highlight-luck {
+  padding-inline: 0.07em;
+  background: linear-gradient(transparent 51%, var(--mark-luck) 51% 90%, transparent 90%);
+  box-decoration-break: clone;
 }
 
 @media (prefers-reduced-motion: reduce) {
