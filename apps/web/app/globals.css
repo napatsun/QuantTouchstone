@@ -3,6 +3,9 @@
 /* The theme that one sees, also when it follows the computer. A script sets it before the first drawing. */
 @custom-variant dark (&:where([data-theme="dark"] *));
 
+/* Inside the frame of every page but the first one (components/frame.tsx). */
+@custom-variant tool (&:where([data-frame="tool"] *));
+
 /* The colors of spec 09, section 2. This is the only file that may have the value of a color. */
 :root {
   --bg: #f8f8f8;
@@ -176,8 +179,15 @@
   --text-row--line-height: 1.5;
   --text-headline-verdict: clamp(50px, 6.8vw, 96px);
   --text-headline-verdict--line-height: 1.24;
-  --text-headline-page: clamp(32px, 3.2vw, 44px);
-  --text-headline-page--line-height: 1.12;
+  /* Every page but the first one. On a phone its text has the size of the body. */
+  --text-title: 26px;
+  --text-title--line-height: 1.4;
+  --text-title-phone: 24px;
+  --text-title-phone--line-height: 1.4;
+  --text-tool: 15px;
+  --text-tool--line-height: 1.5;
+  --text-logo-tool: 27px;
+  --text-logo-tool--line-height: 1.5;
 
   --radius-*: initial;
   --radius-control: 8px;

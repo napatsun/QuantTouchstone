@@ -28,6 +28,10 @@ from apps.api.tests.lab import (
 from pipelines.jobs.purge import EMPTIED
 
 GRID = {"fast": [18, 20, 22], "slow": [90, 100, 110]}
+LISTED = {
+    *("total_return", "cagr", "sharpe", "max_drawdown"),
+    *("volatility", "entries", "held_share"),
+}
 
 
 @pytest.fixture(params=["demo", "owner"])
@@ -35,6 +39,17 @@ def anyone(request: pytest.FixtureRequest, long_market: Engine) -> TestClient:
     """The rules are the same for both."""
     client: TestClient = request.getfixturevalue("visitor" if request.param == "demo" else "owner")
     return client
+
+
+def same_in_the_list(client: TestClient, family_id: str) -> list[Any]:
+    """Every metric in the list, and why it is empty, is that of the run itself."""
+    listed = ask(client, "GET", f"/backtests?family_id={family_id}")["data"]["items"]
+    for row in listed:
+        whole = ask(client, "GET", f"/backtests/{row['id']}")["data"]
+        assert row["metrics"] == {name: whole["metrics"][name] for name in LISTED}
+        assert row["notes"] == {name: why for name, why in whole["notes"].items() if name in LISTED}
+        assert set(row["notes"]) == {n for n, value in row["metrics"].items() if value is None}
+    return list(listed)
 
 
 def item(client: TestClient) -> int:
@@ -169,9 +184,11 @@ def test_a_run_from_the_family_to_the_result(anyone: TestClient, long_market: En
         "simulated" if is_demo else "eod",
         [],
     )
-    listed = ask(anyone, "GET", f"/backtests?family_id={one}")["data"]["items"]
+    listed = same_in_the_list(anyone, one)
     assert [(row["id"], row["configs"]) for row in listed] == [(data["id"], 9)]
     assert "equity" not in listed[0]
+    shown = listed[0]["metrics"]
+    assert shown["volatility"] > 0 and shown["entries"] > 0 and 0 < shown["held_share"] < 1
     assert n_trials(anyone, one) == 11
 
 
@@ -208,7 +225,9 @@ def test_daily_values_are_only_in_equity(owner: TestClient, long_market: Engine)
 
 
 def test_a_run_after_a_purge(owner: TestClient, long_market: Engine) -> None:
-    done = run(owner, request(family(owner), item(owner)))["data"]
+    one = family(owner)
+    done = run(owner, request(one, item(owner)))["data"]
+    before = same_in_the_list(owner, one)
     change(long_market, f"UPDATE backtest_runs SET {EMPTIED['backtest_runs'][2]}")
     change(long_market, f"UPDATE jobs SET {EMPTIED['jobs'][2]}")
     change(long_market, "DELETE FROM prices_daily WHERE source = 'alpaca'")
@@ -216,6 +235,7 @@ def test_a_run_after_a_purge(owner: TestClient, long_market: Engine) -> None:
     assert answer["data"]["equity"] is None
     assert answer["data"]["notes"] == {"equity": {"empty": "PURGED", "warnings": []}}
     assert answer["data"]["metrics"] == done["metrics"]
+    assert same_in_the_list(owner, one) == before
     assert codes(answer) == ["DATA_NOT_COMPARED"]
     assert ask(owner, "GET", f"/jobs/{done['id']}")["data"]["resource_id"] == done["id"]
     # A few prices are back, but not on the days of the run.
@@ -259,10 +279,10 @@ def test_a_dividend_that_may_be_missing(owner: TestClient, long_market: Engine) 
     assert "DIVIDEND_GAP" not in codes(run(owner, short))
 
 
-def test_empty_metrics_have_a_reason(visitor: TestClient, mixed_database: Engine) -> None:
-    days = price_days(mixed_database)
-    one, instrument = family(visitor), item(visitor)
-    short = run(visitor, request(one, instrument, start=days[-30], end=days[-1]))["data"]
+def test_empty_metrics_have_a_reason(anyone: TestClient, long_market: Engine) -> None:
+    days = price_days(long_market)
+    one, instrument = family(anyone), item(anyone)
+    short = run(anyone, request(one, instrument, start=days[-30], end=days[-1]))["data"]
     assert short["metrics"]["sharpe"] is None
     assert short["notes"]["sharpe"]["empty"] == "TOO_FEW_DAYS"
     assert short["notes"]["configs.sharpe"] == {
@@ -273,11 +293,14 @@ def test_empty_metrics_have_a_reason(visitor: TestClient, mixed_database: Engine
     # Never bought: no variation, so nothing to divide by.
     body = request(one, instrument, strategy="bollinger", params={"n": 50, "k": 3})
     body |= {"start": days[-100], "end": days[-1]}
-    flat = run(visitor, body)["data"]
+    flat = run(anyone, body)["data"]
     assert flat["metrics"]["entries"] == 0
     assert flat["notes"]["sharpe"]["empty"] == "NOT_DEFINED"
-    (row, _) = ask(visitor, "GET", f"/backtests?family_id={one}")["data"]["items"]
-    assert row["notes"]["sharpe"]["empty"] == "NOT_DEFINED"
+    newest, oldest = same_in_the_list(anyone, one)
+    assert newest["notes"]["sharpe"]["empty"] == "NOT_DEFINED"
+    assert (newest["metrics"]["entries"], newest["metrics"]["held_share"]) == (0, 0)
+    assert oldest["metrics"]["volatility"] is None
+    assert oldest["notes"]["volatility"]["empty"] == "TOO_FEW_DAYS"
 
 
 # --- the days

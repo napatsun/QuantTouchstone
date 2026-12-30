@@ -21,7 +21,9 @@ export function DemoStrip({ groups = GROUPS }: { groups?: typeof GROUPS }) {
     return null;
   }
   return (
-    <aside className="bg-strip px-6 py-1.5 text-center text-sm text-muted">{t("demo_strip")}</aside>
+    <aside className="bg-strip px-6 py-1.5 text-center text-sm text-muted tool:md:py-0.75">
+      {t("demo_strip")}
+    </aside>
   );
 }
 

@@ -5,19 +5,20 @@ import type { ReactNode } from "react";
 import { inLanguage } from "../i18n/languages";
 import { FOOTER, readyPages } from "../lib/navigation";
 import { Account } from "./account";
+import { Frame } from "./frame";
 import { LanguageMenu } from "./language";
 import { MainMenu, Tabs } from "./navigation";
 import { DemoStrip } from "./strip";
 import { ThemeMenu } from "./theme";
 
-const WIDTH = "mx-auto max-w-[1408px] px-6";
+const WIDTH = "mx-auto max-w-[1408px] px-6 tool:md:max-w-[1440px] tool:md:px-7";
 
 /** What is around every page (spec 09, section 4). */
 export function Shell({ children }: { children: ReactNode }) {
   const t = useTranslations("shell");
   const language = useLocale();
   return (
-    <div className="flex min-h-dvh flex-col pb-16 md:pb-0 print:pb-0">
+    <Frame>
       <a
         href="#content"
         className="fixed top-2 left-2 z-40 -translate-y-20 rounded-control bg-primary px-4 py-2.5 text-on-primary focus:translate-y-0"
@@ -26,12 +27,12 @@ export function Shell({ children }: { children: ReactNode }) {
       </a>
       <DemoStrip />
       <header
-        className={`${WIDTH} flex w-full flex-wrap items-center justify-between py-1.5 md:gap-x-10 md:py-5`}
+        className={`${WIDTH} flex w-full flex-wrap items-center justify-between py-1.5 md:gap-x-10 md:py-5 tool:md:py-1.5 tool:md:text-tool tool:lg:max-xl:gap-x-6`}
       >
         <Link
           href={inLanguage(language, "/")}
           translate="no"
-          className="flex min-h-11 items-center font-display text-logo text-brand max-[359px]:text-lg"
+          className="flex min-h-11 items-center font-display text-logo text-brand max-[359px]:text-lg tool:md:text-logo-tool"
         >
           QuantTouchstone
         </Link>
@@ -43,11 +44,15 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <Tabs />
-      <main id="content" tabIndex={-1} className={`${WIDTH} w-full grow py-10 outline-none md:py-16`}>
+      <main
+        id="content"
+        tabIndex={-1}
+        className={`${WIDTH} w-full grow py-10 outline-none md:py-16 tool:pt-3 tool:pb-0 tool:md:pt-4 tool:md:text-tool`}
+      >
         {children}
       </main>
       <footer
-        className={`${WIDTH} flex w-full flex-wrap justify-between gap-x-6 gap-y-1 py-6 text-sm text-muted`}
+        className={`${WIDTH} flex w-full flex-wrap justify-between gap-x-6 gap-y-1 py-6 text-sm text-muted tool:md:pt-6.5 tool:md:pb-5.5`}
       >
         <p>{t("disclaimer")}</p>
         {readyPages(FOOTER).map(({ name, path }) => (
@@ -57,6 +62,6 @@ export function Shell({ children }: { children: ReactNode }) {
         ))}
       </footer>
       <MainMenu place="bottom" />
-    </div>
+    </Frame>
   );
 }

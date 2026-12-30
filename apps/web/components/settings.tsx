@@ -17,7 +17,7 @@ export function Settings() {
   const { theme, setTheme } = useChosenTheme();
   const chosen = useSyncExternalStore(colors.subscribe, colors.now, () => undefined);
   return (
-    <div className="mt-10 grid max-w-2xl gap-8">
+    <div className="grid max-w-2xl gap-8">
       <Choices
         legend={t("theme")}
         value={theme}

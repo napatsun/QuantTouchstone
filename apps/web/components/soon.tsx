@@ -23,7 +23,6 @@ export function soonPage(group: GroupName, page?: OwnText) {
     const [t, name] = [await getTranslations("soon"), await getTranslations("shell")];
     return (
       <MessagePage
-        headline="Coming soon."
         title={t("title", { name: page ? name(`pages.${page}`) : name(`groups.${group}`) })}
         text={page ? t(`pages.${page}`) : t(`groups.${group}`)}
       />

@@ -1552,6 +1552,10 @@ export interface components {
             max_drawdown: number;
             /** Volatility */
             volatility: number | null;
+            /** Entries */
+            entries: number;
+            /** Held Share */
+            held_share: number;
             /** Sortino */
             sortino: number | null;
             /** Calmar */
@@ -1560,10 +1564,6 @@ export interface components {
             value_at_risk: number | null;
             /** Conditional Value At Risk */
             conditional_value_at_risk: number | null;
-            /** Entries */
-            entries: number;
-            /** Held Share */
-            held_share: number;
             /**
              * N Obs
              * @description Days with a return
@@ -2154,6 +2154,12 @@ export interface components {
             sharpe: number | null;
             /** Max Drawdown */
             max_drawdown: number;
+            /** Volatility */
+            volatility: number | null;
+            /** Entries */
+            entries: number;
+            /** Held Share */
+            held_share: number;
         };
         /** SyntheticRequest */
         SyntheticRequest: {
