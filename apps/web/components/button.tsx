@@ -9,6 +9,10 @@ export const BUTTON = {
   other: `${shape} rounded-control border border-control font-bold hover:text-link`,
 };
 
-export function Button({ kind, ...rest }: { kind: "work" | "other" } & ComponentProps<"button">) {
-  return <button type="button" {...rest} className={BUTTON[kind]} />;
+export function Button({
+  kind,
+  className = "",
+  ...rest
+}: { kind: "work" | "other" } & ComponentProps<"button">) {
+  return <button type="button" {...rest} className={`${BUTTON[kind]} ${className}`} />;
 }

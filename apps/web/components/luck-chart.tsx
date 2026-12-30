@@ -64,7 +64,13 @@ function AllLines({ lines }: { lines: Line[] }) {
   return <canvas ref={canvas} aria-hidden className="absolute inset-0 size-full" />;
 }
 
-function Curve(props: { d: string; color: string; width: number; opacity?: number }) {
+function Curve(props: {
+  d: string;
+  color: string;
+  width: number;
+  opacity?: number;
+  className?: string;
+}) {
   return (
     <path
       d={props.d}
@@ -74,22 +80,32 @@ function Curve(props: { d: string; color: string; width: number; opacity?: numbe
       strokeOpacity={props.opacity}
       strokeLinejoin="round"
       vectorEffect="non-scaling-stroke"
+      className={props.className}
     />
   );
 }
 
-/** Over what is behind it, so that it can be told from the others. */
+/** Over what is behind it, so that it can be told from the others. Thinner on a phone. */
 const Outlined = (props: { d: string; color: string; width: number }) => (
   <>
-    <Curve {...props} color="var(--surface)" width={props.width + 4} />
-    <Curve {...props} />
+    <Curve
+      {...props}
+      color="var(--surface)"
+      width={props.width + 4}
+      className="max-md:stroke-[6px]"
+    />
+    <Curve {...props} className="max-md:stroke-[2.6px]" />
   </>
 );
 
-const Dot = ({ point, value, color }: { point: number; value?: number; color: string }) => (
+const Dot = (props: { point: number; value?: number; color: string; className?: string }) => (
   <span
-    className="absolute size-3 -translate-1/2 rounded-full border-2 border-surface"
-    style={{ left: `${(100 * point) / LAST}%`, top: `${heightOf(value)}%`, background: color }}
+    className={`absolute size-[9px] -translate-1/2 rounded-full border-surface md:size-3 md:border-2 ${props.className ?? ""}`}
+    style={{
+      left: `${(100 * props.point) / LAST}%`,
+      top: `${heightOf(props.value)}%`,
+      background: props.color,
+    }}
   />
 );
 
@@ -105,11 +121,18 @@ export type Random = {
 /**
  * The strategy, and after the answer the random ones too. The axis is always the same. One can point
  * at it, or move along it with the keys of a slider. Before the answer it says nothing about chance.
+ * On a phone luck.tsx shows the value above the chart, so nothing covers the lines.
  */
-export function LuckChart({ random }: { random: Random }) {
+export function LuckChart(props: {
+  random: Random;
+  /** Where somebody points, or null. */
+  point: number | null;
+  setPoint: (point: number | null) => void;
+  isPhone: boolean;
+}) {
+  const { random, point, setPoint, isPhone } = props;
   const t = useTranslations("luck.chart");
   const language = useLocale();
-  const [point, setPoint] = useState<number | null>(null);
   const [chosen, setChosen] = useState(LANDING.best);
   const lines = random?.lines ?? null;
   const bands = random?.bands;
@@ -123,6 +146,18 @@ export function LuckChart({ random }: { random: Random }) {
     [bands],
   );
   const chosenLine = lines?.[chosen];
+
+  // A finger leaves the value there, and a phone does not always say that the focus is lost.
+  const slider = useRef<HTMLDivElement>(null);
+  const isHeld = isPhone && point !== null;
+  useEffect(() => {
+    if (!isHeld) {
+      return;
+    }
+    const leave = ({ target }: Event) => slider.current?.contains(target as Node) || setPoint(null);
+    document.addEventListener("pointerdown", leave);
+    return () => document.removeEventListener("pointerdown", leave);
+  }, [isHeld, setPoint]);
 
   function readout(at: number): [string, string][] {
     const day = t("day", { day: dayOf(at), days: LANDING.days });
@@ -198,8 +233,9 @@ export function LuckChart({ random }: { random: Random }) {
   const left = (100 * at) / LAST;
   const isOther = lines !== null && point !== null && chosen !== LANDING.best;
   return (
-    <div className="relative h-[300px] pr-5 pl-16 md:h-[430px] md:pr-19 md:pl-0">
+    <div className="relative h-[172px] pr-[54px] max-md:order-3 max-md:mx-6 max-md:mt-1.5 md:h-[430px] md:pr-19">
       <div
+        ref={slider}
         role="slider"
         tabIndex={0}
         aria-label={random?.isDone ? t("compared", { strategies: LANDING.strategies }) : t("label")}
@@ -210,18 +246,21 @@ export function LuckChart({ random }: { random: Random }) {
         onPointerDown={follow}
         onPointerMove={follow}
         onPointerLeave={(event) => event.pointerType === "mouse" && setPoint(null)}
-        onFocus={() => setPoint((now) => now ?? LAST)}
+        // The finger scrolls the page and did not mean the chart.
+        onPointerCancel={() => setPoint(null)}
+        onFocus={() => setPoint(point ?? LAST)}
         onBlur={() => setPoint(null)}
         onKeyDown={move}
         className="relative h-full touch-pan-y"
       >
-        {LANDING.axis.ticks.map((tick) => (
+        {LANDING.axis.ticks.map((tick, order, { length }) => (
           <span
             key={tick}
-            className="absolute inset-x-0 border-t border-line-soft"
+            // The highest one has no room on a phone.
+            className={`absolute inset-x-0 border-t border-line-soft ${order === length - 1 ? "max-md:hidden" : ""}`}
             style={{ top: `${height(tick)}%` }}
           >
-            <span className="absolute right-full mr-2 -translate-y-1/2 text-sm text-muted md:right-auto md:left-full md:mr-0 md:ml-3">
+            <span className="absolute left-full w-[54px] -translate-y-1/2 text-right text-sm text-muted md:ml-3 md:w-auto">
               {formatGain(tick / LANDING.start - 1).replace(".0", "")}
             </span>
           </span>
@@ -251,7 +290,12 @@ export function LuckChart({ random }: { random: Random }) {
             <Outlined d={linePath(chosenLine)} color={pathColor(chosen)} width={3.5} />
           )}
         </svg>
-        <Dot point={LAST} value={LANDING.line[LAST]} color="var(--strategy)" />
+        <Dot
+          point={LAST}
+          value={LANDING.line[LAST]}
+          color="var(--strategy)"
+          className={point === null ? "" : "max-md:hidden"}
+        />
         {point !== null && (
           <>
             <span className="absolute inset-y-0 border-l border-muted" style={{ left: `${left}%` }} />
@@ -260,23 +304,25 @@ export function LuckChart({ random }: { random: Random }) {
               value={(isOther ? chosenLine : LANDING.line)?.[point]}
               color={isOther ? pathColor(chosen) : "var(--strategy)"}
             />
-            <dl
-              lang={language}
-              className="pointer-events-none absolute bottom-2 z-10 w-70 max-w-full rounded-control border border-line bg-raised px-3 py-2 text-sm"
-              style={{
-                left:
-                  left > 50
-                    ? `max(0px, calc(${left}% - 17.5rem - 14px))`
-                    : `min(calc(${left}% + 14px), max(0px, calc(100% - 17.5rem)))`,
-              }}
-            >
-              {rows.map(([name, value]) => (
-                <div key={name} className="flex justify-between gap-3 first:font-bold">
-                  <dt>{name}</dt>
-                  <dd className="text-right font-bold whitespace-nowrap">{value}</dd>
-                </div>
-              ))}
-            </dl>
+            {!isPhone && (
+              <dl
+                lang={language}
+                className="pointer-events-none absolute bottom-2 z-10 w-70 max-w-full rounded-control border border-line bg-raised px-3 py-2 text-sm"
+                style={{
+                  left:
+                    left > 50
+                      ? `max(0px, calc(${left}% - 17.5rem - 14px))`
+                      : `min(calc(${left}% + 14px), max(0px, calc(100% - 17.5rem)))`,
+                }}
+              >
+                {rows.map(([name, value]) => (
+                  <div key={name} className="flex justify-between gap-3 first:font-bold">
+                    <dt>{name}</dt>
+                    <dd className="text-right font-bold whitespace-nowrap">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
           </>
         )}
       </div>

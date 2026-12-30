@@ -7,6 +7,7 @@
     "disclaimer": "This is not investment advice and does not guarantee future results.",
     "theme": {
       "label": "Theme",
+      "chosen": "Theme: {name}",
       "light": "Light",
       "dark": "Dark",
       "system": "System"
@@ -40,21 +41,25 @@
       "strategy": {
         "title": "Check a strategy",
         "text": "It goes through one check after another, with the reason where it fails and what it would need.",
+        "short": "See which checks it passes and why it fails",
         "action": "Start a test"
       },
       "trades": {
         "title": "Check your trades",
         "text": "Upload a CSV and see whether the profit is skill or a few lucky trades. The file is not saved.",
+        "short": "Upload a CSV. The file is not saved",
         "action": "Choose a file"
       },
       "prices": {
         "title": "Simulate prices",
         "text": "See the range of possible prices and the chance to reach a target.",
+        "short": "Price ranges and the chance to reach a target",
         "action": "Try it"
       },
       "markets": {
         "title": "See the market",
         "text": "The whole market in one picture: which stocks and sectors are up or down.",
+        "short": "What is up or down, in one picture",
         "action": "Open the map"
       }
     }
@@ -101,6 +106,18 @@
       "caption": "Values of the chart, which start at {start}",
       "day": "Day",
       "more": "Show the ranges of the random ones, day {day, number}"
+    },
+    "phone": {
+      "counting": "Comparing…",
+      "winner": "The orange line is the luckiest of {strategies, number}.",
+      "strategy": "Example strategy",
+      "span": "in about {years, number} years",
+      "since": "since the first day",
+      "hint": "Tap the chart to see the gain on a day",
+      "ranges": "Random range",
+      "median": "Middle of the random ones",
+      "show": "Table",
+      "hide": "Hide"
     }
   },
   "soon": {

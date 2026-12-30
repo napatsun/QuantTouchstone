@@ -256,6 +256,17 @@ describe("whose data it is", () => {
     expect(isShown("ข้อมูลส่วนตัว ห้ามเผยแพร่")).toBe(badge);
   });
 
+  it("is simulated for everybody on the first page, and there only", () => {
+    login.become("accepted");
+    choice.choose("mine");
+    for (const [path, isThere] of [["/th", true], ["/en", true], ["/th/settings", false]] as const) {
+      at.path = path;
+      show(both);
+      expect(isShown("ข้อมูลจำลอง ไม่ใช่ราคาจริง"), path).toBe(isThere);
+      cleanup();
+    }
+  });
+
   it("lets a page hide the strip, and only that page", () => {
     const groups = structuredClone(GROUPS);
     groups[4]!.pages[0].hidesDemoStrip = true;

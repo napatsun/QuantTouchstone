@@ -1,7 +1,6 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useTheme } from "next-themes";
 import { useSyncExternalStore } from "react";
 
 import { chooseLanguage, LANGUAGES } from "../i18n/languages";
@@ -9,23 +8,19 @@ import { colors } from "../lib/colors";
 import { AccountDetails } from "./account";
 import { Choices } from "./choice";
 import { NAMES } from "./language";
-import { type Theme, THEME_NAMES } from "./theme";
-
-const never = () => () => undefined;
+import { THEME_NAMES, useChosenTheme } from "./theme";
 
 /** Theme and language are the same values as in the menus of the top bar. */
 export function Settings() {
   const t = useTranslations("settings");
   const names = useTranslations("shell.theme");
-  const { theme, setTheme } = useTheme();
-  // The page is static: what this browser has is known only after it was loaded.
-  const isLoaded = useSyncExternalStore(never, () => true, () => false);
+  const { theme, setTheme } = useChosenTheme();
   const chosen = useSyncExternalStore(colors.subscribe, colors.now, () => undefined);
   return (
     <div className="mt-10 grid max-w-2xl gap-8">
       <Choices
         legend={t("theme")}
-        value={isLoaded ? (theme as Theme) : undefined}
+        value={theme}
         onChoose={setTheme}
         choices={THEME_NAMES.map((value) => ({ value, text: names(value) }))}
       />

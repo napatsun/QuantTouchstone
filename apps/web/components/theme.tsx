@@ -3,7 +3,7 @@
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ThemeProvider, useTheme } from "next-themes";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useSyncExternalStore } from "react";
 
 import { colors, COLORS_SCRIPT } from "../lib/colors";
 import { ChoiceMenu } from "./menu";
@@ -24,13 +24,30 @@ export function Themes({ nonce, children }: { nonce?: string; children: ReactNod
   );
 }
 
+const never = () => () => undefined;
+
+/** The theme that was chosen. The pages are static: it is known only after the page was loaded. */
+export function useChosenTheme() {
+  const { theme, setTheme } = useTheme();
+  const isLoaded = useSyncExternalStore(never, () => true, () => false);
+  return { theme: isLoaded ? (theme as Theme) : undefined, setTheme };
+}
+
 export function ThemeMenu() {
   const t = useTranslations("shell.theme");
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme } = useChosenTheme();
   return (
     <ChoiceMenu
-      trigger={t("label")}
-      value={theme as Theme | undefined}
+      label={theme && t("chosen", { name: t(theme) })}
+      trigger={
+        <>
+          {/* What one sees. CSS chooses it before the page is drawn, so it never changes on loading. */}
+          <Sun aria-hidden className="size-[23px] md:hidden dark:hidden" />
+          <Moon aria-hidden className="hidden size-[23px] max-md:dark:block" />
+          <span className="sr-only md:not-sr-only">{t("label")}</span>
+        </>
+      }
+      value={theme}
       onChoose={setTheme}
       choices={THEME_NAMES.map((value) => {
         const Icon = THEMES[value];

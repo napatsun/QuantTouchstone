@@ -10,12 +10,14 @@ import { GROUPS, hidesDemoStrip } from "../lib/navigation";
 /**
  * On top of every page, from the first moment. It goes away when the login of the owner is known, and
  * on a page that says so in lib/navigation.ts because it shows what the visitor brought.
+ * On the first page it always stays, because the chart there is simulated for everybody.
  */
 export function DemoStrip({ groups = GROUPS }: { groups?: typeof GROUPS }) {
   const t = useTranslations("shell");
   const view = useView();
   const path = withoutLanguage(usePathname());
-  if ((view !== "demo" && view !== "checking") || hidesDemoStrip(path, groups)) {
+  const isDemo = view === "demo" || view === "checking" || path === "/";
+  if (!isDemo || hidesDemoStrip(path, groups)) {
     return null;
   }
   return (
