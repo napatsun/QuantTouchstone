@@ -66,7 +66,7 @@ function AllLines({ lines }: { lines: Line[] }) {
 
 function Curve(props: {
   d: string;
-  color: string;
+  color?: string;
   width: number;
   opacity?: number;
   className?: string;
@@ -85,14 +85,13 @@ function Curve(props: {
   );
 }
 
-/** Over what is behind it, so that it can be told from the others. Thinner on a phone. */
+/** With an edge in the color behind the chart, so that it can be told from the others. Thinner on a phone. */
 const Outlined = (props: { d: string; color: string; width: number }) => (
   <>
     <Curve
       {...props}
-      color="var(--surface)"
       width={props.width + 4}
-      className="max-md:stroke-[6px]"
+      className="stroke-bg max-md:stroke-surface max-md:stroke-[6px]"
     />
     <Curve {...props} className="max-md:stroke-[2.6px]" />
   </>
@@ -100,7 +99,7 @@ const Outlined = (props: { d: string; color: string; width: number }) => (
 
 const Dot = (props: { point: number; value?: number; color: string; className?: string }) => (
   <span
-    className={`absolute size-[9px] -translate-1/2 rounded-full border-surface md:size-3 md:border-2 ${props.className ?? ""}`}
+    className={`absolute size-[9px] -translate-1/2 rounded-full md:size-3 md:border-2 md:border-bg ${props.className ?? ""}`}
     style={{
       left: `${(100 * props.point) / LAST}%`,
       top: `${heightOf(props.value)}%`,

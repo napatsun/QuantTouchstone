@@ -60,7 +60,7 @@ it("gives every color a value in both themes", () => {
 
 it("has no text smaller than 14 px, and no size outside globals.css", () => {
   const sizes = [...css.matchAll(/--text-[a-z-]+: (?:clamp\()?(\d+)px/g)].map(([, size]) => Number(size));
-  expect(sizes).toHaveLength(17);
+  expect(sizes).toHaveLength(18);
   expect(Math.min(...sizes)).toBe(14);
   const files = globSync("{app,components}/**/*.tsx", { cwd: WEB });
   const text = files.map((file) => readFileSync(path.join(WEB, file), "utf8")).join("\n");

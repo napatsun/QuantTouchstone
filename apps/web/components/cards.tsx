@@ -19,7 +19,7 @@ export function Cards() {
   const language = useLocale();
   return (
     <section aria-labelledby="cards" className="mt-6.5 md:mt-24">
-      <h2 id="cards" className="text-lg font-bold md:text-xl">
+      <h2 id="cards" className="text-lg font-bold md:text-section">
         {t("title")}
       </h2>
       <ul className="mt-1.5 grid md:mt-6 md:grid-cols-2 md:gap-5 xl:grid-cols-4">
@@ -35,7 +35,7 @@ export function Cards() {
                 <span className="text-sm leading-normal text-muted md:hidden">{t(`${name}.short`)}</span>
                 <span className="mt-2 text-pretty text-muted max-md:hidden">{t(`${name}.text`)}</span>
                 <span className="mt-auto pt-3 max-md:hidden">
-                  <span className="inline-flex items-center gap-2 border-b-2 border-current pb-1 font-bold text-link">
+                  <span className="inline-flex items-center gap-2 border-b-2 border-current pb-1 font-bold">
                     {t(`${name}.action`)}
                     <ArrowRight
                       aria-hidden

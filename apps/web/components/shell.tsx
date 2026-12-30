@@ -10,7 +10,7 @@ import { MainMenu, Tabs } from "./navigation";
 import { DemoStrip } from "./strip";
 import { ThemeMenu } from "./theme";
 
-const WIDTH = "mx-auto max-w-[1360px] px-6";
+const WIDTH = "mx-auto max-w-[1408px] px-6";
 
 /** What is around every page (spec 09, section 4). */
 export function Shell({ children }: { children: ReactNode }) {

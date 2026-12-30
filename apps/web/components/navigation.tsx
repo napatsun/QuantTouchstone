@@ -68,7 +68,7 @@ export function Tabs({ groups = GROUPS }: { groups?: typeof GROUPS }) {
     return null;
   }
   return (
-    <nav aria-label={t(`groups.${group.name}`)} className="mx-auto max-w-[1360px] px-6 print:hidden">
+    <nav aria-label={t(`groups.${group.name}`)} className="mx-auto max-w-[1408px] px-6 print:hidden">
       <ul className="flex gap-6 overflow-x-auto border-b border-line">
         {pages.map((page) => (
           <li key={page.name} className="shrink-0">
