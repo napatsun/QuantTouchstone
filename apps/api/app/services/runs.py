@@ -50,6 +50,7 @@ class RunItem(Model):
     end: date
     costs: CostsShown
     rf: Rate
+    seed: int = Field(description="Only `random` draws numbers, so only there it matters")
     configs: int = Field(description="How many sets of parameters were run")
     created_at: datetime
     metrics: Summary
@@ -147,6 +148,7 @@ def list_runs(reader: Reader, asked: RunsQuery) -> Envelope[RunList]:
         items.append(
             RunItem(
                 **_shared(run, named[run.instrument_ids[0]]["symbol"]),
+                seed=run.seed,
                 configs=len(run.metrics["configs"]),
                 metrics=Summary(**values),
                 notes=_why(run, values),

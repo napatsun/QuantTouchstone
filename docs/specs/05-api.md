@@ -190,7 +190,7 @@ endpoint ทยอยเปิดตามเฟส เฟส 1 มีเท่�
 | POST | `/families` | D O | 201 สร้างสมมติฐาน |
 | PUT | `/families/{id}/external-trials` | D O | ตั้งยอดรวมใหม่ เท่าเดิมได้ `200` น้อยกว่าเดิมได้ `422` |
 | POST | `/families/{id}/hide` | O | ซ่อนจากรายการ ไม่ลบ trial และยังเปิดด้วย `id` ได้ รันใน family ที่ซ่อนได้ `409` |
-| GET | `/backtests?family_id=` | D O | รายการย่อ ใหม่สุดก่อน ไม่ส่ง `equity` `metrics` มี `total_return`, `cagr`, `sharpe`, `max_drawdown`, `volatility`, `entries` และ `held_share` เป็นค่าที่เก็บไว้ ชื่อ ชนิด และความหมายเดียวกับ `/backtests/{id}` |
+| GET | `/backtests?family_id=` | D O | รายการย่อ ใหม่สุดก่อน ไม่ส่ง `equity` `metrics` มี `total_return`, `cagr`, `sharpe`, `max_drawdown`, `volatility`, `entries` และ `held_share` และแต่ละรายการมี `seed` เป็นค่าที่เก็บไว้ ชื่อ ชนิด และความหมายเดียวกับ `/backtests/{id}` `seed` มีผลเฉพาะ `random` |
 | POST | `/backtests` | D O | 202 job |
 | POST | `/backtests/preview` | D O | ตอบทันที ไม่เขียนข้อมูลและไม่สร้างงาน (ข้อ 5) |
 | GET | `/backtests/{id}` | D O | ค่าสรุป, Sharpe ของทุกชุด และ `equity` ของกลยุทธ์กับ buy & hold ไม่เกิน 600 จุด ไม่มีรายการซื้อขายเพราะมีราคา |
@@ -390,7 +390,7 @@ POST /api/v1/backtests
 
 ```json
 {"data": {
-  "start": "2022-01-03", "end": "2026-12-18",
+  "start": "2022-01-03", "end": "2026-12-18", "days": 1246,
   "costs": {"commission_bps": 0, "slippage_bps": 5},
   "rf": {"series": "UST13W"}, "rf_source": "series",
   "configs": 1, "configs_dropped": 0,
@@ -398,6 +398,7 @@ POST /api/v1/backtests
   "blocking": []
 }}
 ```
+- `days` คือจำนวนวันซื้อขายตั้งแต่ `start` ถึง `end` หลังปรับช่วง เป็นค่าเดียวกับที่ใช้ตรวจเพดานจำนวนวัน (02 ข้อ 6)
 - `rf_source`: `request`, `env` (`RF_THB_ANNUAL`), `series` หรือ `demo`
 - ไม่มี rf ของ THB: ตอบ `200` โดย `rf` และ `rf_source` เป็น `null` และ `blocking` เป็น `["RF_REQUIRED"]` หน้าเว็บจึงปิดปุ่มรันได้ ความผิดพลาดอื่นตอบเหมือน `POST /backtests`
 - `configs` คือจำนวนชุดที่ไม่ซ้ำหลังตัดชุดผิดเงื่อนไข, `trials_to_add` นับเฉพาะ `config_hash` ที่ยังไม่อยู่ใน family และรวม `trials_from_sensitivity` (เพื่อนบ้าน ไม่รวมชุดที่ขอเอง) แล้ว

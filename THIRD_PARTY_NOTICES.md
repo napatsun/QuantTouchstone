@@ -144,6 +144,7 @@ Everything that `pnpm install --prod` installs for `apps/web`.
 | detect-node-es | MIT |
 | electron-to-chromium | ISC |
 | escalade | MIT |
+| fancy-canvas | MIT |
 | gensync | MIT |
 | get-nonce | MIT |
 | intl-messageformat | BSD-3-Clause |
@@ -153,6 +154,7 @@ Everything that `pnpm install --prod` installs for `apps/web`.
 | js-tokens | MIT |
 | jsesc | MIT |
 | json5 | MIT |
+| lightweight-charts | Apache-2.0 |
 | lru-cache | ISC |
 | lucide-react | ISC |
 | ms | MIT |
@@ -189,6 +191,11 @@ Everything that `pnpm install --prod` installs for `apps/web`.
 | use-intl | MIT |
 | use-sidecar | MIT |
 | yallist | ISC |
+
+The NOTICE of lightweight-charts 5.4.0:
+
+> TradingView Lightweight Charts™
+> Copyright (с) 2025 TradingView, Inc. https://www.tradingview.com/
 
 ## Libraries of the API, the jobs and the calculations
 
