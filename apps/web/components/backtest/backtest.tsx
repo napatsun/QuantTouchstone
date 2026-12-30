@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { type FocusEvent, type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal, flushSync } from "react-dom";
 
 import type { Choice } from "../../lib/api/choice";
@@ -598,16 +598,30 @@ function Workbench(props: {
       {table}
     </div>
   );
-  const settings = (
+  const isWide = width === "desktop";
+  const isTalking = previewProblem !== false || job.state !== "idle";
+  const action = (
+    <>
+      {isTalking && (
+        <div className="grid gap-2.5 min-[1000px]:max-h-[35dvh] min-[1000px]:overflow-y-auto">
+          {previewProblem}
+          {message}
+        </div>
+      )}
+      {reason !== null && why}
+      {button}
+    </>
+  );
+  const fieldsAndCount = (
     <div
       key="settings"
-      className="grid min-w-0 content-start gap-4 pt-4 max-[999px]:grid-cols-2 max-[999px]:gap-x-7 min-[1000px]:pl-7"
+      className="grid min-w-0 content-start gap-4 pt-4 max-[999px]:grid-cols-2 max-[999px]:gap-x-7 min-[1000px]:gap-3.5 min-[1000px]:pb-4"
     >
-      <div className="grid content-start gap-4">
+      <div className="grid content-start gap-4 min-[1000px]:gap-3.5">
         {familyField}
         {fields}
       </div>
-      <div className="grid content-start gap-4">
+      <div className="grid content-start gap-4 min-[1000px]:gap-3.5">
         {costs}
         {extra}
         <div>
@@ -618,21 +632,44 @@ function Workbench(props: {
           </p>
         </div>
         {warningList}
-        {previewProblem}
-        {message}
-        {reason !== null && why}
-        {button}
+        {!isWide && action}
       </div>
     </div>
+  );
+  const settings = isWide ? (
+    <div key="settings" className="flex min-w-0 flex-col pl-7" onFocus={keepAboveBar}>
+      {fieldsAndCount}
+      {/* It stays at the bottom of the screen, and at the end of the column it covers nothing. */}
+      <div
+        data-run-bar
+        className="sticky bottom-0 z-10 mt-auto grid gap-2.5 border-t border-line bg-bg py-2.5 print:static"
+      >
+        {action}
+      </div>
+    </div>
+  ) : (
+    fieldsAndCount
   );
   return (
     <>
       {props.slot !== null && createPortal(<Facts preview={shown?.data ?? null} />, props.slot)}
       <div className="grid min-[1000px]:grid-cols-[minmax(0,1fr)_328px]">
-        {width === "desktop" ? [results, settings] : [settings, results]}
+        {isWide ? [results, settings] : [settings, results]}
       </div>
     </>
   );
+}
+
+/** A field that the keyboard reaches under the bar moves up. A press of the pointer moves nothing. */
+function keepAboveBar({ currentTarget, target }: FocusEvent<HTMLElement>) {
+  const bar = currentTarget.querySelector("[data-run-bar]");
+  if (bar === null || bar.contains(target) || !target.matches(":focus-visible")) {
+    return;
+  }
+  const hidden = target.getBoundingClientRect().bottom + 12 - bar.getBoundingClientRect().top;
+  if (hidden > 0) {
+    window.scrollBy({ top: hidden });
+  }
 }
 
 function Params(props: {

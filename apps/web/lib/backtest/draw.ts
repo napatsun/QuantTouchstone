@@ -29,6 +29,8 @@ export function draw(box: HTMLElement, { rows, isPhone, language, onPoint, onFai
   let isOver = false;
   let chart: IChartApi | undefined;
   let themes: MutationObserver | undefined;
+  let sizes: ResizeObserver | undefined;
+  let frame = 0;
 
   async function start(): Promise<void> {
     const library = await import("lightweight-charts");
@@ -51,6 +53,7 @@ export function draw(box: HTMLElement, { rows, isPhone, language, onPoint, onFai
       rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.06, bottom: 0.06 } },
       timeScale: {
         visible: !isPhone,
+        tickMarkMaxCharacterLength: 9, // "ธ.ค. 2026": the last label must not touch the one before
         ...{ borderVisible: false, fixLeftEdge: true, fixRightEdge: true },
         tickMarkFormatter: (time: unknown, kind: number) =>
           kind === TickMarkType.Year ? String(time).slice(0, 4) : formatMonth(String(time), language),
@@ -64,7 +67,19 @@ export function draw(box: HTMLElement, { rows, isPhone, language, onPoint, onFai
       lastValueVisible: false,
     });
     line.setData(rows.map(({ date, close }) => ({ time: date, value: close })));
+
+    // The width of the price axis is only known after a frame is drawn, and it changes with the box.
+    // Before that, the last days would be cut off. A hidden time axis (on a phone) never tells its
+    // size, so the box is watched too.
+    const fit = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => made.timeScale().fitContent());
+    };
     made.timeScale().fitContent();
+    fit();
+    made.timeScale().subscribeSizeChange(fit);
+    sizes = new ResizeObserver(fit);
+    sizes.observe(box);
 
     const paint = () => {
       const color = token(isPhone ? "muted" : "text");
@@ -98,6 +113,8 @@ export function draw(box: HTMLElement, { rows, isPhone, language, onPoint, onFai
   start().catch(() => !isOver && onFail());
   return () => {
     isOver = true;
+    cancelAnimationFrame(frame);
+    sizes?.disconnect();
     themes?.disconnect();
     chart?.remove();
   };

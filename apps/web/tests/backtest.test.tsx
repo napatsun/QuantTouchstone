@@ -57,6 +57,10 @@ const drawn = vi.hoisted(() => ({
   options: {} as { layout?: { attributionLogo?: boolean } },
   line: [] as { color?: string; lineWidth?: number }[],
   move: (() => {}) as (event: { time?: string }) => void,
+  sized: () => {},
+  boxSized: () => {},
+  watched: 0,
+  fitted: 0,
   removed: 0,
 }));
 vi.mock("lightweight-charts", () => ({
@@ -73,7 +77,10 @@ vi.mock("lightweight-charts", () => ({
         drawn.line.push(series);
         return { setData() {}, applyOptions: (changes: object) => drawn.line.push(changes) };
       },
-      timeScale: () => ({ fitContent() {} }),
+      timeScale: () => ({
+        fitContent: () => (drawn.fitted += 1),
+        subscribeSizeChange: (listener: () => void) => (drawn.sized = listener),
+      }),
       ...{ applyOptions() {}, subscribeClick() {}, setCrosshairPosition() {} },
       subscribeCrosshairMove: (listener: typeof drawn.move) => (drawn.move = listener),
       remove: () => (drawn.removed += 1),
@@ -95,6 +102,18 @@ beforeEach(() => {
   sessionStorage.clear();
   cache.clear();
   width = 1440;
+  const watch = (listener: () => void) => ({
+    observe: () => Object.assign(drawn, { boxSized: listener, watched: drawn.watched + 1 }),
+    disconnect: () => (drawn.watched -= 1),
+  });
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(listener: () => void) {
+        Object.assign(this, watch(listener));
+      }
+    },
+  );
   vi.stubGlobal("matchMedia", (query: string) => ({
     get matches() {
       return width >= Number(/\d+/.exec(query)?.[0]);
@@ -113,7 +132,7 @@ beforeEach(() => {
   fake.mine = new FakeApi(false);
   login.become("signed_out");
   choice.choose("mine");
-  Object.assign(drawn, { line: [], removed: 0 });
+  Object.assign(drawn, { line: [], removed: 0, fitted: 0, watched: 0 });
 });
 afterEach(() => {
   cleanup();
@@ -505,6 +524,38 @@ describe("the preview", () => {
     expect(field(t.external.label).value).toBe("0");
   });
 
+  it.each([
+    [1, 1, "กลุ่มทดลองอื่น 1 กลุ่ม", "1 other group has tried this strategy on this asset, with 1 config that"],
+    [
+      2,
+      11,
+      "กลุ่มทดลองอื่น 2 กลุ่ม",
+      "2 other groups have tried this strategy on this asset, with 11 configs that",
+    ],
+  ])("calls a family a group, one or many: %d", async (families, trials, inThai, inEnglish) => {
+    withFamily();
+    api.warnings = [
+      { code: "TRIED_IN_OTHER_FAMILY", args: { families, trials, external_trials: 0 } },
+      { code: "JOBS_PENDING", args: { jobs: families } },
+      { code: "CONFIGS_DROPPED", args: { configs: families } },
+      { code: "SENSITIVITY_COUNTED", args: { trials: families } },
+      {
+        code: "DIVIDEND_GAP",
+        args: { symbol: "DM01", missing: families, start: "2022-01-03", end: "2022-02-03" },
+      },
+    ];
+    await open();
+    expect(page()).toContain(inThai);
+    cleanup();
+    await open("en");
+    expect(page()).toContain(inEnglish);
+    const text = document.getElementById("warnings")!.textContent;
+    expect(/ 1 (jobs|variants|neighbours|dividends|configs)|^1 (jobs|variants)/.test(text)).toBe(false);
+    for (const { warnings } of [thai.runs, english.runs]) {
+      expect(JSON.stringify(Object.values(warnings))).not.toMatch(/\bfamil(y|ies) /);
+    }
+  });
+
   it("waits as long as the API says, then asks again by itself", async () => {
     withFamily();
     api.instead[PREVIEW] = (_, turn) =>
@@ -529,6 +580,49 @@ describe("the preview", () => {
     await tick();
     expect(writeText).toHaveBeenCalledWith("uv run qts made-up");
     expect(page()).toContain(t.run.copied);
+  });
+});
+
+describe("the bar of the run", () => {
+  const bar = () => document.querySelector<HTMLElement>("[data-run-bar]");
+  it("holds the button, the reason and the job on a wide screen, and is the end of the settings", async () => {
+    withFamily();
+    await open();
+    expect(bar()?.contains(runButton())).toBe(true);
+    expect(bar()?.nextElementSibling).toBeNull();
+    expect(bar()?.querySelector("input, select")).toBeNull();
+    type("เส้นเร็ว (วัน)", "4");
+    await settle();
+    expect(bar()?.textContent).toContain("แก้ช่อง “เส้นเร็ว (วัน)” ก่อน");
+    type("เส้นเร็ว (วัน)", "20");
+    await settle();
+    fireEvent.click(runButton());
+    await tick(20);
+    expect(bar()?.textContent).toContain(t.run.queued);
+    resize(900);
+    expect(bar()).toBeNull();
+    expect(document.querySelectorAll("[data-job]")).toHaveLength(1);
+  });
+
+  it("does not hide the field that the keyboard reaches", async () => {
+    withFamily();
+    await open();
+    const scrollBy = vi.fn();
+    vi.stubGlobal("scrollBy", scrollBy);
+    const place = (element: Element, top: number, bottom: number) =>
+      vi.spyOn(element, "getBoundingClientRect").mockReturnValue({ top, bottom } as DOMRect);
+    place(bar()!, 800, 900);
+    const box = field(t.external.label);
+    const matches = vi.spyOn(box, "matches").mockReturnValue(true);
+    place(box, 820, 864);
+    fireEvent.focus(box);
+    expect(scrollBy).toHaveBeenLastCalledWith({ top: 76 });
+    place(box, 700, 744);
+    fireEvent.focus(box);
+    matches.mockReturnValue(false); // the pointer
+    place(box, 820, 864);
+    fireEvent.focus(box);
+    expect(scrollBy).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -788,6 +882,28 @@ describe("the chart", () => {
     expect(page()).toContain("2 พ.ย. 2026 · 71.50");
     act(() => drawn.move({}));
     expect(page()).toContain("ล่าสุด 69.58");
+  });
+
+  it("fits all days after the first frame and after every new size, but not once it is gone", async () => {
+    withFamily();
+    await open();
+    expect(drawn.fitted).toBe(2); // at once, and when the width of the axis is known
+    drawn.sized();
+    drawn.sized();
+    expect(drawn.fitted).toBe(2);
+    await tick(20);
+    expect(drawn.fitted).toBe(3);
+    drawn.boxSized(); // all that a phone tells, because its time axis is hidden
+    await tick(20);
+    expect(drawn.fitted).toBe(4);
+    expect(drawn.watched).toBe(1);
+    drawn.sized();
+    drawn.boxSized();
+    press(t.chart.to_table);
+    expect(drawn.removed).toBe(1);
+    expect(drawn.watched).toBe(0);
+    await tick(100);
+    expect(drawn.fitted).toBe(4);
   });
 
   it("changes its colors with the theme", async () => {

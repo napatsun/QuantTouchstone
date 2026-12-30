@@ -573,14 +573,14 @@
   },
   "runs": {
     "warnings": {
-      "TRIED_IN_OTHER_FAMILY": "{families, number} other families have tried this strategy on this asset, with {trials, number} configs that this family does not count. If those results helped you to choose this one, add them to “How many did you try elsewhere?” yourself. That number is {external_trials, number} now. It is not changed for you, because nobody knows if it has them already, and it can never go down.",
-      "TRIALS_ADDED_SINCE": "This audit was made when the family had {n_trials, number} trials. It has {n_trials_now, number} now. More trials make it harder to pass, so run a new audit to use the number of today.",
+      "TRIED_IN_OTHER_FAMILY": "{families, plural, one {# other group has} other {# other groups have}} tried this strategy on this asset, with {trials, plural, one {# config} other {# configs}} that this group does not count. If what you saw there helped you to choose this one, add it to “How many did you try elsewhere?” yourself. That number is {external_trials, number} now. It is not changed for you, because nobody knows if this is in it already, and it can never go down.",
+      "TRIALS_ADDED_SINCE": "This audit was made when the group had {n_trials, plural, one {# trial} other {# trials}}. It has {n_trials_now, number} now. More trials make it harder to pass, so run a new audit to use the number of today.",
       "WINDOW_ADJUSTED": "You asked for {asked_start} to {asked_end}. The trading days in it are {start} to {end}, so those are used.",
       "WINDOW_MISMATCH": "{start} to {end} is not the period of the latest run of this asset ({last_start} to {last_end}), so the results cannot be compared directly.",
-      "CONFIGS_DROPPED": "{configs, number} variants were left out because their values contradict each other, such as a fast average that is not faster than the slow one.",
-      "JOBS_PENDING": "This group has {jobs, number} jobs that are not finished. The count may grow when they end.",
-      "SENSITIVITY_COUNTED": "{trials, number} neighbours are counted too, because you saw their results before you switched to this one.",
-      "DIVIDEND_GAP": "{missing, number} dividends of {symbol} may be missing from {start} to {end}. The real result may differ.",
+      "CONFIGS_DROPPED": "{configs, plural, one {# variant was left out because its values} other {# variants were left out because their values}} contradict each other, such as a fast average that is not faster than the slow one.",
+      "JOBS_PENDING": "This group has {jobs, plural, one {# job that is} other {# jobs that are}} not finished. The count may grow after that.",
+      "SENSITIVITY_COUNTED": "{trials, plural, one {# neighbour is counted too, because you saw its result} other {# neighbours are counted too, because you saw their results}} before you switched to this one.",
+      "DIVIDEND_GAP": "{missing, plural, one {# dividend} other {# dividends}} of {symbol} may be missing from {start} to {end}. The real result may differ.",
       "other": "A warning that this page does not know: {code}"
     }
   },
