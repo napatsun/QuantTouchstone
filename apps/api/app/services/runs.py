@@ -34,6 +34,9 @@ class Summary(Model):
     cagr: float | None
     sharpe: float | None
     max_drawdown: float
+    volatility: float | None
+    entries: int
+    held_share: float
 
 
 class RunItem(Model):
@@ -59,13 +62,10 @@ class RunList(Model):
 
 
 class Metrics(Summary):
-    volatility: float | None
     sortino: float | None
     calmar: float | None
     value_at_risk: float | None
     conditional_value_at_risk: float | None
-    entries: int
-    held_share: float
     n_obs: int = Field(description="Days with a return")
     warm_up_days: int
 

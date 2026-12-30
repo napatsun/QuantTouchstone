@@ -190,7 +190,7 @@ endpoint ทยอยเปิดตามเฟส เฟส 1 มีเท่�
 | POST | `/families` | D O | 201 สร้างสมมติฐาน |
 | PUT | `/families/{id}/external-trials` | D O | ตั้งยอดรวมใหม่ เท่าเดิมได้ `200` น้อยกว่าเดิมได้ `422` |
 | POST | `/families/{id}/hide` | O | ซ่อนจากรายการ ไม่ลบ trial และยังเปิดด้วย `id` ได้ รันใน family ที่ซ่อนได้ `409` |
-| GET | `/backtests?family_id=` | D O | รายการย่อ ใหม่สุดก่อน ไม่ส่ง `equity` |
+| GET | `/backtests?family_id=` | D O | รายการย่อ ใหม่สุดก่อน ไม่ส่ง `equity` `metrics` มี `total_return`, `cagr`, `sharpe`, `max_drawdown`, `volatility`, `entries` และ `held_share` เป็นค่าที่เก็บไว้ ชื่อ ชนิด และความหมายเดียวกับ `/backtests/{id}` |
 | POST | `/backtests` | D O | 202 job |
 | POST | `/backtests/preview` | D O | ตอบทันที ไม่เขียนข้อมูลและไม่สร้างงาน (ข้อ 5) |
 | GET | `/backtests/{id}` | D O | ค่าสรุป, Sharpe ของทุกชุด และ `equity` ของกลยุทธ์กับ buy & hold ไม่เกิน 600 จุด ไม่มีรายการซื้อขายเพราะมีราคา |
