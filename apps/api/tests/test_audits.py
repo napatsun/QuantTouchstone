@@ -1,6 +1,7 @@
 """Audits, walk-forward and sensitivity (spec 04, section 5; 05, sections 3 and 6; 07; 12)."""
 
 import json
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from pathlib import Path
@@ -757,6 +758,6 @@ def test_the_message_of_the_warnings() -> None:
     for language in ("th", "en"):
         texts = json.loads((folder / f"{language}.json").read_text("utf-8"))["runs"]["warnings"]
         for name in ("trials", "families", "external_trials"):
-            assert f"{{{name}, number}}" in texts["TRIED_IN_OTHER_FAMILY"]
+            assert re.search(rf"{{{name}, (number}}|plural,)", texts["TRIED_IN_OTHER_FAMILY"])
         for name in ("n_trials", "n_trials_now"):
-            assert f"{{{name}, number}}" in texts["TRIALS_ADDED_SINCE"]
+            assert re.search(rf"{{{name}, (number}}|plural,)", texts["TRIALS_ADDED_SINCE"])
