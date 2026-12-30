@@ -31,7 +31,7 @@ export function MainMenu({ place }: { place: "top" | "bottom" }) {
           : "fixed inset-x-0 bottom-0 z-20 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
       }
     >
-      <ul className={isTop ? "flex flex-wrap gap-x-7" : "grid grid-cols-5"}>
+      <ul className={isTop ? "flex flex-wrap gap-x-7 tool:lg:max-xl:gap-x-5" : "grid grid-cols-5"}>
         {GROUPS.map((group) => {
           const Icon = ICONS[group.name];
           const isCurrent = group === current;
@@ -57,7 +57,10 @@ export function MainMenu({ place }: { place: "top" | "bottom" }) {
   );
 }
 
-/** The pages of the group, once it has more than one. */
+/**
+ * The pages of the group, once it has more than one. The line below them is as wide as the screen, and
+ * on a phone as wide as the content. The mark of the page covers it.
+ */
 export function Tabs({ groups = GROUPS }: { groups?: typeof GROUPS }) {
   const t = useTranslations("shell");
   const language = useLocale();
@@ -68,14 +71,16 @@ export function Tabs({ groups = GROUPS }: { groups?: typeof GROUPS }) {
     return null;
   }
   return (
-    <nav aria-label={t(`groups.${group.name}`)} className="mx-auto max-w-[1408px] px-6 print:hidden">
-      <ul className="flex gap-6 overflow-x-auto border-b border-line">
+    <nav aria-label={t(`groups.${group.name}`)} className="border-b border-line max-md:mx-6 print:hidden">
+      <ul className="-mb-px flex gap-6 overflow-x-auto md:mx-auto md:max-w-[1440px] md:px-7 md:text-tool">
         {pages.map((page) => (
           <li key={page.name} className="shrink-0">
             <Link
               href={inLanguage(language, page.path)}
               aria-current={isUnder(path, page.path) ? "page" : undefined}
-              className="flex min-h-11 items-center border-b-2 border-transparent -outline-offset-2 hover:text-link aria-[current]:border-brand aria-[current]:font-bold"
+              // A browser leaves a tab half in sight, and its mark of the focus with it.
+              onFocus={(event) => event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })}
+              className="flex min-h-11 min-w-11 items-center border-b-2 border-transparent text-muted -outline-offset-2 hover:text-link aria-[current]:border-brand aria-[current]:font-bold aria-[current]:text-text"
             >
               {t(`pages.${page.name}`)}
             </Link>

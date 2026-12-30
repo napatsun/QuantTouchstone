@@ -50,5 +50,8 @@ export const isUnder = (path: string, page: string): boolean =>
 export const hidesDemoStrip = (path: string, groups = GROUPS): boolean =>
   groups.some(({ pages }) => pages.some((page) => page.hidesDemoStrip && isUnder(path, page.path)));
 
+/** The first page has a frame of its own. That of the tools is denser (spec 09, section 4). */
+export const frameOf = (path: string): "home" | "tool" => (path === "/" ? "home" : "tool");
+
 export const groupOf = (path: string, groups = GROUPS): Group | undefined =>
   groups.find(({ pages }) => pages.some((page) => isUnder(path, page.path)));
