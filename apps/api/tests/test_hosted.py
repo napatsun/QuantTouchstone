@@ -27,6 +27,7 @@ from apps.api.tests.lab import (
     error,
     name_source,
     number,
+    searchable,
     sizes,
 )
 from apps.api.tests.test_access import Ids, everything, lab, marks_in, new_run, send
@@ -67,7 +68,7 @@ def test_no_route_shows_a_forbidden_source(
         name_source(long_market, source, kept)
         before = sizes(long_market)
         for name, answer in answers():
-            shown = answer.text.lower()
+            shown = searchable(answer).lower()
             assert not [one for one in VALUES if one in shown], (source, name)
             assert not source or f'"{source}"' not in shown, (source, name)
             assert "unknown" not in shown and answer.status_code != 500, (source, name)
@@ -79,7 +80,9 @@ def test_no_route_shows_a_forbidden_source(
 
     # An allowed source is shown by the same requests, so the test above can fail.
     name_source(long_market, "sec_edgar", kept)
-    seen = {name for name, answer in answers() if any(v in answer.text.lower() for v in VALUES)}
+    seen = {
+        name for name, answer in answers() if any(v in searchable(answer).lower() for v in VALUES)
+    }
     assert {name.split(f"{V1}/")[1].split("/")[0] for name in seen} >= {
         *("markets", "instruments", "families"),
     }
@@ -234,9 +237,9 @@ def test_a_forgotten_filter_does_not_reach_an_answer(
         if answer.status_code == 500:
             stopped.add(name)
             assert answer.json()["error"]["code"] == "INTERNAL"
-            assert marks_in(answer.text) == set()
+            assert marks_in(searchable(answer)) == set()
         else:
-            assert not [one for one in VALUES if one in answer.text.lower()], name
+            assert not [one for one in VALUES if one in searchable(answer).lower()], name
     assert {name.split(f"{V1}/")[1].split("/")[0] for name in stopped} >= {
         *("markets", "instruments", "backtests", "audits", "montecarlo", "jobs"),
     }
