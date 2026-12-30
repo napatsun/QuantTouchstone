@@ -51,7 +51,10 @@ LIMITATIONS: Mapping[str, frozenset[str]] = MappingProxyType(
     }
 )
 NOTES: Mapping[str, frozenset[str]] = MappingProxyType(
-    {"tradecheck.notes.daily_results": frozenset({"trades", "days"})}
+    {
+        "tradecheck.notes.daily_results": frozenset({"trades", "days"}),
+        "tradecheck.notes.band_tries": frozenset({"n_tried", "used"}),
+    }
 )
 MESSAGES: Mapping[str, frozenset[str]] = MappingProxyType(
     {**REASONS, **ANSWERS, **LIMITATIONS, **NOTES}

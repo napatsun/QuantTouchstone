@@ -9,11 +9,14 @@ Luck and drawdown therefore use one result per day. Concentration and costs use 
 
 import math
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import date
+from fractions import Fraction
+from itertools import accumulate, groupby
 from typing import Any, Literal
 
 import numpy as np
+import numpy.typing as npt
 
 from quanttouchstone.audit.deflated_sharpe import (
     REQUIRED_DSR,
@@ -28,6 +31,7 @@ from quanttouchstone.montecarlo import mean_block_length, stationary_bootstrap
 from quanttouchstone.montecarlo._distribution import distribution
 from quanttouchstone.montecarlo.analysis import _growth_and_drawdown
 from quanttouchstone.tradecheck._random import stream_seed
+from quanttouchstone.tradecheck.band import Band, add_up, compound, luck_band, workers
 from quanttouchstone.tradecheck.messages import LIMITATIONS, Message
 from quanttouchstone.tradecheck.reader import (
     CsvInvalid,
@@ -66,6 +70,10 @@ class Luck:
     expected_best: float | None = None
     """The best Sharpe ratio to expect from `n_tried` tries without any skill."""
     dsr: float | None = None
+    share_as_good: float | None = None
+    """How often the best of `n_tried` histories without skill ends as high or higher. It is not a
+    p-value of the verdict."""
+    band: Band | None = None
 
 
 @dataclass(frozen=True)
@@ -98,6 +106,18 @@ class Costs:
 
 
 @dataclass(frozen=True)
+class WorstPeriod:
+    """From the highest value to the lowest one after it, at the end of a day."""
+
+    start_date: str | None
+    """None if it is the start, before the first day."""
+    start_trade: int | None
+    """The last trade up to then, and 0 for the start. None for an account, like `end_trade`."""
+    end_date: str
+    end_trade: int | None
+
+
+@dataclass(frozen=True)
 class Drawdown:
     actual: float
     simulated_95: float | None
@@ -106,6 +126,34 @@ class Drawdown:
     probability: float | None
     """Share of the rounds with a drawdown worse than `level`."""
     message: Message
+    worst_period: WorstPeriod | None
+    """The days of `actual`. None if it is 0."""
+
+
+@dataclass(frozen=True)
+class Trades:
+    """One entry per trade in each list, in the order of the calculation: by closing time."""
+
+    number: tuple[int, ...]
+    """From 1."""
+    symbol: tuple[str, ...]
+    """Text of the user. Show it as plain text, never as HTML."""
+    closed_on: tuple[str, ...]
+    profit: tuple[float, ...]
+    """After `fees` and `extra_cost_bps`."""
+    best: tuple[int, ...]
+    """The numbers of the trades that `concentration` leaves out."""
+
+
+@dataclass(frozen=True)
+class Days:
+    """One entry per day in each list. The start is 0, before the first day."""
+
+    date: tuple[str, ...]
+    cumulative: tuple[float, ...]
+    """At the end of the day: an amount of money for trades, a compounded return for an account."""
+    last_trade: tuple[int, ...] | None
+    """The last trade that closed up to then. None for an account."""
 
 
 @dataclass(frozen=True)
@@ -131,9 +179,12 @@ class TradeCheck:
     rounds: int
     ignored_columns: int
     """Columns of the file that were not used."""
+    trades: Trades | None = field(repr=False)
+    """None for an account. Like `days`, not in the `repr`, so that no log can have it."""
+    days: Days = field(repr=False)
 
     def as_dict(self) -> dict[str, Any]:
-        """For JSON. It has summary numbers only: no symbols and no single trades or days."""
+        """For JSON, and only for the person who sent the file: it has the single trades."""
         return asdict(self)
 
 
@@ -164,18 +215,32 @@ def check_trades(
     _check_range(profits, traded, profits / initial_capital)
     volume = math.fsum(traded)
 
-    def add_up(some: Floats) -> float:
+    def sum_of(some: Floats) -> float:
         return _settled(math.fsum(some), volume)
 
-    total = add_up(profits)
-    returns = _closing_days(table.rows, profits, traded) / initial_capital
+    total = sum_of(profits)
+    amounts = _closing_days(table.rows, profits, traded)
+    returns = amounts / initial_capital
+    removed = _best(profits)
     return _check(
         returns,
         n_trades=len(profits),
         drawdowns=_fixed_size_drawdown,
-        concentration=_concentration(profits, total, "trades", add_up),
+        value=1 + np.cumsum(returns),
+        results=amounts,
+        running=add_up,
+        scale=volume,
+        concentration=_concentration(profits, removed, total, "trades", sum_of),
         costs=_costs(total, volume, extra_cost_bps),
         ignored_columns=table.ignored_columns,
+        trades=Trades(
+            number=tuple(range(1, len(profits) + 1)),
+            symbol=tuple(trade.symbol for trade in table.rows),
+            closed_on=tuple(trade.exit_time.date().isoformat() for trade in table.rows),
+            profit=tuple(profits.tolist()),
+            best=tuple(sorted((removed + 1).tolist())),
+        ),
+        days=_days_of_trades(table.rows, profits, traded),
         options=options,
     )
 
@@ -201,15 +266,26 @@ def check_equity(
         return _settled(np.prod(1 + some) - 1, 1.0)
 
     with np.errstate(over="ignore"):
-        concentration = _concentration(returns, growth(returns), "days", growth)
+        concentration = _concentration(returns, _best(returns), growth(returns), "days", growth)
+        value = np.cumprod(1 + returns)
     _check_range(np.array([concentration.total, concentration.remaining]))
     return _check(
         returns,
         n_trades=None,
         drawdowns=lambda lines: _growth_and_drawdown(lines)[1],
+        value=value,
+        results=returns,
+        running=compound,
+        scale=1 + abs(concentration.total),
         concentration=concentration,
         costs=Costs(None, (), None, Message("tradecheck.answers.costs.not_enough_data")),
         ignored_columns=table.ignored_columns,
+        trades=None,
+        days=Days(
+            date=tuple(day.date.isoformat() for day in table.rows[1:]),
+            cumulative=tuple(_settled(end - 1, 1.0) for end in value.tolist()),
+            last_trade=None,
+        ),
         options=options,
     )
 
@@ -254,6 +330,22 @@ def _closing_days(trades: Sequence[Trade], profits: Floats, traded: Floats) -> F
     return np.array([_settled(math.fsum(some), math.fsum(size)) for some, size in days.values()])
 
 
+def _days_of_trades(trades: Sequence[Trade], profits: Floats, traded: Floats) -> Days:
+    """The sums are exact until the last step, so the last one is the total profit."""
+    sums = list(accumulate(map(Fraction, profits.tolist())))
+    volumes = np.cumsum(traded).tolist()
+    # The last trade of each day, counted from 1.
+    ends = accumulate(
+        len(list(same_day)) for _, same_day in groupby(trades, lambda one: one.exit_time.date())
+    )
+    last = tuple(ends)
+    return Days(
+        date=tuple(trades[end - 1].exit_time.date().isoformat() for end in last),
+        cumulative=tuple(_settled(float(sums[end - 1]), volumes[end - 1]) for end in last),
+        last_trade=last,
+    )
+
+
 def _daily_returns(days: Sequence[Day]) -> Floats:
     """Money in or out counts at the end of its day."""
     equity = np.array([day.equity for day in days])
@@ -270,6 +362,32 @@ def _fixed_size_drawdown(returns: Floats) -> Floats:
     return drawdown
 
 
+def _worst_period(value: Floats, actual: float, days: Days) -> WorstPeriod | None:
+    """`value` is the account at the end of each day, from 1, and `actual` its maximum drawdown.
+
+    The first day that is as low, from the last day that was as high.
+    """
+    if actual >= 0:
+        return None
+    value = np.concatenate(([1.0], value))  # 0 is the start
+    highs = np.maximum.accumulate(value)
+    falls = np.maximum(value / highs - 1, -1)
+    end = int(np.argmax(falls <= actual * (1 - ROUNDING)))
+    start = int(np.flatnonzero(value[:end] >= highs[end] * (1 - ROUNDING))[-1])
+
+    def trade(place: int) -> int | None:
+        if days.last_trade is None:
+            return None
+        return days.last_trade[place - 1] if place else 0
+
+    return WorstPeriod(
+        start_date=days.date[start - 1] if start else None,
+        start_trade=trade(start),
+        end_date=days.date[end - 1],
+        end_trade=trade(end),
+    )
+
+
 def _settled(amount: float, scale: float) -> float:
     """`amount`, or 0 if it is only the rounding error of numbers of the size of `scale`."""
     return 0.0 if abs(amount) <= ROUNDING * scale else float(amount)
@@ -282,13 +400,20 @@ def _check_range(*numbers: Floats) -> None:
             raise CsvInvalid((Problem("NOT_COMPUTABLE"),))
 
 
+def _best(values: Floats) -> npt.NDArray[np.intp]:
+    """The places of the best 5%. Of equal ones the first comes first."""
+    return np.argsort(-values, kind="stable")[: max(1, len(values) // 20)]
+
+
 def _concentration(
-    values: Floats, total: float, unit: Literal["trades", "days"], add_up: Callable[[Floats], float]
+    values: Floats,
+    best: npt.NDArray[np.intp],
+    total: float,
+    unit: Literal["trades", "days"],
+    total_of: Callable[[Floats], float],
 ) -> Concentration:
-    removed = max(1, len(values) // 20)
-    # Leave out the best ones and keep the rest in order.
-    rest = np.delete(values, np.argsort(-values, kind="stable")[:removed])
-    remaining = add_up(rest)
+    removed = len(best)
+    remaining = total_of(np.delete(values, best))  # the rest stays in order
     if total <= 0:
         message = Message("tradecheck.answers.concentration.no_profit", {"unit": unit})
     else:
@@ -315,14 +440,21 @@ def _check(
     *,
     n_trades: int | None,
     drawdowns: Callable[[Floats], Floats],
+    value: Floats,
+    results: Floats,
+    running: Callable[[Floats], None],
+    scale: float,
     concentration: Concentration,
     costs: Costs,
     ignored_columns: int,
+    trades: Trades | None,
+    days: Days,
     options: _Options,
 ) -> TradeCheck:
     """`returns` has one row per day, also for trades. `n_trades` is None for an account.
 
-    `drawdowns` gives the maximum drawdown of each line of returns.
+    `drawdowns` gives the maximum drawdown of each line of returns, and `value` is the account at
+    the end of each day, from 1. The band uses `results`, `running` and `scale`: see `luck_band`.
     """
     unit: DayUnit = "days" if n_trades is None else "closing_days"
     wins, losses = int(np.sum(returns > 0)), int(np.sum(returns < 0))
@@ -338,9 +470,26 @@ def _check(
         if dsr is None:
             reasons = [Message("tradecheck.reasons.no_dsr", {"unit": unit})]
         else:
-            means, falls = _bootstrap(returns, drawdowns, options.seed)
+            block_length = mean_block_length(returns)
+            with workers() as pool:
+                simulation = pool.submit(_bootstrap, returns, block_length, drawdowns, options.seed)
+                found = luck_band(
+                    results,
+                    days.date,
+                    pool=pool,
+                    running=running,
+                    total=concentration.total,
+                    scale=scale,
+                    block_length=block_length,
+                    n_tried=options.n_tried,
+                    seed=options.seed,
+                )
+            means, falls = simulation.result()
             interval, worst = distribution(means), distribution(falls)
-            luck = Luck(luck.mean, interval.p2_5, interval.p97_5, *dsr)
+            if found is None:
+                raise CsvInvalid((Problem("NOT_COMPUTABLE"),))
+            band, share = found
+            luck = Luck(luck.mean, interval.p2_5, interval.p97_5, *dsr, share, band)
             simulated = worst.p5, float(np.mean(falls < options.drawdown_level))
             verdict, reasons = _judge(
                 (interval.p2_5, interval.p97_5), dsr, unit=unit, n_tried=options.n_tried
@@ -356,7 +505,12 @@ def _check(
         luck=luck,
         concentration=concentration,
         costs=costs,
-        drawdown=_drawdown(float(actual[0]), simulated, options.drawdown_level),
+        drawdown=_drawdown(
+            float(actual[0]),
+            simulated,
+            options.drawdown_level,
+            _worst_period(value, float(actual[0]), days),
+        ),
         limitations=tuple(
             Message(key, {"n_tried": options.n_tried} if names else {})
             for key, names in LIMITATIONS.items()
@@ -371,6 +525,8 @@ def _check(
         seed=options.seed,
         rounds=ROUNDS,
         ignored_columns=ignored_columns,
+        trades=trades,
+        days=days,
     )
 
 
@@ -404,13 +560,13 @@ def _dsr(returns: Floats, n_tried: int) -> tuple[float, float, float] | None:
 
 
 def _bootstrap(
-    returns: Floats, drawdowns: Callable[[Floats], Floats], seed: int
+    returns: Floats, block_length: float, drawdowns: Callable[[Floats], Floats], seed: int
 ) -> tuple[Floats, Floats]:
     """Mean and maximum drawdown of every round."""
     means, falls = [], []
     for rows in stationary_bootstrap(
         len(returns),
-        mean_block_length(returns),
+        block_length,
         seed=stream_seed(seed, "bootstrap"),
         rounds=ROUNDS,
     ):
@@ -450,10 +606,15 @@ def _judge(
     return "EVIDENCE_FOUND", [Message("tradecheck.reasons.evidence", {**ends, **deflated})]
 
 
-def _drawdown(actual: float, simulated: tuple[float, float] | None, level: float) -> Drawdown:
+def _drawdown(
+    actual: float,
+    simulated: tuple[float, float] | None,
+    level: float,
+    worst_period: WorstPeriod | None,
+) -> Drawdown:
     if simulated is None:
         message = Message("tradecheck.answers.drawdown.measured", {"drawdown": actual})
-        return Drawdown(actual, None, level, None, message)
+        return Drawdown(actual, None, level, None, message, worst_period)
     worst, probability = simulated
     args: dict[str, float | str] = {
         "drawdown": actual,
@@ -462,4 +623,4 @@ def _drawdown(actual: float, simulated: tuple[float, float] | None, level: float
         "probability": probability,
     }
     message = Message("tradecheck.answers.drawdown.simulated", args)
-    return Drawdown(actual, worst, level, probability, message)
+    return Drawdown(actual, worst, level, probability, message, worst_period)
