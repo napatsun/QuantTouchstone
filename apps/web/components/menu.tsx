@@ -5,11 +5,15 @@ import { DropdownMenu } from "radix-ui";
 import type { ReactNode } from "react";
 
 export const TRIGGER =
-  "group flex min-h-11 min-w-11 items-center justify-center gap-0.5 whitespace-nowrap text-sm text-muted hover:text-text data-[state=open]:text-text md:gap-2 md:text-base";
+  "group flex min-h-11 min-w-11 items-center justify-center whitespace-nowrap text-muted hover:text-text data-[state=open]:text-text md:gap-2";
 export const PANEL = "z-30 rounded-card border border-line bg-raised p-1.5 text-text shadow-menu";
 
+/** Not on a phone, where the top bar has icons only. */
 export const Chevron = () => (
-  <ChevronDown aria-hidden className="size-3 shrink-0 md:size-3.5 group-data-[state=open]:rotate-180" />
+  <ChevronDown
+    aria-hidden
+    className="hidden size-3.5 shrink-0 group-data-[state=open]:rotate-180 md:block"
+  />
 );
 
 type Choice<Value extends string> = { value: Value; text: string; icon: ReactNode; lang?: string };

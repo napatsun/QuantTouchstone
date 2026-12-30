@@ -26,17 +26,17 @@ export function Shell({ children }: { children: ReactNode }) {
       </a>
       <DemoStrip />
       <header
-        className={`${WIDTH} flex w-full flex-wrap items-center justify-between py-3 md:gap-x-10 md:py-5`}
+        className={`${WIDTH} flex w-full flex-wrap items-center justify-between py-1.5 md:gap-x-10 md:py-5`}
       >
         <Link
           href={inLanguage(language, "/")}
           translate="no"
-          className="flex min-h-11 items-center font-display text-logo text-brand"
+          className="flex min-h-11 items-center font-display text-logo text-brand max-[359px]:text-lg"
         >
           QuantTouchstone
         </Link>
         <MainMenu place="top" />
-        <div className="-mr-2 flex items-center md:mr-0 md:gap-x-6 print:hidden">
+        <div className="-mr-[11px] flex items-center md:mr-0 md:gap-x-6 print:hidden">
           <ThemeMenu />
           <LanguageMenu />
           <Account />

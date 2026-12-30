@@ -26,7 +26,7 @@ export function LuckTable({ id, isDone }: { id: string; isDone: boolean }) {
       to: formatGain(gain(bands[6 - low]?.[row])),
     });
   return (
-    <div id={id} className="border-t border-line-soft px-6 pt-4 pb-6 md:px-7">
+    <div id={id} className="border-t border-line-soft px-6 pt-4 pb-6 max-md:order-6 max-md:mt-3 max-md:pb-3 md:px-7">
       <table className="w-full text-right">
         <caption className="pb-2 text-left text-muted">
           {t("caption", { start: formatMoney(LANDING.start).replace(".0", "") })}

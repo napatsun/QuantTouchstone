@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MainMenu, Tabs } from "../components/navigation";
@@ -74,7 +75,7 @@ const button = (name: string | RegExp) => screen.getByRole("button", { name });
 describe("the menus of the top bar", () => {
   it("chooses a theme with the keyboard, and gives the focus back", async () => {
     const user = show(<Shell>x</Shell>);
-    button("ธีม").focus();
+    button("ธีม: ตามเครื่อง").focus();
     await user.keyboard("{Enter}");
     const choices = await screen.findAllByRole("menuitemradio");
     expect(choices.map((choice) => choice.textContent)).toEqual(["สว่าง", "มืด", "ตามเครื่อง"]);
@@ -84,7 +85,19 @@ describe("the menus of the top bar", () => {
     await user.keyboard("{Enter}");
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(localStorage.getItem("theme")).toBe("dark");
-    await vi.waitFor(() => expect(document.activeElement).toBe(button("ธีม")));
+    await vi.waitFor(() => expect(document.activeElement).toBe(button("ธีม: มืด")));
+  });
+
+  it("draws the icons of both themes, and only CSS chooses, so none is swapped on loading", () => {
+    const html = renderToString(
+      <Themes>
+        <NextIntlClientProvider locale="th" messages={thai} timeZone="Asia/Bangkok">
+          <Shell>x</Shell>
+        </NextIntlClientProvider>
+      </Themes>,
+    );
+    expect(html).toMatch(/lucide-sun[^>]*dark:hidden/);
+    expect(html).toMatch(/lucide-moon[^>]*dark:block/);
   });
 
   it("changes the language only for another one", async () => {

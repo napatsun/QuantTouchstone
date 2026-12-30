@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* The theme that one sees, also when it follows the computer. A script sets it before the first drawing. */
+@custom-variant dark (&:where([data-theme="dark"] *));
+
 /* The colors of spec 09, section 2. This is the only file that may have the value of a color. */
 :root {
   --bg: #fbfaf7;
@@ -158,6 +161,17 @@
   --text-logo: clamp(23px, 6.2vw, 34px);
   --text-headline-home: clamp(50px, 8.6vw, 118px);
   --text-headline-home--line-height: 1.04;
+  /* The first page on a phone. */
+  --text-headline-phone: min(9.2vw, 60px);
+  --text-headline-phone--line-height: 1.1;
+  --text-question-phone: min(7.2vw, 34px);
+  --text-question-phone--line-height: 1.4;
+  --text-answer-phone: 38px;
+  --text-answer-phone--line-height: 1.15;
+  --text-figure-phone: 28px;
+  --text-figure-phone--line-height: 34px;
+  --text-row: 17px;
+  --text-row--line-height: 1.5;
   --text-headline-verdict: clamp(50px, 6.8vw, 96px);
   --text-headline-verdict--line-height: 1.24;
   --text-headline-page: clamp(32px, 3.2vw, 44px);

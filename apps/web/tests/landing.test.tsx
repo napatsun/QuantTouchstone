@@ -63,11 +63,14 @@ function reveal() {
 describe("before the answer", () => {
   it.each(["th", "en"] as const)("nothing in the HTML says it: %s", (language) => {
     const html = renderToString(page(language));
-    const { answer, reason } = (language === "th" ? thai : english).luck;
-    const own = reason.split(" {")[0] ?? "";
-    for (const secret of ["Just luck", answer, own, thai.luck.chart.median, english.luck.chart.median]) {
+    const { answer, reason, chart, phone } = (language === "th" ? thai : english).luck;
+    const [own, winner] = [reason, phone.winner].map((text) => text.split(" {")[0] ?? "");
+    for (const secret of ["Just luck", answer, own, winner, chart.median, phone.median, phone.ranges]) {
       expect(html).not.toContain(secret);
     }
+    // For a phone and for a wide screen. CSS hides one of them.
+    expect(html).toContain(phone.strategy);
+    expect(html).toContain(phone.hint);
     expect(html).toContain((language === "th" ? thai : english).luck.simulated);
     expect(html).toContain("+265.9%");
   });
@@ -222,6 +225,112 @@ describe("the chart", () => {
       "−59.0% ถึง +146.2%",
     ]);
     expect(within(screen.getByRole("table")).getAllByRole("button", { expanded: true })).toHaveLength(1);
+  });
+});
+
+describe("on a phone", () => {
+  beforeEach(() => {
+    media.isWide = false;
+  });
+  const point = (type: string, day: number) =>
+    fireEvent(slider(), new MouseEvent(type, { bubbles: true, clientX: day, clientY: 50 }));
+  function show(language: Language = "th") {
+    const { container } = render(page(language));
+    slider().getBoundingClientRect = () => ({ left: 0, top: 0, width: 1250, height: 100 }) as DOMRect;
+    return container;
+  }
+  /** The two rows above the chart. After the answer the first one is hidden while a day is shown. */
+  const day = (container: HTMLElement) => container.querySelector("p[aria-hidden]")?.textContent;
+
+  it("counts on the button, which does nothing until the answer", async () => {
+    const container = show();
+    click(/สุ่มเทียบ/);
+    for (const { count } of LANDING.counts.slice(0, -1)) {
+      const main = screen.getByRole("button", { name: "สุ่มเทียบ 1,000 แบบ" });
+      expect(main.textContent).toBe(`เทียบแล้ว ${count.toLocaleString("en-US")} จาก 1,000 แบบ`);
+      fireEvent.click(main);
+      expect(container.textContent).not.toContain("โชคดีที่สุด");
+      expect(statuses().join("")).toBe("");
+      await wait(400);
+    }
+    expect(screen.getByRole("button", { name: "ดูอีกครั้ง" })).toBeDefined();
+  });
+
+  it.each([
+    ["th", "Just luck.เส้นส้มคือแบบที่โชคดีที่สุดใน 1,000 แบบ", "+265.9% ในราว 5 ปี"],
+    ["en", "Just luck.The orange line is the luckiest of 1,000.", "+265.9% in about 5 years"],
+  ] as const)("says the answer once: %s", (language, answer, profit) => {
+    const container = show(language);
+    media.isReduced = true;
+    click(/1,000/);
+    expect(statuses()[0]).toBe(answer);
+    expect(container.textContent?.split(answer.slice(10))).toHaveLength(2);
+    expect(container.textContent).not.toContain((language === "th" ? thai : english).luck.answer);
+    expect(container.textContent).toContain(profit);
+  });
+
+  it("has a short title for the count in English", () => {
+    show("en");
+    click(/1,000/);
+    expect(screen.getByRole("heading").textContent).toBe("Comparing…");
+  });
+
+  it("shows the day and the gain above the chart, and a screen reader still hears it all", () => {
+    const container = show();
+    reveal();
+    const answer = statuses();
+    point("pointerdown", 100);
+    point("pointermove", 630);
+    expect(day(container)).toBe("วันที่ 630 จาก 1,250");
+    expect(container.textContent).toContain("+108.6% จากวันแรก");
+    expect(container.textContent).not.toMatch(/208\.6|265\.9/);
+    expect(container.querySelector("dl")).toBeNull();
+    expect(spoken()).toContain("208.6 (+108.6%)");
+    expect(spoken()).toContain("99%");
+    expect(statuses()).toEqual(answer); // so it is not read out again
+    fireEvent.pointerDown(document.body);
+    expect(day(container)).toBeUndefined();
+    expect(container.textContent).toContain("+265.9% ในราว 5 ปี");
+  });
+
+  it("does not give the answer away when somebody taps early", () => {
+    const container = show();
+    point("pointerdown", 630);
+    expect(day(container)).toBe("วันที่ 630 จาก 1,250");
+    expect(spoken()).toBe("วันที่ 630 จาก 1,250, กลยุทธ์นี้ 208.6 (+108.6%)");
+    expect(container.textContent).not.toMatch(/โชคดี|Just luck|ช่วงการสุ่ม/);
+  });
+
+  it("puts the value away when the count ends, so that the answer is seen", async () => {
+    const container = show();
+    click(/สุ่มเทียบ/);
+    for (let left = COUNT_MS; left > 400; left -= 400) {
+      await wait(400);
+    }
+    point("pointerdown", 630);
+    expect(day(container)).toBe("วันที่ 630 จาก 1,250");
+    await wait(400);
+    expect(statuses()[0]).toContain("โชคดีที่สุด");
+    expect(day(container)).toBeUndefined();
+    expect(container.querySelector(".opacity-0")).toBeNull();
+  });
+
+  it("puts the value away when the finger scrolls the page", () => {
+    const container = show();
+    point("pointerdown", 630);
+    expect(day(container)).toBe("วันที่ 630 จาก 1,250");
+    point("pointercancel", 630);
+    expect(day(container)).toBeUndefined();
+    expect(container.textContent).toContain("+265.9%");
+  });
+
+  it("has a short name for the table", () => {
+    show();
+    const button = screen.getByRole("button", { name: "ดูตาราง" });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(button);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(button.textContent).toBe("ซ่อนตาราง");
   });
 });
 

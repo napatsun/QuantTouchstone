@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleUser, TriangleAlert } from "lucide-react";
+import { CircleUser, TriangleAlert, User } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Popover } from "radix-ui";
 import { type ReactNode, useEffect, useSyncExternalStore } from "react";
@@ -18,6 +18,14 @@ const useLogin = () => ({
   isOpen: useSyncExternalStore(session.subscribe, session.isLoginOpen, () => false),
 });
 
+/** An icon on a phone, and its name for a screen reader. */
+const Login = ({ children }: { children: ReactNode }) => (
+  <>
+    <User aria-hidden className="size-[23px] md:hidden" />
+    <span className="sr-only md:not-sr-only">{children}</span>
+  </>
+);
+
 /** The state of the login and nothing else: no data of the market is asked for or shown here. */
 export function Account() {
   const t = useTranslations("login");
@@ -27,18 +35,18 @@ export function Account() {
   if (status === "checking") {
     return (
       <button type="button" disabled className={TRIGGER}>
-        {t("short")}
+        <Login>{t("short")}</Login>
       </button>
     );
   }
   if (status === "signed_out" || status === "expired") {
     return isOpen ? (
       <button type="button" className={TRIGGER} onClick={() => void session.signIn()}>
-        {t("short")}
+        <Login>{t("short")}</Login>
         <span className="sr-only"> {t("with_github")}</span>
       </button>
     ) : (
-      <Panel trigger={t("short")}>
+      <Panel trigger={<Login>{t("short")}</Login>}>
         <AccountDetails />
       </Panel>
     );
@@ -52,9 +60,9 @@ export function Account() {
         trigger={
           <>
             {isProblem ? (
-              <TriangleAlert aria-hidden className="size-5 text-warn md:size-4" />
+              <TriangleAlert aria-hidden className="size-[23px] text-warn md:size-4" />
             ) : (
-              <CircleUser aria-hidden className="size-5 md:hidden" />
+              <CircleUser aria-hidden className="size-[23px] md:hidden" />
             )}
             <span className="sr-only md:not-sr-only">{t("account")}</span>
           </>
@@ -116,9 +124,7 @@ function Panel(props: { trigger: ReactNode; isOpenFirst?: boolean; children: Rea
     <Popover.Root defaultOpen={props.isOpenFirst}>
       <Popover.Trigger className={TRIGGER}>
         {props.trigger}
-        <span className="hidden md:inline">
-          <Chevron />
-        </span>
+        <Chevron />
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content

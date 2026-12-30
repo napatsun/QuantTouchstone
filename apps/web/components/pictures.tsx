@@ -4,13 +4,13 @@ import type { ReactNode } from "react";
 
 const [WIDTH, HEIGHT] = [320, 176];
 
-/** On a phone it stands left of the text and only its middle is seen. */
+/** On a phone it is small, left of the text, and only its middle is seen. */
 const Picture = ({ behind, children }: { behind: string; children: ReactNode }) => (
   <svg
     aria-hidden
     viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
     preserveAspectRatio="xMidYMid slice"
-    className="w-26 shrink-0 self-stretch md:h-44 md:w-full"
+    className="h-16 w-21 shrink-0 rounded-control md:h-44 md:w-full md:rounded-none"
     style={{ background: `var(--${behind})` }}
   >
     {children}

@@ -14,15 +14,22 @@ export default async function Home({ params }: PageProps<"/[locale]">) {
   const t = await getTranslations("home");
   return (
     <>
-      <h1 lang="en" className="headline text-headline-home">
+      <h1
+        lang="en"
+        className="headline text-headline-home max-md:-mt-6.5 max-md:text-headline-phone max-md:whitespace-nowrap"
+      >
         Real edge, or just luck?
       </h1>
-      <p lang="en" className="mt-3.5 max-w-[1040px] font-display text-claim text-balance">
+      {/* A phone has room for one sentence, in the language of the page. */}
+      <p
+        lang="en"
+        className={`mt-3.5 max-w-[1040px] font-display text-claim text-balance max-md:mt-2 max-md:text-lead max-md:leading-[1.3] ${locale === "en" ? "" : "max-md:hidden"}`}
+      >
         Check if your trading strategy or trade history holds up against luck.
       </p>
       {/* In English it would say the same twice. */}
       {locale !== "en" && (
-        <p className="mt-2 max-w-2xl text-lead text-muted">
+        <p className="mt-2 max-w-2xl text-lead text-muted max-md:mt-1.5 max-md:text-base max-md:leading-normal">
           {/* A line may break at the space, not inside "ดีกว่าโชคจริงหรือเปล่า". */}
           {t("meaning")
             .split(" ")
