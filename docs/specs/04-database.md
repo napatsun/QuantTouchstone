@@ -496,6 +496,7 @@ CREATE TRIGGER share_approvals_no_truncate BEFORE TRUNCATE ON share_approvals
 - **`N` ของ audit** คือ `N` ตอนงานเริ่ม รวมงานที่อยู่ก่อนหน้าในคิว ค่าที่ใช้อยู่ใน `audit_reports.n_trials` เปิดรายงานเก่าที่ family มี trial เพิ่มแล้วได้คำเตือน `TRIALS_ADDED_SINCE` และถ้าข้อมูลของ config ชุดเดิมเปลี่ยนได้ `DATA_CHANGED` ห้ามแก้คำตัดสินเดิม
 - เตือน `DATA_CHANGED` เมื่อ `backtest_runs.data_hash` ของ run ที่เปิดดูไม่ตรงกับข้อมูลปัจจุบัน กดรันใหม่จะได้ run ใหม่ที่ไม่มีคำเตือน ส่วน run เก่าคงคำเตือนไว้ ถ้าไม่มีราคาหรือ rf ในช่วงของ run ให้เทียบ เตือน `DATA_NOT_COMPARED` แทนและยังเปิดดูได้
 - **ผลของ backtest ในเดโม** เก็บใน `jobs.result` เป็น `{"run": {คอลัมน์ของ backtest_runs}, "trials": [{คอลัมน์ของ trials}]}` จึงใช้โค้ดนับ `N` ชุดเดียวกับ owner ส่วนผลของ audit เป็น `{"report": {คอลัมน์ของ audit_reports}, "trials": [...]}` โดย `trials` มีเฉพาะแถวที่ต้องเพิ่มเพราะข้อมูลหรือโค้ดเปลี่ยน
+- **ข้อมูลกราฟของรายงาน audit** อยู่ใน `audit_reports.config.details` มีเฉพาะ Sharpe กับ Sharpe ที่ต้องได้ของ G3 และของ G5 คือขอบช่อง จำนวนนับต่อช่อง (ไม่เกิน 40 ช่อง) Sharpe ของ run จำนวนรอบที่ดีเท่ากันหรือดีกว่า จำนวนรอบทั้งหมด และจำนวนรอบที่ไม่มี Sharpe **ห้ามมีค่ารายรอบหรือรายวัน** จึงคงไว้หลัง `qts purge` ได้ รายงานก่อน 1.6.35 ไม่มีส่วนนี้ ห้ามเติมหรือแก้ย้อนหลัง
 - **walk-forward และ sensitivity ไม่มีตาราง** ผลอยู่ใน `jobs.result` ทั้งเดโมและ owner มีเฉพาะค่าสรุปของแต่ละช่วง ไม่มีชุดรายวัน ของ owner ถูก `qts purge` ล้าง
 - **Monte Carlo ทั้ง 5 ชนิดไม่มีตาราง** ใช้กฎเดียวกัน `jobs.kind` คือชื่อชนิด ไม่มีชนิดใดนับเป็น trial งานเดโมที่เกี่ยวกับ run หมดอายุพร้อม family ส่วน `price` ไม่ผูกกับ family จึงหมดอายุ 24 ชั่วโมงหลังกด ผลของ `price` เท่านั้นที่มีราคา
 - **`jobs.request`** ไม่ถูก `qts purge` ล้าง จึงห้ามมีราคาหรือวันที่ของช่วงปันผลที่ขาด (`DIVIDEND_GAP`) ข้อยกเว้นเดียวคือ `target_price` ของ `price` ซึ่ง `qts purge` ลบออก และ `with_target` ที่เหลืออยู่บอกว่างานนั้นเคยมีเป้าหมาย `audit_reports.warnings` ใช้กฎเดียวกัน คำเตือนนี้คิดใหม่ทุกครั้งที่เปิด run หรือรายงาน
@@ -525,7 +526,7 @@ qts purge --source alpaca
 | `prices_daily`, `quotes_latest`, `corporate_events`, `data_gaps`, `fundamentals`, `news_items` | ลบแถวที่ `source` ตรง |
 | `indicators_latest`, `valuations_latest`, `sentiment_daily`, `pair_scans`, `alert_events` | ลบแถวที่เข้าข่าย |
 | `backtest_runs` | `equity` เป็น `NULL` และใส่ `purged_at` แถวยังอยู่เพราะ `trials` อ้างถึง |
-| `audit_reports` | คงไว้ มีเฉพาะค่าสรุปตามกฎข้อ 5 |
+| `audit_reports` | คงไว้ มีเฉพาะค่าสรุปตามกฎข้อ 5 รวมข้อมูลกราฟแท่งของ G5 ซึ่งมีแค่ขอบช่อง จำนวนนับ และ Sharpe สรุป |
 | `jobs` ของ owner | `result` เป็น `NULL` และเอา `target_price` ออกจาก `request` ทุกสถานะ รวมงานที่ล้มเหลว ถูกยกเลิก ถูกตัด และรอคิว แถวและส่วนที่เหลือของ `request` ยังอยู่ เพราะใช้นับเพื่อนบ้านของ sensitivity |
 | `trials`, `forward_signals` | ลบไม่ได้ และไม่มีราคาตามกฎข้อ 5 |
 | `ingest_runs`, `share_approvals` และตารางที่เหลือ | คงไว้ รายชื่อพร้อมเหตุผลอยู่ใน `pipelines/jobs/purge.py` |
