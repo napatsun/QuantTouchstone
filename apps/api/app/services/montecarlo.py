@@ -21,11 +21,12 @@ from quanttouchstone.backtest.configs import RATE_SERIES, Config, comparison_gro
 from quanttouchstone.backtest.validation import Market, evaluate, window_hash
 from quanttouchstone.montecarlo.analysis import bootstrap
 from quanttouchstone.montecarlo.permutation import permutation
-from quanttouchstone.montecarlo.prices import PriceModel, simulate_prices
+from quanttouchstone.montecarlo.prices import PriceModel, PricePaths, simulate_prices
 from quanttouchstone.montecarlo.stress import cost_stress
 
 from app.db import research
 from app.db.jobs import (
+    ALL_PATHS,
     BACKTEST,
     BOOTSTRAP,
     COST_STRESS,
@@ -41,7 +42,7 @@ from app.errors import INSUFFICIENT_DATA, LIMIT_EXCEEDED, NOT_FOUND, RF_REQUIRED
 from app.schemas import Envelope, Meta, Model, Note, Notes
 from app.services import checks
 from app.services.answers import freshness, meta, sources_of
-from app.services.audits import Size, size_here
+from app.services.audits import NOT_RECORDED, Size, size_here
 from app.services.commands import command, json_words
 from app.services.inputs import (
     WatchedMarket,
@@ -77,6 +78,8 @@ PATHS, SYNTHETIC_PATHS = 10_000, 1_000
 MIN_MARKETS, MARKETS = 10, 50
 MIN_LOOKBACK = 252  # days with a return
 NO_TARGET = "NO_TARGET"
+NOT_KEPT = "NOT_KEPT"
+SAMPLE = 7  # lines in the main answer
 ONLY_IN_CLI = "only_in_cli"
 
 
@@ -478,10 +481,20 @@ def _load_price(reader: Reader, request: Mapping[str, Any]) -> Work:
             "last_day": found.last_day.isoformat(),
             "rf": rate,
             "code_version": provenance.CODE_VERSION,
+            ALL_PATHS: {model: _lines(getattr(found, model).paths) for model in research.MODELS},
         }
         return CheckResult(content, sources)
 
     return work
+
+
+def _lines(found: PricePaths, count: int | None = None) -> dict[str, Any]:
+    """The first `count` of them, or all."""
+    return {
+        "days": found.days.tolist(),
+        "prices": found.prices[:count].tolist(),
+        "touched": None if found.touched is None else found.touched[:count].tolist(),
+    }
 
 
 def _model(found: PriceModel) -> dict[str, Any]:
@@ -489,6 +502,7 @@ def _model(found: PriceModel) -> dict[str, Any]:
         "fan": {name: [float(price) for price in found.fan[name]] for name in found.fan},
         "close_above_probability": found.close_above_probability,
         "touch_probability": found.touch_probability,
+        "sample_paths": _lines(found.paths, SAMPLE),
     }
 
 
@@ -578,10 +592,35 @@ class Fan(Model):
     p95: list[float]
 
 
+class PathsShown(Model):
+    """The first simulated rounds, neither chosen nor drawn again."""
+
+    days: list[int] = Field(
+        description="The day of each point, at most 64, from 0 to the last one. The gaps differ by "
+        "one day at most"
+    )
+    prices: list[list[float]] = Field(
+        description="One list for each line, one price for each of `days`. Rounded, only to draw"
+    )
+    touched: list[bool] | None = Field(
+        description="Of each line: did any close reach the target? From every day, also those that "
+        "are not in `days`, so do not work it out from `prices`. None without a target"
+    )
+    count: int = Field(description="How many lines there are")
+    rounds: int = Field(
+        description="How many rounds were simulated. The probabilities are of all of them, so do "
+        "not count the lines"
+    )
+
+
 class PriceModelShown(Model):
     fan: Fan
     close_above_probability: float | None = Field(description="Above the target on the last day")
     touch_probability: float | None = Field(description="At or beyond the target on any close")
+    sample_paths: PathsShown | None = Field(
+        description="The first 7 lines. All of them: /montecarlo/{id}/paths. None: `NOT_RECORDED`, "
+        "the result is older than this field"
+    )
 
 
 class PriceResult(Made):
@@ -628,6 +667,49 @@ class SimulationShown(Model):
     notes: Notes = Field(description="Why something is empty")
 
 
+class PricePathsShown(Model):
+    id: UUID = Field(description="Of the job")
+    model: research.Model
+    target_price: float | None
+    paths: PathsShown | None = Field(description="Up to 1,000 lines")
+    notes: Notes = Field(
+        description="Why something is empty. `paths`: `NOT_RECORDED`, the result is older than the "
+        "lines. `NOT_KEPT`, there are newer simulations, so make it again to see them. `PURGED`"
+    )
+
+
+def show_paths(reader: Reader, job_id: UUID, model: research.Model) -> Envelope[PricePathsShown]:
+    found = research.simulation(reader, job_id)
+    if found is None or found.kind != PRICE:
+        raise ApiError(NOT_FOUND)
+    _, about = _about_price(reader, found)
+    target, paths, reasons = None, None, {}
+    if found.result is None:
+        reasons = {"paths": PURGED, "target_price": PURGED}
+        if not found.request["with_target"]:
+            reasons["target_price"] = NO_TARGET
+    else:
+        target = found.result["target_price"]
+        lines, recorded = research.lines(reader, job_id, model)
+        if lines is None:
+            reasons["paths"] = NOT_KEPT if recorded else NOT_RECORDED
+        else:
+            paths = _counted(lines, found.result)
+        if target is None:
+            reasons["target_price"] = NO_TARGET
+            if paths is not None:
+                reasons["paths.touched"] = NO_TARGET
+    notes = {name: Note(empty=why) for name, why in reasons.items()}
+    data = PricePathsShown.model_validate(
+        {"id": job_id, "model": model, "target_price": target, "paths": paths, "notes": notes}
+    )
+    return Envelope(data=data, meta=about)
+
+
+def _counted(lines: Mapping[str, Any], result: Mapping[str, Any]) -> dict[str, Any]:
+    return {**lines, "count": len(lines["prices"]), "rounds": result["rounds"]}
+
+
 def show(reader: Reader, job_id: UUID) -> Envelope[SimulationShown]:
     found = research.simulation(reader, job_id)
     if found is None:
@@ -647,6 +729,11 @@ def answer(reader: Reader, found: research.Simulation) -> Envelope[SimulationSho
 
 
 def _show_price(reader: Reader, found: research.Simulation) -> Envelope[SimulationShown]:
+    instrument, about = _about_price(reader, found)
+    return _envelope(found, instrument, None, NOT_DEFINED, about)
+
+
+def _about_price(reader: Reader, found: research.Simulation) -> tuple[Mapping[str, Any], Meta]:
     rows = reader.all(INSTRUMENTS, ids=[found.request["instrument_id"]])
     if not rows:
         raise ApiError(NOT_FOUND)
@@ -658,7 +745,7 @@ def _show_price(reader: Reader, found: research.Simulation) -> Envelope[Simulati
     sources = sources_of(found.sources, instrument["sources"])
     # It starts at its own last day and does not become late, like every stored result.
     about = meta(reader.is_demo, sources, last, "simulated" if reader.is_demo else "eod", gaps)
-    return _envelope(found, instrument, None, NOT_DEFINED, about)
+    return instrument, about
 
 
 def _envelope(
@@ -674,8 +761,10 @@ def _envelope(
         notes = _notes(content, reason)
         known = RESULTS[found.kind].model_fields
         result = {name: value for name, value in content.items() if name in known}
-        if found.kind == PRICE and result["rf"] is not None:
-            result["rf"] = shown_rate(result["rf"])
+        if found.kind == PRICE:
+            if result["rf"] is not None:
+                result["rf"] = shown_rate(result["rf"])
+            result |= {model: _with_sample(result[model], result) for model in research.MODELS}
     data = SimulationShown.model_validate(
         {
             "id": found.id,
@@ -689,6 +778,12 @@ def _envelope(
         }
     )
     return Envelope(data=data, meta=about)
+
+
+def _with_sample(stored: Mapping[str, Any], result: Mapping[str, Any]) -> dict[str, Any]:
+    """A result that was made before there were lines has none. None are made for it now."""
+    lines = stored.get("sample_paths")
+    return {**stored, "sample_paths": lines and _counted(lines, result)}
 
 
 def _notes(content: Mapping[str, Any], reason: str) -> Notes:
@@ -708,8 +803,14 @@ def _notes(content: Mapping[str, Any], reason: str) -> Notes:
     if content["kind"] == PRICE:
         empty |= {
             f"{model}.{name}": NO_TARGET
-            for model in ("gbm", "bootstrap")
+            for model in research.MODELS
             for name in ("close_above_probability", "touch_probability")
             if content[model][name] is None
         }
+        for model in research.MODELS:
+            lines = content[model].get("sample_paths")
+            if lines is None:
+                empty[f"{model}.sample_paths"] = NOT_RECORDED
+            elif lines["touched"] is None:
+                empty[f"{model}.sample_paths.touched"] = NO_TARGET
     return {name: Note(empty=why) for name, why in empty.items()}

@@ -87,6 +87,7 @@ Base path `/api/v1` เป็น JSON, FastAPI สร้าง OpenAPI และ
 | `/backtests/{id}` | ทุกช่องใน `metrics`, `equity` และ `configs.sharpe` บอกครั้งเดียว พร้อม `configs` คือจำนวนชุดที่ว่าง | `purged_at` |
 | `/backtests/{id}/walk-forward`, `/backtests/{id}/sensitivity` | `result`, ค่าสรุปทุกช่อง และคอลัมน์ของรายการข้างใน บอกครั้งเดียวต่อคอลัมน์ พร้อมจำนวนที่ว่าง เช่น `folds.test_sharpe` | ไม่มี |
 | `/montecarlo/{id}` | `result` และทุกช่องใน `result` ของสองโมเดลใน `price` ใช้ชื่อเช่น `gbm.touch_probability` | `run_id` ของ `price`, `rf` ของ `price` เมื่อ `mu` ไม่ใช่ `rf` |
+| `/montecarlo/{id}/paths` | `paths`, `paths.touched` และ `target_price` | ไม่มี |
 | `/tradecheck` | ไม่มี เหตุผลอยู่ใน `reasons` และ `message` (07 ข้อ 10) | ค่าที่ข้อมูลไม่พอ รวม `luck.band` และ `luck.share_as_good`; `drawdown.worst_period` เมื่อไม่เคยติดลบ; `start_date` เมื่อจุดสูงสุดคือจุดเริ่มต้น; และของแบบมูลค่าพอร์ต: `n_trades`, `extra_cost_bps`, `trades`, `days.last_trade`, `start_trade`, `end_trade` |
 | `/audits` | ไม่มี | `next_cursor` |
 | `/audits/{id}` | `dsr`, `dsr.sharpe`, `dsr.sharpe_required` และ `permutation` ส่วนด่านไม่มี เหตุผลอยู่ใน `reason_key` ของด่าน | `value`, `threshold` และค่าใน `reason_args` ของด่าน |
@@ -115,7 +116,8 @@ endpoint ใหม่ที่มีตัวเลขของตลาดห�
 | `NO_TARGET` | `price` ที่ไม่ได้ส่ง `target_price` |
 | `TOO_FEW_SHIFTS` | ช่วงสั้นเกินกว่าจะเลื่อนสัญญาณใน permutation |
 | `OUT_OF_REACH` | ไม่มี Sharpe ใดที่ทำให้ G3 ผ่าน |
-| `NOT_RECORDED` | รายงาน audit ที่ทำก่อนเก็บค่านี้ (ก่อน 1.6.35) |
+| `NOT_RECORDED` | ผลที่ทำก่อนเก็บค่านี้: กราฟของรายงาน audit (ก่อน 1.6.35) และเส้นจำลองของ `price` (ก่อน 1.6.36) |
+| `NOT_KEPT` | เส้นจำลองทั้งชุดของ `price` ถูกตัดเพราะมีงานใหม่กว่า (04 ข้อ 5) ผลหลักยังอยู่ รันใหม่แล้วจะเห็น |
 | `NO_TRADES`, `LOSS_WITHOUT_COSTS` | ไม่มีจุดคุ้มทุนใน cost stress เพราะไม่มีการซื้อขาย หรือขาดทุนแม้ไม่มีต้นทุน |
 | `NO_NEIGHBOURS` | กลยุทธ์ไม่มีพารามิเตอร์ หรือเพื่อนบ้านทุกชุดอยู่นอกขอบเขต |
 
@@ -205,6 +207,7 @@ endpoint ทยอยเปิดตามเฟส เฟส 1 มีเท่�
 | GET | `/audits/{id}` | D O | รายงานตามข้อ 6 เหมือนตอนที่ตรวจ สิ่งที่เปลี่ยนหลังจากนั้นอยู่ใน `meta.warnings` |
 | POST | `/montecarlo/{kind}` | D O | 202 job `kind`: `bootstrap`, `permutation`, `cost_stress`, `synthetic`, `price` |
 | GET | `/montecarlo/{id}` | D O | ผลของงานที่สำเร็จ ทุกชนิด (ข้อ 4.3) |
+| GET | `/montecarlo/{id}/paths?model=` | D O | เส้นจำลองทั้งชุดของ `price` ทีละวิธี `model`: `gbm` หรือ `bootstrap` ต้องส่ง (ข้อ 4.3) |
 | POST | `/pairs/analyze` | D O | 202 job |
 | GET | `/pairs/scan?universe=` | D O | ผลที่คำนวณไว้ |
 | POST | `/portfolio/analyze` | D O | น้ำหนักที่กำหนดเอง |
@@ -325,6 +328,20 @@ API ไม่รับชื่อโมเดล, key, system prompt หรื�
 - `permutation` และ `synthetic` เลือกจากหลาย config จึงคืน `configs` คือจำนวน config ในกลุ่มเปรียบเทียบที่ใช้
 - `price` ต้องมีผลตอบแทนอย่างน้อย 252 วัน ไม่เช่นนั้นได้ `INSUFFICIENT_DATA` พร้อม `days` และ `days_required` ส่วน `target_price` ที่เท่ากับราคาปิดล่าสุดได้ `422 VALIDATION` (`same_as_the_price_now`) เพราะถึงเป้าแล้ว ถ้าราคามาเท่ากันระหว่างรอคิว งานจบด้วย `VALIDATION`
 - **อ่านผล** ด้วย `GET /montecarlo/{id}` โดย `id` คือ `job_id` ยังไม่เสร็จ ไม่มี หรือเป็นของคนอื่นได้ `404` ผลที่ `qts purge` ล้างแล้วได้ `200` โดย `result` เป็น `null` และ `notes.result.empty` เป็น `PURGED`
+- **เส้นจำลองของ `price`** (07 ข้อ 6.5) ผลหลักมี 7 เส้นแรกของแต่ละวิธีใน `gbm.sample_paths` และ `bootstrap.sample_paths` ส่วนทั้งชุดไม่เกิน 1,000 เส้นอยู่ที่ `GET /montecarlo/{id}/paths?model=` ซึ่งตอบ `id`, `model`, `target_price`, `paths` และ `notes` มือถือไม่ใช้จึงแยกไว้ ขนาดราว 0.4 MB หรือ 0.12–0.18 MB หลัง gzip รูปแบบของเส้นเหมือนกันทั้งสองที่:
+
+  | ช่อง | ความหมาย |
+  |---|---|
+  | `days` | แต่ละจุดคือวันที่เท่าไร ไม่เกิน 64 จุด เริ่มที่ 0 และจบที่ `horizon_days` |
+  | `prices` | หนึ่งรายการต่อเส้น มีราคาครบทุกจุดของ `days` ปัดแล้ว ใช้วาดเท่านั้น |
+  | `touched` | หนึ่งค่าต่อเส้น แตะเป้าหรือไม่ คิดจากราคาปิดทุกวัน ไม่มีเป้าเป็น `null` พร้อม `NO_TARGET` |
+  | `count` | จำนวนเส้นที่ส่ง |
+  | `rounds` | จำนวนรอบทั้งหมดที่จำลอง |
+
+  - **โอกาสแตะเป้าแสดงจาก `touch_probability` เท่านั้น ห้ามนับจากเส้น** เพราะเส้นเป็นแค่ส่วนหนึ่งของรอบทั้งหมด เช่น 202 จาก 1,000 เส้น แต่โอกาสจาก 10,000 รอบคือ 20.7%
+  - **สีของเส้นใช้ `touched` เท่านั้น ห้ามเทียบ `prices` กับเป้า** เพราะราคาถูกย่อและปัดแล้ว
+  - งานเก่าไม่มีเส้น: ผลหลักให้ `sample_paths` เป็น `null` และ `/paths` ให้ `paths` เป็น `null` พร้อม `NOT_RECORDED` ไม่สร้างย้อนหลัง งานที่ถูกตัดได้ `NOT_KEPT` เฉพาะที่ `/paths` และงานที่ purge แล้วได้ `PURGED`
+  - `/paths` ใช้กฎสิทธิ์เดียวกับผลหลัก งานชนิดอื่นได้ `404`
 
 ### 4.4 `POST /tradecheck` (multipart)
 

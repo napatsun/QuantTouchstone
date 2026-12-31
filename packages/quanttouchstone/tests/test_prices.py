@@ -12,7 +12,9 @@ v = sigma * sqrt(T). Its density at x is phi((ln(x / S) - m) / v) / (x * v). The
 touch probability was itself simulated, with 1,000,000 rounds, so both errors are added as squares.
 """
 
+import json
 import math
+from pathlib import Path
 from statistics import NormalDist
 from typing import Any
 
@@ -24,11 +26,14 @@ from hypothesis import strategies as st
 from quanttouchstone.backtest import BacktestError
 from quanttouchstone.montecarlo import mean_block_length, stationary_bootstrap
 from quanttouchstone.montecarlo._random import STREAMS, stream
+from quanttouchstone.montecarlo.prices import LEVELS as NAMED_LEVELS
 from quanttouchstone.montecarlo.prices import (
     PriceModel,
     PriceSimulation,
+    _decimals,
     _gbm,
     _kurtosis,
+    _summary,
     _with_mean,
     simulate_prices,
 )
@@ -87,6 +92,8 @@ def assert_same(first: PriceSimulation, second: PriceSimulation) -> None:
     assert probabilities(first) == probabilities(second)
     for one, other in zip(models(first), models(second), strict=True):
         pd.testing.assert_frame_equal(one.fan, other.fan)
+        for name in ("days", "prices", "touched"):
+            np.testing.assert_array_equal(getattr(one.paths, name), getattr(other.paths, name))
 
 
 # ---------- GBM against the theory ----------
@@ -235,6 +242,133 @@ def test_target_does_not_change_the_paths() -> None:
     with_target, without = run(target_price=110), run()
     pd.testing.assert_frame_equal(with_target.gbm.fan, without.gbm.fan)
     pd.testing.assert_frame_equal(with_target.bootstrap.fan, without.bootstrap.fan)
+
+
+# ---------- Lines to draw ----------
+
+
+def before_the_lines(chunks: list[np.ndarray], start: float, target: float | None) -> Any:
+    """The whole calculation as it was before there were lines."""
+    growth = np.concatenate([np.exp(np.cumsum(chunk, axis=1)) for chunk in chunks])
+    above = touched = None
+    if target is not None:
+        beyond = growth >= target if target > 1 else growth <= target
+        above = float(np.mean(growth[:, -1] > target))
+        touched = float(np.mean(beyond.any(axis=1)))
+    quantiles = np.quantile(growth, list(NAMED_LEVELS.values()), axis=0).T
+    return start * np.vstack([np.ones(5), quantiles]), above, touched, start * growth
+
+
+@pytest.mark.parametrize("target", [None, 0.93, 1.06])
+@pytest.mark.parametrize("horizon", [5, 21, 63, 64, 67, 126, 252])
+@pytest.mark.parametrize("rounds", [200, 1_000, 2_500])
+def test_the_lines_are_the_first_rounds(target: float | None, horizon: int, rounds: int) -> None:
+    chunks = list(_gbm(0.0001, 0.012, horizon, 42, rounds))
+    fan, above, touch, prices = before_the_lines(chunks, 69.58, target)
+    found = _summary(chunks, 69.58, target)
+    # Not one bit of what was there before is different.
+    assert found.fan.to_numpy().tobytes() == fan.tobytes()
+    assert (found.close_above_probability, found.touch_probability) == (above, touch)
+
+    lines, count = found.paths, min(rounds, 1_000)
+    points = min(horizon + 1, 64)
+    assert lines.prices.shape == (count, points)
+    assert (lines.days[0], lines.days[-1], len(lines.days)) == (0, horizon, points)
+    gaps = np.diff(lines.days)
+    assert gaps.min() >= 1
+    assert gaps.max() - gaps.min() <= (horizon in (64, 67))
+    assert (lines.prices[:, 0] == 69.58).all()
+    whole = prices[:count, lines.days[1:] - 1]
+    height = fan.max() - fan.min()
+    assert np.abs(lines.prices[:, 1:] - whole).max() <= height / 4_000 * (1 + 1e-9)
+    if target is None:
+        assert lines.touched is None
+        return
+    assert lines.touched is not None
+    first = prices[:count] / 69.58
+    assert lines.touched.tolist() == [
+        any(p >= target if target > 1 else p <= target for p in line) for line in first
+    ]
+
+
+@pytest.mark.parametrize("target", [92.0, 108.0])
+def test_with_1000_rounds_the_lines_are_all_of_them(target: float) -> None:
+    result = run(target_price=target, rounds=1_000)
+    for model in models(result):
+        lines = model.paths
+        assert lines.touched is not None
+        assert np.mean(lines.touched) == model.touch_probability
+        ends = np.quantile(lines.prices[:, -1], LEVELS)
+        height = np.ptp(model.fan.to_numpy())
+        np.testing.assert_allclose(ends, model.fan.iloc[-1], atol=height / 4_000 * (1 + 1e-9))
+        assert 0 < np.mean(lines.touched) < 1
+
+
+@pytest.mark.parametrize(("target", "jump"), [(1.2, 0.3), (0.8, -0.3)])
+def test_a_touch_on_a_day_that_is_not_sent(target: float, jump: float) -> None:
+    """Up and down again between two points. The line does not show it, and the flag does."""
+    returns = np.zeros((3, 252))
+    returns[1, [100, 101]] = jump, -jump  # beyond only at the close of day 101
+    lines = _summary([returns], 50.0, target).paths
+    assert 101 not in lines.days
+    assert (lines.prices == 50).all()
+    assert lines.touched is not None
+    assert lines.touched.tolist() == [False, True, False]
+
+
+def test_only_what_is_sent_is_kept() -> None:
+    """No line is a view of the prices of all rounds, which would keep them in memory."""
+    for model in models(run(target_price=110, horizon_days=252, rounds=2_000)):
+        lines = model.paths
+        assert lines.touched is not None
+        for values, shape in ((lines.prices, (1_000, 64)), (lines.touched, (1_000,))):
+            assert (values.base, values.shape) == (None, shape)
+
+
+@pytest.mark.parametrize("start", [0.0004, 0.35, 69.58, 104_370.0, 900_000.0])
+@pytest.mark.parametrize("volatility", [0.01, 0.2, 2.0])
+def test_rounding_is_invisible_at_every_price(start: float, volatility: float) -> None:
+    chunks = list(_gbm(0.0, volatility / math.sqrt(252), 63, 42, 1_000))
+    fan, _, _, prices = before_the_lines(chunks, start, None)
+    lines = _summary(chunks, start, None).paths
+    height = fan.max() - fan.min()
+    error = np.abs(lines.prices[:, 1:] - prices).max()
+    assert error <= height / 4_000 * (1 + 1e-9)
+
+
+def test_decimals() -> None:
+    def fan(low: float, high: float) -> pd.DataFrame:
+        return pd.DataFrame({"p5": [low], "p95": [high]})
+
+    assert _decimals(fan(57, 85), 69.58) == 2
+    assert _decimals(fan(0.28, 0.42), 0.35) == 5
+    assert _decimals(fan(80_000, 130_000), 104_370) == 0
+    assert _decimals(fan(100, 100), 100) == 5  # no height: 0.1 instead
+
+
+def test_the_same_values_as_before_the_lines() -> None:
+    """The file was written by the code before them. Another processor may round the last digit."""
+    recorded = json.loads(Path(__file__).with_name("recorded_prices.json").read_text())
+    table = build_demo_data().prices_daily
+    prices = table[table["symbol"] == "DM01"].set_index("date")
+    assert len(recorded) == 9
+    for name, before in recorded.items():
+        target, horizon = name.split()
+        result = run(
+            prices,
+            rounds=10_000,
+            horizon_days=int(horizon),
+            target_price=None if target == "None" else float(target),
+        )
+        assert [result.first_day.isoformat(), result.last_day.isoformat()] == before.pop("days")
+        for model in ("gbm", "bootstrap"):
+            found, old = getattr(result, model), before.pop(model)
+            rows = found.fan.iloc[[1, int(horizon) // 2, int(horizon)]].to_numpy()
+            np.testing.assert_allclose(rows, old["fan"], rtol=1e-12)
+            assert found.close_above_probability == old["close_above_probability"]
+            assert found.touch_probability == old["touch_probability"]
+        for field, value in before.items():
+            assert getattr(result, field) == pytest.approx(value, rel=1e-12), (name, field)
 
 
 # ---------- Assumptions ----------
