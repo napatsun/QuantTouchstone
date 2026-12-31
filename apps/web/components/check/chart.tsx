@@ -15,6 +15,7 @@ import {
 import { apart, ticks } from "../../lib/audit/charts";
 import {
   alongLine,
+  alongMiddle,
   areaPath,
   barScale,
   barsOf,
@@ -26,7 +27,7 @@ import {
   middlePath,
   perBar,
 } from "../../lib/check/chart";
-import { circled, kindOf, type Show, showOf, symbolText, unitOf } from "../../lib/check/result";
+import { circled, fallText, kindOf, type Show, showOf, symbolText, unitOf } from "../../lib/check/result";
 import type { Result } from "../../lib/check/store";
 import { formatDate, formatNumber } from "../../lib/format";
 import { LINK } from "../backtest/parts";
@@ -114,7 +115,7 @@ const Drawing = memo(function Drawing(props: {
     y: (size.height * scale.of(line[number]!)) / 100,
     text: show.signed(profit[number - 1]!),
   }));
-  const boxes = labelBoxes(points, alongLine(chart, size), size);
+  const boxes = labelBoxes(points, alongLine(chart, size), alongMiddle(chart, size), size);
   return (
     <>
       {grid(LINES, "phone:hidden")}
@@ -170,6 +171,7 @@ const Drawing = memo(function Drawing(props: {
             style={{ left: left(number, count), top: `${scale.of(line[number]!)}%` }}
           />
           <span
+            data-label={number}
             className="absolute text-center text-sm leading-5 font-bold whitespace-nowrap phone:hidden"
             style={boxes[at]}
           >
@@ -498,10 +500,11 @@ export function ResultChart({ result, name }: { result: Result; name: string }) 
           {worst !== null && drawdown.actual !== 0 && (
             <div aria-hidden className={`relative mt-1 h-6 text-sm text-muted ${inner}`}>
               <span
+                data-fall
                 className="absolute -translate-x-1/2 whitespace-nowrap"
                 style={{ left: `clamp(56px, ${left((worst.from + worst.to) / 2, count)}, calc(100% - 56px))` }}
               >
-                {t("worst", { value: formatNumber(drawdown.actual, 1, { style: "percent" }) })}
+                {t("worst", { value: fallText(drawdown.actual) })}
               </span>
             </div>
           )}

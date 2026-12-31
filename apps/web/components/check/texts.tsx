@@ -1,12 +1,23 @@
 "use client";
 
 import { createTranslator, useLocale, useMessages } from "next-intl";
+import { Fragment, type ReactNode } from "react";
 
 import type { components } from "../../lib/api/schema";
 import { cleaned, withDigits, withShares } from "../../lib/check/texts";
 
 type Message = components["schemas"]["Message"];
 export type Reason = Record<"what" | "meaning" | "required", string>;
+
+/** A browser may end a line inside of this word, and then the sentence reads as its opposite. */
+const WHOLE = "ไม่ได้";
+export const whole = (text: string): ReactNode =>
+  text.split(WHOLE).map((part, at) => (
+    <Fragment key={at}>
+      {at > 0 && <span className="whitespace-nowrap">{WHOLE}</span>}
+      {part}
+    </Fragment>
+  ));
 
 /** The sentences of the API, by their keys (spec 07, section 10.5). Null for a key without a text. */
 export function useMessageTexts() {

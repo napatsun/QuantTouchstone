@@ -10,9 +10,9 @@ import {
   circled,
   costRows,
   costText,
-  digitsToSee,
   dsrText,
   exactCostText,
+  fallText,
   kindOf,
   missedTests,
   REQUIRED_DSR,
@@ -21,11 +21,10 @@ import {
   unitOf,
 } from "../../lib/check/result";
 import type { Result } from "../../lib/check/store";
-import { formatNumber } from "../../lib/format";
 import { goTo, LINK, SMALL } from "../backtest/parts";
 import { ResultChart } from "./chart";
 import { Method } from "./method";
-import { useMessageTexts } from "./texts";
+import { useMessageTexts, whole } from "./texts";
 
 const HIGHLIGHTS: Partial<Record<Result["verdict"], string>> = {
   NO_EVIDENCE: "highlight-luck",
@@ -90,7 +89,7 @@ function Why({ result, children }: { result: Result; children: ReactNode }) {
         })
       ) : (
         <p>
-          {t(now)}{" "}
+          {whole(t(now))}{" "}
           {(now === "in" || now === "below") &&
             share !== null &&
             t("share", { share: share.key === "about" ? t("about", { share: share.share }) : t(share.key) })}
@@ -100,7 +99,7 @@ function Why({ result, children }: { result: Result; children: ReactNode }) {
         <p>{t("no_band")}</p>
       ) : (
         <p className="text-muted">
-          {t("band", { used: luck.band.n_tried_used })}
+          {whole(t("band", { used: luck.band.n_tried_used }))}
           {luck.band.notes.map((note) => ` ${texts.text(note)}`)}
           {luck.band.n_tried_used !== n_tried && ` ${t("real_tries", { n: n_tried })}`}
         </p>
@@ -202,12 +201,11 @@ function Costs({ result }: { result: Result }) {
 function Drawdown({ result }: { result: Result }) {
   const t = useTranslations("check.result.drawdown");
   const { actual, simulated_95: worst } = result.drawdown;
-  const percent = (value: number) => formatNumber(value, digitsToSee(value * 100, 1), { style: "percent" });
   return (
     <Part name="drawdown" title={t("title")}>
       <p>
-        {actual === 0 ? t("never") : t("actual", { actual: percent(actual) })}{" "}
-        {worst == null ? t("unknown") : t("simulated", { rounds: result.rounds, worst: percent(worst) })}{" "}
+        {actual === 0 ? t("never") : t("actual", { actual: fallText(actual) })}{" "}
+        {worst == null ? t("unknown") : t("simulated", { rounds: result.rounds, worst: fallText(worst) })}{" "}
         {t(result.format === "trades" ? "closed" : "daily")}
       </p>
     </Part>
@@ -249,7 +247,9 @@ export function ResultStep(props: { result: Result; name: string; onOther: () =>
             <span className={HIGHLIGHTS[result.verdict] ?? ""}>{verdicts(`${result.verdict}.headline`)}</span>
           </h2>
           <p data-line-text className="mt-1.5 wide:text-lead">
-            <span className="font-bold">{verdicts(`${result.verdict}.meaning`)}</span>{" "}
+            <span className="font-bold">
+              {t("line.meaning", { meaning: verdicts(`${result.verdict}.meaning`) })}
+            </span>{" "}
             <span className="text-muted">{line}</span>
           </p>
         </div>
@@ -280,7 +280,7 @@ export function ResultStep(props: { result: Result; name: string; onOther: () =>
           {result.verdict !== "EVIDENCE_FOUND" && <p className="text-muted">{notes("no_evidence")}</p>}
           <div>
             <p className="text-muted">
-              {t("limits.short")}{" "}
+              {whole(t("limits.short"))}{" "}
               <button
                 type="button"
                 aria-expanded={hasLimits}
@@ -293,7 +293,7 @@ export function ResultStep(props: { result: Result; name: string; onOther: () =>
             </p>
             <ul id="limits" hidden={!hasLimits} className="mt-2 list-disc pl-5 [&>li]:mb-1.5">
               {result.limitations.map((limitation) => (
-                <li key={limitation.key}>{texts.text(limitation)}</li>
+                <li key={limitation.key}>{whole(texts.text(limitation) ?? "")}</li>
               ))}
             </ul>
           </div>

@@ -1,6 +1,10 @@
 /** Results of Trade Check with made-up numbers, in the form of the API. */
 
 import type { Result } from "../lib/check/store";
+import sampleOfApi from "./check-sample.json";
+
+/** The answer of the API to public/samples/trades.csv with a capital of 10,000, 5 tries and seed 42. */
+export const sample = sampleOfApi as unknown as Result;
 
 type Args = Record<string, number | string>;
 const message = (key: string, args: Args = {}) => ({ key: `tradecheck.${key}`, args }) as Result["reasons"][number];

@@ -84,6 +84,10 @@ export const REQUIRED_DSR = 0.95;
 /** 0.73, or 0.9499 where 0.95 would look as if it were enough. */
 export const dsrText = (dsr: number): string => formatNumber(dsr, digitsFor(dsr, REQUIRED_DSR, 2));
 
+/** −2.1%, or −0.04% where one digit would show 0. */
+export const fallText = (share: number): string =>
+  formatNumber(share, digitsToSee(share * 100, 1), { style: "percent" });
+
 /** 0.42% of 42.27 bps. */
 export const costText = (bps: number): string =>
   formatNumber(bps / 10_000, digitsToSee(bps / 100, 2), { style: "percent" });

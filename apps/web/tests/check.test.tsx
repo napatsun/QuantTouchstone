@@ -14,7 +14,7 @@ import { formOf, type Result, work } from "../lib/check/store";
 import { tellSignOut } from "../lib/login/signed-out";
 import english from "../messages/en.json";
 import thai from "../messages/th.json";
-import { equity, FEW, trades } from "./check-data";
+import { equity, FEW, sample, trades } from "./check-data";
 
 const login = vi.hoisted(() => {
   const listeners = new Set<() => void>();
@@ -637,7 +637,78 @@ describe("the texts of a result", () => {
   });
 });
 
+describe("the sentences in English", () => {
+  const ended = (text: string) => expect(text.trim(), text).toMatch(/[.?!]$/);
+  const nothing = /[a-z0-9%)] (?:A (?:profit|loss) of|Exactly|Almost break-even|There (?:is|are)|The |Your |Pure |This |At least)/;
+
+  it.each([
+    ["in", {}], ["above", { band: [-100, 200] }], ["below", { band: [300, 400] }],
+    ["loss", { profit: [5, -105] }], ["even", { profit: [105, -105] }],
+    ["found", { verdict: "EVIDENCE_FOUND", dsr: 0.97 }], ["INCONCLUSIVE", { verdict: "INCONCLUSIVE" }],
+    ["both tests missed", { missed: ["dsr", "interval"] }],
+  ] as const)("end with a full stop: %s", (_, options) => {
+    for (const nTried of [1, 5, 150]) {
+      const given = { ...(options as object), nTried };
+      for (const result of [trades(given), equity("profit" in options ? { nTried } : given)]) {
+        const { line } = show(result, "en");
+        const [meaning, sentence] = [...document.querySelectorAll("[data-line-text] > span")].map((one) => one.textContent!);
+        ended(meaning!);
+        ended(sentence!);
+        expect(line).not.toMatch(nothing);
+        const paragraphs = [...document.querySelectorAll("[data-part] p")].map((one) => {
+          const copy = one.cloneNode(true) as HTMLElement;
+          copy.querySelectorAll("button").forEach((button) => button.remove());
+          copy.querySelectorAll("span.block").forEach((block) => ended(block.textContent!));
+          return copy.textContent!.trim();
+        });
+        paragraphs.filter((text) => text !== "").forEach(ended);
+        paragraphs.forEach((text) => expect(text).not.toMatch(nothing));
+      }
+    }
+  });
+
+  it("say that the DSR must be at least so high", () => {
+    expect(show(trades(), "en").why).toContain("The DSR is 0.73 and must be at least 0.95.");
+    expect(show(trades({ verdict: "EVIDENCE_FOUND", dsr: 0.97 }), "en").why).toContain(
+      "The DSR is 0.97 and must be at least 0.95, and the lower end",
+    );
+    expect(show(trades(), "en").line).toBe(
+      "Cannot be told apart from luck yet. A profit of +220 from 6 trades, but the best of 5 tries can get a result like this by chance.",
+    );
+  });
+});
+
+describe("the sample file", () => {
+  it("has the numbers of the spec", () => {
+    const shown = show(sample);
+    expect(shown.line).toContain("กำไร +1,021 จาก 60 ไม้");
+    expect(shown.why).toContain("คะแนน DSR ได้ 0.73");
+    expect(shown.part("best")).toContain("เหลือ +650");
+    expect(shown.part("costs")).toContain("ราว 0.42%");
+    expect(shown.part("drawdown")).toContain("หนักสุด −2.1%");
+    expect(shown.part("drawdown")).toContain("หนักกว่า −4.7%");
+    expect(document.querySelector("[data-fall]")?.textContent).toBe("ติดลบสุด −2.1%");
+  });
+});
+
+it("never ends a line inside of the word that turns the limitation around", () => {
+  show(trades());
+  fireEvent.click(button(t.result.limits.see));
+  const kept = [...document.querySelectorAll("span.whitespace-nowrap")].filter((one) => one.textContent === "ไม่ได้");
+  const inside = (place: Element) => kept.some((one) => place.contains(one));
+  const see = button(t.result.limits.hide);
+  expect(see.className).toContain("whitespace-nowrap");
+  expect(inside(see.parentElement!)).toBe(true);
+  expect(see.parentElement!.textContent).toContain(t.result.limits.short);
+});
+
 describe("the chart of a result", () => {
+  it("shows a small fall as the text next to it does", () => {
+    const { part } = show(trades({ actual: -0.0004 }));
+    expect(part("drawdown")).toContain("หนักสุด −0.04%");
+    expect(document.querySelector("[data-fall]")?.textContent).toBe("ติดลบสุด −0.04%");
+  });
+
   const slider = () => screen.getByRole("slider");
   const key = (name: string) => fireEvent.keyDown(slider(), { key: name });
   const read = () => slider().getAttribute("aria-valuetext");

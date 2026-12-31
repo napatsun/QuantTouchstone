@@ -2,15 +2,15 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { alongLine, barsOf, barsPath, barScale, chartOf, labelBoxes, NARROWEST, perBar } from "../lib/check/chart";
+import { alongLine, alongMiddle, type Box, barsOf, barsPath, barScale, chartOf, labelBoxes, NARROWEST, perBar } from "../lib/check/chart";
 import { columnIssues, formatOf, kept, matched, mustUseFlow } from "../lib/check/columns";
 import { readPreview } from "../lib/check/csv";
 import {
-  caseOf, circled, costRows, costText, dsrText, exactCostText, kindOf, placeOf, shareText, showOf, symbolText,
+  caseOf, circled, costRows, costText, dsrText, exactCostText, fallText, kindOf, placeOf, shareText, showOf, symbolText,
 } from "../lib/check/result";
 import { cleaned, withDigits, withShares } from "../lib/check/texts";
 import { bpsOf, capitalOf, triedOf } from "../lib/check/values";
-import { equity, trades } from "./check-data";
+import { equity, sample, trades } from "./check-data";
 
 const bytes = (text: string) => new TextEncoder().encode(text).buffer as ArrayBuffer;
 const read = (text: string) => {
@@ -123,6 +123,10 @@ describe("the numbers", () => {
     expect(costRows(trades({ profit: [-1, -2] })).every(({ profit }) => profit !== null)).toBe(true);
   });
 
+  it("shows a small fall with the digits that it needs, and no more", () => {
+    expect([-0.020634, -0.0004, -0.000049, -0.12].map(fallText)).toEqual(["−2.1%", "−0.04%", "−0.005%", "−12.0%"]);
+  });
+
   it("has no minus before a 0, and no 0 for what is not 0", () => {
     const show = showOf(trades());
     expect([show.signed(0), show.signed(-0), show.signed(-0.2), show.signed(1021.17)]).toEqual(["0", "0", "−0.2", "+1,021"]);
@@ -204,7 +208,7 @@ describe("the charts", () => {
     const size = { width: 300, height: 200 };
     const line = alongLine(chartOf(trades()), size);
     for (const points of [[0, 2, 4], [150, 151, 152], [296, 298, 300]]) {
-      const boxes = labelBoxes(points.map((x) => ({ x, y: 100, text: "+1,234" })), line, size);
+      const boxes = labelBoxes(points.map((x) => ({ x, y: 100, text: "+1,234" })), line, [], size);
       boxes.forEach((box, at) => {
         expect(box.left).toBeGreaterThanOrEqual(0);
         expect(box.left + box.width).toBeLessThanOrEqual(300);
@@ -216,5 +220,60 @@ describe("the charts", () => {
         );
       });
     }
+  });
+
+  describe("the labels of the sample file", () => {
+    const chart = chartOf(sample);
+    const apart = (one: Box, other: Box) =>
+      one.left + one.width <= other.left || other.left + other.width <= one.left ||
+      one.top + one.height <= other.top || other.top + other.height <= one.top;
+    const holds = (box: Box) => (point: { x: number; y: number }) =>
+      point.x > box.left && point.x < box.left + box.width && point.y > box.top && point.y < box.top + box.height;
+
+    it("is the answer to the file that a visitor can download", () => {
+      const rows = readFileSync(new URL("../public/samples/trades.csv", import.meta.url), "utf8").trim().split("\n").slice(1);
+      const profit = rows.map((row) => {
+        const [, side, , , quantity, entry, exit, fees] = row.split(",") as string[];
+        const way = side === "long" || side === "buy" ? 1 : -1;
+        return way * (Number(exit) - Number(entry)) * Number(quantity) - Number(fees);
+      });
+      const sorted = (values: number[]) => values.map((one) => one.toFixed(4)).sort();
+      expect(sorted(sample.trades!.profit)).toEqual(sorted(profit));
+      expect(circled(sample).map((number) => showOf(sample).signed(sample.trades!.profit[number - 1]!))).toEqual(
+        ["+130", "+117", "+124"],
+      );
+    });
+
+    // The widths of the chart from a window of 768 px to one of 1920 px.
+    it.each([560, 640, 674, 720, 834, 900])("cover neither the profit nor the middle of luck, %i px wide", (width) => {
+      const size = { width, height: 288 };
+      const points = circled(sample).map((number) => ({
+        x: (width * number) / chart.count,
+        y: (size.height * chart.scale.of(chart.line[number]!)) / 100,
+        text: showOf(sample).signed(sample.trades!.profit[number - 1]!),
+      }));
+      const [line, middle] = [alongLine(chart, size), alongMiddle(chart, size)];
+      const boxes = labelBoxes(points, line, middle, size);
+      boxes.forEach((box, at) => {
+        expect(line.filter(holds(box))).toEqual([]);
+        expect(middle.filter(holds(box))).toEqual([]);
+        expect(points.filter(holds(box))).toEqual([]);
+        expect(box.left).toBeGreaterThanOrEqual(0);
+        expect(box.top).toBeGreaterThanOrEqual(0);
+        expect(box.left + box.width).toBeLessThanOrEqual(width);
+        expect(box.top + box.height).toBeLessThanOrEqual(size.height);
+        boxes.slice(at + 1).forEach((other) => expect(apart(box, other)).toBe(true));
+      });
+    });
+
+    it("rather cover the middle of luck than the profit", () => {
+      const size = { width: 300, height: 100 };
+      const across = (y: number) => Array.from({ length: 76 }, (_, at) => ({ x: at * 4, y }));
+      const line = [5, 15, 25, 35, 45, 55].flatMap(across);
+      const middle = [75, 85, 95].flatMap(across);
+      const [box] = labelBoxes([{ x: 150, y: 50, text: "+130" }], line, middle, size);
+      expect(line.filter(holds(box!))).toEqual([]);
+      expect(middle.filter(holds(box!))).not.toEqual([]);
+    });
   });
 });

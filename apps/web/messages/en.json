@@ -1022,12 +1022,12 @@
   "check": {
     "title": "Check your trades",
     "text": "See if the profit came from skill or luck. No login needed.",
-    "not_stored": "The file is not stored",
-    "reload": "The file and the result are gone once you reload the page or close the tab",
+    "not_stored": "The file is not stored.",
+    "reload": "The file and the result are gone once you reload the page or close the tab.",
     "pick": {
       "label": "Choose a CSV file",
       "drop": "Drop a CSV file here",
-      "limits": "Up to 2 MB and 5,000 rows",
+      "limits": "Up to 2 MB and 5,000 rows.",
       "choose": "Choose a file",
       "choose_phone": "Choose a CSV file",
       "reading": "Reading the file",
@@ -1043,7 +1043,7 @@
       },
       "kinds": {
         "title": "Which files work",
-        "trades": "One row per trade with the entry and exit time, quantity, entry and exit price, and fees",
+        "trades": "One row per trade with the entry and exit time, quantity, entry and exit price, and fees.",
         "equity": "A date and the account value. Money in and out is optional. It needs at least 121 rows.",
         "download": "Download the sample {name}",
         "try": "Try this file"
@@ -1064,7 +1064,7 @@
       "title": "Do the columns match?",
       "count": "{rows, number} {unit, select, trades {{rows, plural, one {trade} other {trades}}} equity {{rows, plural, one {day} other {days}}} other {{rows, plural, one {row} other {rows}}}}",
       "all": "All columns were found. Change one if it is wrong.",
-      "open": "{count, plural, one {# column needs} other {# columns need}} a change",
+      "open": "{count, plural, one {# column needs} other {# columns need}} a change.",
       "needed": "Needed",
       "in_file": "Column in the file",
       "first": "First row",
@@ -1086,7 +1086,7 @@
         "net_flow": "Money in and out"
       },
       "issues": {
-        "missing": "No column is chosen yet",
+        "missing": "No column is chosen yet.",
         "same": "Another field uses this column too. Choose one column for each.",
         "repeated": "The file has more than one column with this name. Rename it in the file and choose the file again."
       },
@@ -1100,12 +1100,12 @@
       "cost": "Costs not in the file (%)",
       "cost_hint": "For each time you buy or sell",
       "issues": {
-        "format": "Choose what is in the file first",
-        "capital_empty": "Enter the initial capital first",
-        "capital_wrong": "The capital must be a number above 0, like 2500.50",
-        "tried_empty": "Enter how many you tried first",
-        "tried_wrong": "The number of tries must be a whole number from 1",
-        "cost_wrong": "The costs must be between 0 and 5, like 0.05",
+        "format": "Choose what is in the file first.",
+        "capital_empty": "Enter the initial capital first.",
+        "capital_wrong": "The capital must be a number above 0, like 2500.50.",
+        "tried_empty": "Enter how many you tried first.",
+        "tried_wrong": "The number of tries must be a whole number from 1.",
+        "cost_wrong": "The costs must be between 0 and 5, like 0.05.",
         "column": "{name}: {issue}"
       }
     },
@@ -1115,22 +1115,22 @@
       "change": "Change the file",
       "other": "Check another file",
       "back_to_result": "Back to the result",
-      "failed": "The check did not work",
+      "failed": "The check did not work.",
       "again": "Check again",
       "unsure": "The file may or may not have reached the server. You can just check again, because nothing is stored.",
       "no_answer": "The server cannot be reached. Your file and what you typed are still on this page. Try again.",
-      "hosted": "This site cannot check files for visitors without a login yet",
+      "hosted": "This site cannot check files for visitors without a login yet.",
       "expired": "The login has expired. Your file and what you typed are still here.",
       "refused": "The API does not accept the login. Your file and what you typed are still here.",
       "unreachable": "The login cannot be checked. Your file and what you typed are still here.",
       "without_login": "Go on without a login",
       "login": "Log in",
-      "login_note": "After a login you have to choose the file again",
+      "login_note": "After a login you have to choose the file again.",
       "check_login": "Check the login again"
     },
     "invalid": {
-      "title": "The file cannot be used yet",
-      "count": "{count, plural, one {# place} other {# places}} to correct",
+      "title": "The file cannot be used yet.",
+      "count": "{count, plural, one {# place} other {# places}} to correct.",
       "some": "{count, number} places to correct. These are the first {shown, number}.",
       "help": "Correct the file and choose it again. What you typed stays.",
       "row": "Row",
@@ -1138,7 +1138,7 @@
       "problem": "What is wrong and what to do",
       "whole": "Whole file",
       "choose": "Choose a new file",
-      "other": "A problem that this page does not know ({code})"
+      "other": "A problem that this page does not know ({code})."
     },
     "result": {
       "heading": "Result",
@@ -1147,12 +1147,13 @@
         "equity": "{kind, select, gain {A profit of {total}} loss {A loss of {total}} zero {Exactly break-even} other {Almost break-even}} in {count, number} {count, plural, one {day} other {days}}"
       },
       "line": {
-        "in": "{got}, {n, plural, =1 {but even a single try can get a result like this by chance} other {but the best of {n, number} tries can get a result like this by chance}}",
-        "above": "{got}, but the evidence is not strong enough {n, plural, =1 {even for a single try} other {for {n, number} tries}}",
-        "below": "{got}, less than {n, plural, =1 {pure luck usually makes} other {the best of {n, number} tries usually makes by luck}}",
-        "loss": "{got}, so there is no evidence that this method makes money",
-        "even": "{got}, so there is no evidence that this method makes money",
-        "found": "{got}, and the evidence passes both tests {n, plural, =1 {for a single try} other {for {n, number} tries}}"
+        "meaning": "{meaning}.",
+        "in": "{got}, {n, plural, =1 {but even a single try can get a result like this by chance} other {but the best of {n, number} tries can get a result like this by chance}}.",
+        "above": "{got}, but the evidence is not strong enough {n, plural, =1 {even for a single try} other {for {n, number} tries}}.",
+        "below": "{got}, less than {n, plural, =1 {pure luck usually makes} other {the best of {n, number} tries usually makes by luck}}.",
+        "loss": "{got}, so there is no evidence that this method makes money.",
+        "even": "{got}, so there is no evidence that this method makes money.",
+        "found": "{got}, and the evidence passes both tests {n, plural, =1 {for a single try} other {for {n, number} tries}}."
       },
       "why": {
         "NO_EVIDENCE": "Why it could still be luck",
@@ -1171,9 +1172,9 @@
         "band": "The green band is the range {used, plural, =1 {of results without any skill} other {of the best result out of {used, number} tries without any skill}}. It helps to see the size of luck and does not decide the verdict.",
         "real_tries": "The verdict still uses the {n, number} tries that you gave.",
         "no_band": "There is no luck band, because there is too little data to compare with.",
-        "dsr": "The DSR is {dsr} and must be {required}",
-        "interval": "The lower end of the 95% confidence interval of the mean result is not above 0",
-        "both": "The DSR is {dsr} and must be {required}, and the lower end of the 95% confidence interval of the mean result is above 0"
+        "dsr": "The DSR is {dsr} and must be at least {required}.",
+        "interval": "The lower end of the 95% confidence interval of the mean result is not above 0.",
+        "both": "The DSR is {dsr} and must be at least {required}, and the lower end of the 95% confidence interval of the mean result is above 0."
       },
       "best": {
         "title": "{removed, plural, =1 {Without the best {unit, select, trades {trade} other {day}}} other {Without the best {removed, number} {unit, select, trades {trades} other {days}}}}",
@@ -1189,7 +1190,7 @@
         "none": "Nothing added",
         "about": "about {cost}",
         "gone": "almost nothing",
-        "included": "after the {cost} that you entered",
+        "included": "After the {cost} that you entered.",
         "no_profit": "There is no profit even before costs go up, so there is no break-even.",
         "not_enough_data": "Not enough data: a file with account values has no trades, so the effect of costs is unknown."
       },
@@ -1210,7 +1211,7 @@
       "chart": {
         "money": "Total profit of",
         "percent": "Total return of",
-        "circles": "{count, plural, =1 {The circle is the best trade} other {The circles are the best {count, number} trades}}",
+        "circles": "{count, plural, =1 {The circle is the best trade} other {The circles are the best {count, number} trades}}.",
         "luck": "Pure luck gets",
         "total": "{kind, select, gain {Profit} loss {Loss} other {Total}}",
         "middle": "Middle of luck",
@@ -1218,7 +1219,7 @@
         "to_table": "View as table",
         "to_chart": "View as chart",
         "about": "{unit, select, trades {Total after each trade} other {Total after each day}}. Use the arrow keys.",
-        "hint": "Point, tap or use the arrow keys to see each {unit, select, trades {trade} other {day}}",
+        "hint": "Point, tap or use the arrow keys to see each {unit, select, trades {trade} other {day}}.",
         "trade": "Trade {number, number}",
         "closed": "closed {date}",
         "own": "this trade {value}",
@@ -1227,8 +1228,8 @@
         "single": "Profit and loss of each trade",
         "single_short": "Each trade",
         "counts": "{wins, number} with a profit, {losses, number} with a loss",
-        "even_trades": "{count, number} at zero",
-        "grouped": "1 bar = {count, number} trades, profits up and losses down",
+        "even_trades": "({count, number} at zero)",
+        "grouped": "1 bar = {count, number} trades, profits up and losses down.",
         "first": "{unit, select, trades {First trade} other {First day}}",
         "last": "{unit, select, trades {Trade {count, number}} other {Day {count, number}}}",
         "table": {

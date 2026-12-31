@@ -115,18 +115,21 @@ export const barsPath = (bars: Bar[], side: "gain" | "loss", count: number, { of
     })
     .join("");
 
+type Size = { width: number; height: number };
+type Point = { x: number; y: number };
 export type Box = { left: number; top: number; width: number; height: number };
 const HEIGHT = 20;
 const LETTER = 8.5;
 
 /**
  * Labels next to their points, in px: inside of the box, never over each other, and where they cover
- * the least of the line and of the circles.
+ * the least of the circles, then of the line, and then of the middle of luck.
  */
 export function labelBoxes(
-  labels: { x: number; y: number; text: string }[],
-  line: { x: number; y: number }[],
-  size: { width: number; height: number },
+  labels: (Point & { text: string })[],
+  line: Point[],
+  middle: Point[],
+  size: Size,
 ): Box[] {
   const placed: Box[] = [];
   for (const { x, y, text } of labels) {
@@ -147,7 +150,7 @@ export function labelBoxes(
         far,
       })),
     );
-    const inside = (box: Box, point: { x: number; y: number }, room: number) =>
+    const inside = (box: Box, point: Point, room: number) =>
       point.x > box.left - room &&
       point.x < box.left + box.width + room &&
       point.y > box.top - room &&
@@ -160,9 +163,10 @@ export function labelBoxes(
           box.top < one.top + one.height &&
           one.top < box.top + box.height,
       ).length *
-        1e6 +
-      labels.filter((label) => inside(box, label, 7)).length * 1e3 +
-      Math.min(900, line.filter((point) => inside(box, point, 1)).length * 20) +
+        1e10 +
+      labels.filter((label) => inside(box, label, 7)).length * 1e8 +
+      line.filter((point) => inside(box, point, 1)).length * 1e4 +
+      middle.filter((point) => inside(box, point, 1)).length * 20 +
       box.far;
     const { left, top, height } = tries.reduce((least, one) => (cost(one) < cost(least) ? one : least));
     placed.push({ left, top, width, height });
@@ -170,9 +174,9 @@ export function labelBoxes(
   return placed;
 }
 
-/** Points along the line at most 4 px apart, so that a long step is not taken for free room. */
-export function alongLine({ line, count, scale }: Chart, size: { width: number; height: number }) {
-  const points = line.map((value, at) => ({
+/** Points at most 4 px apart, so that a long step is not taken for free room. */
+function along(places: { at: number; value: number }[], { count, scale }: Chart, size: Size): Point[] {
+  const points = places.map(({ at, value }) => ({
     x: (size.width * across(at, count)) / 100,
     y: (size.height * scale.of(value)) / 100,
   }));
@@ -188,3 +192,8 @@ export function alongLine({ line, count, scale }: Chart, size: { width: number; 
     }));
   });
 }
+
+export const alongLine = (chart: Chart, size: Size): Point[] =>
+  along(chart.line.map((value, at) => ({ at, value })), chart, size);
+export const alongMiddle = (chart: Chart, size: Size): Point[] =>
+  along(chart.band.map(({ at, p50 }) => ({ at, value: p50 })), chart, size);
