@@ -11,7 +11,7 @@ type Props = { params: Promise<{ locale: string }> };
 type OwnText = "monte_carlo";
 
 /** For a page that does not exist yet. The issue of the real page replaces the file that uses this. */
-export function soonPage(group: GroupName, page?: OwnText) {
+export function soonPage(group: Exclude<GroupName, "tools">, page?: OwnText) {
   async function generateMetadata({ params }: Props): Promise<Metadata> {
     const locale = (await params).locale as Language;
     const t = await getTranslations({ locale, namespace: "shell" });

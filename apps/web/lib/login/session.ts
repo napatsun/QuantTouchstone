@@ -7,6 +7,7 @@
 
 import { choice } from "../api/choice";
 import { reach } from "../api/server";
+import { tellSignOut } from "./signed-out";
 
 const EARLY_MS = 60_000; // a new token is asked for this long before the old one ends
 const SIGNED_OUT = "signed-out";
@@ -147,6 +148,7 @@ export function createSession() {
   }
 
   async function signOut(): Promise<void> {
+    tellSignOut();
     forget();
     try {
       const url = await submit("signout");
@@ -163,6 +165,7 @@ export function createSession() {
 
   /** A new page has nothing of the old one in its memory. */
   function leave(): void {
+    tellSignOut();
     forget();
     choice.choose("mine"); // the next login starts without a choice
     location.replace(`/${location.pathname.split("/")[1] ?? ""}`); // the first page in this language

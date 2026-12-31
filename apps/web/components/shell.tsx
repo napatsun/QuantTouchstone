@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { inLanguage } from "../i18n/languages";
 import { FOOTER, readyPages } from "../lib/navigation";
 import { Account } from "./account";
+import { SampleStrip } from "./check/steps";
 import { Frame } from "./frame";
 import { LanguageMenu } from "./language";
 import { MainMenu, Tabs } from "./navigation";
@@ -26,6 +27,7 @@ export function Shell({ children }: { children: ReactNode }) {
         {t("skip")}
       </a>
       <DemoStrip />
+      <SampleStrip />
       <header
         className={`${WIDTH} flex w-full flex-wrap items-center justify-between py-1.5 md:gap-x-10 md:py-5 tool:md:py-1.5 tool:md:text-tool tool:lg:max-xl:gap-x-6`}
       >
@@ -56,7 +58,7 @@ export function Shell({ children }: { children: ReactNode }) {
       >
         <p>{t("disclaimer")}</p>
         {readyPages(FOOTER).map(({ name, path }) => (
-          <Link key={name} href={inLanguage(language, path)} className="hover:text-link">
+          <Link key={name} href={inLanguage(language, path)} className="relative after:absolute after:-inset-x-3 after:-inset-y-3 hover:text-link">
             {t(`pages.${name}`)}
           </Link>
         ))}

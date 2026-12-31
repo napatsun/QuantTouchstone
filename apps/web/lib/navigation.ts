@@ -8,6 +8,8 @@ export type Page = {
   isReady: boolean;
   /** It shows what the visitor brought, like a file of their own trades, and nothing simulated. */
   hidesDemoStrip?: true;
+  /** It shows its own steps where the tabs of the group would be. */
+  hasSteps?: true;
 };
 export type Group = { name: GroupName; pages: [Page, ...Page[]] };
 export type GroupName = "markets" | "lab" | "portfolio" | "assistant" | "tools";
@@ -30,14 +32,17 @@ export const GROUPS: Group[] = [
   {
     name: "tools",
     pages: [
-      { name: "check", path: "/check", isReady: false },
+      { name: "check", path: "/check", isReady: true, hidesDemoStrip: true, hasSteps: true },
       { name: "status", path: "/status", isReady: false },
       { name: "settings", path: "/settings", isReady: true },
     ],
   },
 ];
 
-export const FOOTER: Page[] = [{ name: "privacy", path: "/privacy", isReady: false }];
+export const FOOTER: Page[] = [
+  { name: "settings", path: "/settings", isReady: true },
+  { name: "privacy", path: "/privacy", isReady: false },
+];
 
 export const readyPages = (pages: Page[]): Page[] => pages.filter(({ isReady }) => isReady);
 
@@ -49,6 +54,9 @@ export const isUnder = (path: string, page: string): boolean =>
 
 export const hidesDemoStrip = (path: string, groups = GROUPS): boolean =>
   groups.some(({ pages }) => pages.some((page) => page.hidesDemoStrip && isUnder(path, page.path)));
+
+export const hasSteps = (path: string): boolean =>
+  GROUPS.some(({ pages }) => pages.some((page) => page.hasSteps && isUnder(path, page.path)));
 
 /** The first page has a frame of its own. That of the tools is denser (spec 09, section 4). */
 export const frameOf = (path: string): "home" | "tool" => (path === "/" ? "home" : "tool");

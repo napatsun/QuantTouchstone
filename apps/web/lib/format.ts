@@ -30,7 +30,7 @@ export function formatTime(instant: string, language: Language): string {
 export const formatDateTime = (instant: string, language: Language): string =>
   `${day(new Date(instant), language, "Asia/Bangkok")} ${formatTime(instant, language)}`;
 
-function number(value: number, digits: number, more: Intl.NumberFormatOptions = {}): string {
+export function formatNumber(value: number, digits: number, more: Intl.NumberFormatOptions = {}): string {
   const text = new Intl.NumberFormat("en-US", {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
@@ -42,28 +42,28 @@ function number(value: number, digits: number, more: Intl.NumberFormatOptions = 
 
 /** +1.25% of 0.0125, which is how the API sends it. */
 export const formatChange = (share: number): string =>
-  number(share, 2, { style: "percent", signDisplay: "exceptZero" });
+  formatNumber(share, 2, { style: "percent", signDisplay: "exceptZero" });
 
 /** +265.9% of 2.659, on the first page. */
 export const formatGain = (share: number, digits = 1): string =>
-  number(share, digits, { style: "percent", signDisplay: "exceptZero" });
+  formatNumber(share, digits, { style: "percent", signDisplay: "exceptZero" });
 
 /** 365.9: money that was 100 at the start. */
-export const formatMoney = (amount: number): string => number(amount, 1);
+export const formatMoney = (amount: number): string => formatNumber(amount, 1);
 
 export const formatPrice = (price: number): string =>
-  number(price, price !== 0 && Math.abs(price) < 1 ? 4 : 2);
+  formatNumber(price, price !== 0 && Math.abs(price) < 1 ? 4 : 2);
 
-export const formatSharpe = (sharpe: number, digits = 2): string => number(sharpe, digits);
+export const formatSharpe = (sharpe: number, digits = 2): string => formatNumber(sharpe, digits);
 
 /** +0.04 or −0.07, in a table where the sign is the first thing to see. */
 export const formatSignedSharpe = (sharpe: number): string =>
-  number(sharpe, 2, { signDisplay: "exceptZero" });
+  formatNumber(sharpe, 2, { signDisplay: "exceptZero" });
 
 /** 16.3% or −29.2%: a share that is no gain. */
-export const formatShare = (share: number, digits = 1): string => number(share, digits, { style: "percent" });
+export const formatShare = (share: number, digits = 1): string => formatNumber(share, digits, { style: "percent" });
 
-export const formatCount = (count: number): string => number(count, 0);
+export const formatCount = (count: number): string => formatNumber(count, 0);
 
 /** As short as it is exact: 2, 2.5 or 0.1. */
 export const formatPlain = (value: number): string => String(value).replace("-", "−");
@@ -72,4 +72,4 @@ export const formatPlain = (value: number): string => String(value).replace("-",
 export const formatMonth = (date: string, language: Language): string =>
   formatDate(date, language).replace(/^\S+ /, "");
 
-export const formatPValue = (p: number): string => (p < 0.001 ? "< 0.001" : number(p, 3));
+export const formatPValue = (p: number): string => (p < 0.001 ? "< 0.001" : formatNumber(p, 3));
