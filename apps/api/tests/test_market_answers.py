@@ -364,7 +364,7 @@ def test_status_of_the_owner(owner: TestClient) -> None:
     assert prices["succeeded_at"] is not None
     assert (prices["data_through"], prices["expected_through"]) == ("2026-03-31", "2026-03-31")
     assert prices["error"] == "HIDDENREAL 1"
-    assert len(data["sources"]) == 12
+    assert len(data["sources"]) == 13
     never = [one for one in data["sources"] if one["status"] == "never"]
     assert {"btc", "rates", "fx", "sec", "cleanup"} <= {one["job"] for one in never}
     assert [gap["symbol"] for gap in data["dividend_gaps"]] == ["ZQA"]
@@ -374,6 +374,27 @@ def test_status_of_the_owner(owner: TestClient) -> None:
     assert not get(owner, "/status/data")["data"]["sources"][0]["is_late"]
     at(owner, NOW + timedelta(days=4))
     assert get(owner, "/status/data")["data"]["sources"][0]["is_late"]  # as in `qts status`
+
+
+def test_the_check_of_the_list_has_succeeded_when_the_lists_differ(
+    owner: TestClient, mixed_database: Engine
+) -> None:
+    def check() -> dict[str, Any]:
+        found = get(owner, "/status/data")["data"]["sources"]
+        (one,) = [one for one in found if one["job"] == "index_check"]
+        return dict(one)
+
+    never = check()
+    assert (never["provider"], never["status"], never["is_late"]) == ("wikipedia", "never", False)
+    assert never["is_weekly"]
+    run(
+        mixed_database,
+        "INSERT INTO ingest_runs (job, provider, status, expected, received, finished_at) "
+        "VALUES ('index_check', 'wikipedia', 'succeeded', 504, 502, now())",
+    )
+    found = check()
+    assert (found["status"], found["error"]) == ("succeeded", None)
+    assert found["expected"] - found["received"] == 2
 
 
 def test_status_of_the_demo(demo: TestClient, mixed_database: Engine) -> None:

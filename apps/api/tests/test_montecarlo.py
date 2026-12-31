@@ -4,9 +4,19 @@ import json
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
+from uuid import UUID, uuid4
 
 import pytest
-from app.db.jobs import MONTE_CARLO
+from app.db import research
+from app.db.jobs import (
+    MONTE_CARLO,
+    OWNER_KEEPS,
+    SESSION_KEEPS,
+    CheckResult,
+    DemoWriter,
+    OwnerWriter,
+)
+from app.db.read import Reader
 from app.services import montecarlo, requests
 from app.services.requests import Limits
 from fastapi.testclient import TestClient
@@ -15,6 +25,7 @@ from sqlalchemy import Engine, text
 
 from apps.api.tests.lab import (
     OTHER,
+    SESSION,
     ask,
     change,
     codes,
@@ -126,7 +137,7 @@ def test_a_price(anyone: TestClient, long_market: Engine) -> None:
         name: "NO_TARGET"
         for name in (
             "target_price",
-            *(f"{m}.{n}" for m in ("gbm", "bootstrap") for n in montecarlo_probabilities()),
+            *(f"{m}.{n}" for m in ("gbm", "bootstrap") for n in empty_without_a_target()),
         )
     }
     with long_market.connect() as connection:
@@ -141,8 +152,231 @@ def test_a_price(anyone: TestClient, long_market: Engine) -> None:
             assert lives is None
 
 
-def montecarlo_probabilities() -> tuple[str, str]:
-    return ("close_above_probability", "touch_probability")
+def empty_without_a_target() -> tuple[str, ...]:
+    return ("close_above_probability", "touch_probability", "sample_paths.touched")
+
+
+# --- the lines of a price
+
+
+def lines_of(client: TestClient, job_id: str, model: str = "gbm") -> Any:
+    return ask(client, "GET", f"/montecarlo/{job_id}/paths?model={model}")["data"]
+
+
+def why(data: Any) -> dict[str, str]:
+    return {name: note["empty"] for name, note in data["notes"].items()}
+
+
+@pytest.mark.parametrize(("paths", "count"), [(200, 200), (1000, 1000), (1500, 1000)])
+def test_the_lines(anyone: TestClient, long_market: Engine, paths: int, count: int) -> None:
+    start = last_close(long_market, item(anyone))
+    body = price(anyone, target_price=start * 1.02, paths=paths, horizon_days=64)
+    main = simulate(anyone, "price", body)
+    for model in ("gbm", "bootstrap"):
+        shown = main["data"]["result"][model]
+        found = ask(anyone, "GET", f"/montecarlo/{main['data']['id']}/paths?model={model}")
+        data, sample = found["data"], shown["sample_paths"]
+        assert found["meta"] == main["meta"]
+        assert (data["model"], data["target_price"], data["notes"]) == (model, start * 1.02, {})
+        lines = data["paths"]
+        assert (lines["count"], lines["rounds"]) == (count, paths)
+        assert len(lines["prices"]) == len(lines["touched"]) == count
+        assert (lines["days"][0], lines["days"][-1], len(lines["days"])) == (0, 64, 64)
+        assert all(len(line) == 64 for line in lines["prices"])
+        # The sample is the first seven of the same lines.
+        assert sample == {
+            **lines,
+            "count": 7,
+            "prices": lines["prices"][:7],
+            "touched": lines["touched"][:7],
+        }
+        if paths == count:
+            assert sum(lines["touched"]) / count == shown["touch_probability"]
+    again = simulate(anyone, "price", body)["data"]
+    assert again["result"] == main["data"]["result"]
+    assert lines_of(anyone, again["id"])["paths"] == lines_of(anyone, main["data"]["id"])["paths"]
+
+
+def test_lines_without_a_target(anyone: TestClient, long_market: Engine) -> None:
+    done = simulate(anyone, "price", price(anyone))["data"]["id"]
+    data = lines_of(anyone, done)
+    assert (data["target_price"], data["paths"]["touched"]) == (None, None)
+    assert why(data) == {"target_price": "NO_TARGET", "paths.touched": "NO_TARGET"}
+
+
+def test_only_a_price_has_lines(
+    visitor: TestClient, owner: TestClient, long_market: Engine
+) -> None:
+    run_id = run(visitor, request(family(visitor), item(visitor)))["data"]["id"]
+    other = simulate(visitor, "bootstrap", {"run_id": run_id, **QUICK})["data"]["id"]
+    own = simulate(visitor, "price", price(visitor))["data"]["id"]
+    his = simulate(owner, "price", price(owner))["data"]["id"]
+    waits = ask(visitor, "POST", "/montecarlo/price", 202, price(visitor))["data"]["job_id"]
+    for client, job in (
+        *((visitor, one) for one in (other, run_id, waits, his, NOBODY)),
+        (owner, own),
+    ):
+        path = f"/montecarlo/{job}/paths?model=gbm"
+        assert error(client, "GET", path, 404) == ("NOT_FOUND", {})
+    for wrong in ("", "?model=x", "?model=gbm&more=1"):
+        assert error(visitor, "GET", f"/montecarlo/{own}/paths{wrong}", 422)[0] == "VALIDATION"
+    visitor.headers["X-Demo-Session"] = OTHER
+    assert error(visitor, "GET", f"/montecarlo/{own}/paths?model=gbm", 404)
+
+
+def test_no_other_answer_has_all_the_lines(anyone: TestClient, long_market: Engine) -> None:
+    done = simulate(anyone, "price", price(anyone, paths=1000, horizon_days=63))["data"]["id"]
+    for path in (f"/montecarlo/{done}", f"/jobs/{done}", "/families", "/audits"):
+        answer = anyone.get(f"/api/v1{path}")
+        assert answer.status_code == 200
+        assert len(answer.text) < 30_000, path
+        assert "all_paths" not in answer.text
+    # The database does not even send them to the API.
+    with long_market.connect() as connection:
+        reader = Reader(connection, is_demo=is_demo(anyone), session=SESSION)
+        stored = research.simulation(reader, UUID(done))
+    assert stored is not None and stored.result is not None
+    assert "all_paths" not in stored.result
+    assert "sample_paths" in stored.result["gbm"]
+
+
+def test_a_result_from_before_the_lines(anyone: TestClient, long_market: Engine) -> None:
+    """It opens as before and says why. No lines are made for it."""
+    before = simulate(anyone, "price", price(anyone, target_price=1.5))["data"]
+    change(
+        long_market,
+        "UPDATE jobs SET result = result - 'all_paths' #- '{gbm,sample_paths}' "
+        "#- '{bootstrap,sample_paths}' WHERE id = :id",
+        id=before["id"],
+    )
+    found = ask(anyone, "GET", f"/montecarlo/{before['id']}")["data"]
+    for model in ("gbm", "bootstrap"):
+        assert found["result"][model].pop("sample_paths") is None
+        del before["result"][model]["sample_paths"]
+        data = lines_of(anyone, before["id"], model)
+        assert (data["paths"], data["target_price"]) == (None, 1.5)
+        assert why(data) == {"paths": "NOT_RECORDED"}
+    assert found["result"] == before["result"]
+    assert why(found) == {f"{m}.sample_paths": "NOT_RECORDED" for m in ("gbm", "bootstrap")}
+
+
+# --- how many keep their lines
+
+
+def with_lines(engine: Engine) -> set[str]:
+    query = "SELECT id FROM jobs WHERE jsonb_typeof(result->'all_paths') = 'object'"
+    with engine.connect() as connection:
+        return {str(one) for one in connection.execute(text(query)).scalars()}
+
+
+def copies(
+    engine: Engine, job_id: str, count: int, *, session: str | None = None, shared: bool = False
+) -> list[str]:
+    """The same finished job again, each older than the one before."""
+    made = [str(uuid4()) for _ in range(count)]
+    for age, new in enumerate(made, 1):
+        change(
+            engine,
+            "INSERT INTO jobs (id, kind, scope, session_id, status, progress, request, result, "
+            "sources, created_at, finished_at, expires_at) SELECT :new, kind, scope, "
+            "CASE WHEN NOT :shared THEN coalesce(:session, session_id) END, status, progress, "
+            "request, result, sources, created_at, finished_at - :age * interval '1 minute', "
+            "CASE WHEN NOT :shared THEN expires_at END FROM jobs WHERE id = :id",
+            id=job_id,
+            new=new,
+            age=age,
+            session=session,
+            shared=shared,
+        )
+    return made
+
+
+def test_only_the_newest_keep_their_lines(anyone: TestClient, long_market: Engine) -> None:
+    keep = SESSION_KEEPS if is_demo(anyone) else OWNER_KEEPS
+    assert keep == (3 if is_demo(anyone) else 20)
+    first = simulate(anyone, "price", price(anyone, target_price=1.5))["data"]
+    older = copies(long_market, first["id"], keep + 1)
+    before = ask(anyone, "GET", f"/montecarlo/{older[-1]}")
+    # The other kinds do not count, and nothing of them is dropped.
+    done = run(anyone, request(family(anyone), item(anyone)))["data"]["id"]
+    simulate(anyone, "bootstrap", {"run_id": done, **QUICK})
+    assert len(with_lines(long_market)) == keep + 2
+    newest = simulate(anyone, "price", price(anyone))["data"]["id"]
+    assert with_lines(long_market) == {newest, first["id"], *older[: keep - 2]}
+    # The main result of one without them is the same, with its seven lines.
+    assert ask(anyone, "GET", f"/montecarlo/{older[-1]}") == before
+    assert before["data"]["result"]["gbm"]["sample_paths"]["count"] == 7
+    data = lines_of(anyone, older[-1])
+    assert (data["paths"], data["target_price"]) == (None, 1.5)
+    assert why(data) == {"paths": "NOT_KEPT"}
+
+
+def test_nobody_loses_the_lines_of_another(
+    visitor: TestClient, owner: TestClient, long_market: Engine
+) -> None:
+    own = simulate(visitor, "price", price(visitor))["data"]["id"]
+    his = simulate(owner, "price", price(owner))["data"]["id"]
+    others = {
+        his,
+        *copies(long_market, his, OWNER_KEEPS + 2),
+        *copies(long_market, own, SESSION_KEEPS + 2, session=OTHER),
+        *copies(long_market, own, SESSION_KEEPS + 2, shared=True),
+    }
+    mine = copies(long_market, own, SESSION_KEEPS + 2)
+    newest = simulate(visitor, "price", price(visitor))["data"]["id"]
+    assert with_lines(long_market) == others | {newest, own, *mine[: SESSION_KEEPS - 2]}
+    # And the owner drops only those of the owner.
+    of_visitors = with_lines(long_market) - set(list_of(long_market, "owner"))
+    simulate(owner, "price", price(owner))
+    left = with_lines(long_market)
+    assert left - set(list_of(long_market, "owner")) == of_visitors
+    assert len(left & set(list_of(long_market, "owner"))) == OWNER_KEEPS
+
+
+def list_of(engine: Engine, scope: str) -> list[str]:
+    with engine.connect() as connection:
+        query = text("SELECT id FROM jobs WHERE scope = :scope")
+        return [str(one) for one in connection.execute(query, {"scope": scope}).scalars()]
+
+
+def test_a_new_result_is_safe_if_the_old_lines_cannot_be_dropped(
+    anyone: TestClient, long_market: Engine, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The database refuses the second of the rows, so the first must not be changed either."""
+    first = simulate(anyone, "price", price(anyone))["data"]["id"]
+    keep = SESSION_KEEPS if is_demo(anyone) else OWNER_KEEPS
+    older = copies(long_market, first, keep + 2)
+    change(
+        long_market,
+        """CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+             IF OLD.status = 'succeeded' AND OLD.id = CAST(TG_ARGV[0] AS uuid)
+             THEN RAISE EXCEPTION 'secret 777007'; END IF; RETURN NEW; END $$""",
+    )
+    change(
+        long_market,
+        "CREATE TRIGGER refuse BEFORE UPDATE ON jobs FOR EACH ROW "
+        f"EXECUTE FUNCTION refuse('{older[-1]}')",
+    )
+    newest = simulate(anyone, "price", price(anyone))["data"]["id"]  # it says `succeeded`
+    assert lines_of(anyone, newest)["paths"]["count"] == 200
+    assert with_lines(long_market) == {newest, first, *older}
+    assert "old lines stay" in caplog.text
+    assert "777007" not in str([vars(record) for record in caplog.records])
+    # The next one does what this one could not.
+    change(long_market, "DROP TRIGGER refuse ON jobs")
+    last = simulate(anyone, "price", price(anyone))["data"]["id"]
+    assert with_lines(long_market) == {last, newest, first, *older[: keep - 3]}
+
+
+def test_a_cancelled_simulation_drops_nothing(visitor: TestClient, long_market: Engine) -> None:
+    first = simulate(visitor, "price", price(visitor))["data"]["id"]
+    older = copies(long_market, first, SESSION_KEEPS + 1)
+    sent = ask(visitor, "POST", "/montecarlo/price", 202, price(visitor))["data"]["job_id"]
+    ask(visitor, "DELETE", f"/jobs/{sent}")
+    result = CheckResult({"all_paths": {}}, ("synthetic",))
+    assert not DemoWriter(long_market, SESSION).save(UUID(sent), result)
+    assert not OwnerWriter(long_market).save(UUID(NOBODY), CheckResult({"all_paths": {}}, ("ecb",)))
+    assert with_lines(long_market) == {first, *older}
 
 
 def test_what_a_price_refuses(
@@ -342,11 +576,19 @@ def test_what_a_purge_leaves(
     }
     secret = 987.654321
     kept["price"] = simulate(owner, "price", price(owner, target_price=secret))["data"]
+    # One whose lines were dropped before. It has seven of them, and its result, until the purge.
+    dropped = simulate(owner, "price", price(owner))["data"]["id"]
+    change(
+        long_market,
+        "UPDATE jobs SET result = jsonb_set(result, '{all_paths}', 'null') WHERE id = :id",
+        id=dropped,
+    )
+    assert why(lines_of(owner, dropped))["paths"] == "NOT_KEPT"
     # One that waits: its target goes too, so it must not run without it.
     waits = ask(owner, "POST", "/montecarlo/price", 202, price(owner, target_price=secret))
     capsys.readouterr()
     assert purge("--dry-run") == 0
-    assert "jobs: 6 (emptied" in capsys.readouterr().out
+    assert "jobs: 7 (emptied" in capsys.readouterr().out
     assert purge("--yes") == 0
     for kind, before in kept.items():
         found = ask(owner, "GET", f"/montecarlo/{before['id']}")["data"]
@@ -355,6 +597,15 @@ def test_what_a_purge_leaves(
             "result": None,
             "notes": {"result": {"empty": "PURGED", "warnings": []}},
         }, kind
+    for job, target in ((kept["price"]["id"], "PURGED"), (dropped, "NO_TARGET")):
+        data = lines_of(owner, job)
+        assert (data["paths"], data["target_price"]) == (None, None)
+        assert why(data) == {"paths": "PURGED", "target_price": target}
+    with long_market.connect() as connection:
+        left = "SELECT count(*) FROM jobs WHERE scope = 'owner' AND result IS NOT NULL"
+        assert connection.execute(text(left)).scalar_one() == 0
+        lines = connection.execute(text("SELECT string_agg(t::text, '') FROM jobs t")).scalar_one()
+    assert "_paths" not in lines and '"touched"' not in lines
     # Also if there are prices again.
     change(
         long_market,

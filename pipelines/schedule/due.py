@@ -4,10 +4,11 @@
 The sources and their days are in `app.db`, because the API uses the same rules.
 """
 
+from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
 
-from app.db.sources import DAILY, FACTS, SEC, WEEKLY, Facts, to_facts
+from app.db.sources import DAILY, FACTS, INDEX_CHECK, SEC, WEEKLY, Facts, to_facts
 from sqlalchemy import Connection, text
 
 
@@ -15,6 +16,29 @@ def read_facts(connection: Connection) -> Facts:
     found = to_facts(connection.execute(text(FACTS)).mappings())
     connection.commit()
     return found
+
+
+LAST_CHECK = """
+    SELECT finished_at, expected - received AS differences FROM ingest_runs
+    WHERE job = :job AND provider = :provider AND status = 'succeeded' AND NOT is_demo
+    ORDER BY id DESC LIMIT 1
+"""
+
+
+@dataclass(frozen=True)
+class ListCheck:
+    """The last time that our list of the S&P 500 could be compared with the one in Wikipedia."""
+
+    finished_at: datetime
+    differences: int
+
+
+def read_check(connection: Connection) -> ListCheck | None:
+    """A check that failed after it changes nothing. None if there never was one."""
+    names = {"job": INDEX_CHECK.job, "provider": INDEX_CHECK.provider}
+    row = connection.execute(text(LAST_CHECK), names).one_or_none()
+    connection.commit()
+    return ListCheck(row.finished_at, row.differences) if row else None
 
 
 def expected_days(moment: datetime) -> dict[str, str]:
@@ -41,7 +65,7 @@ def weekly_done_on(facts: Facts, with_sec: bool, zone: Any) -> date | None:
     """The day of the last complete `qts weekly`. Without an email the reports are skipped."""
     days = []
     for source in WEEKLY:
-        if source == SEC and not with_sec:
+        if not source.needed or (source == SEC and not with_sec):
             continue
         fact = facts.get(source)
         if fact is None or fact.succeeded_at is None:

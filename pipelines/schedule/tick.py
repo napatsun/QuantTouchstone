@@ -53,6 +53,8 @@ class State:
     jobs: dict[str, str] = field(default_factory=dict)
     """The status of each source that the owner knows about."""
     waiting: int | None = None
+    differences: int | None = None
+    """Between our list of the S&P 500 and the one in Wikipedia, as the owner knows it."""
     checked_at: str | None = None
 
     @classmethod
@@ -127,7 +129,8 @@ def tick(world: World, state: State) -> str:
         state.tried_in = slot.isoformat()
     try:
         with world.connect() as connection:
-            facts = due.read_facts(connection)
+            before, facts = facts, due.read_facts(connection)
+            check = due.read_check(connection)
             waiting = world.count_waiting(connection, now.date())
     except OperationalError:
         world.log("the database was closed during the run")
@@ -137,7 +140,8 @@ def tick(world: World, state: State) -> str:
         cause = _cause(facts, codes)
         state.hold = not done and cause == state.cause
         state.cause = None if done else cause
-    _tell(world, state, _statuses(facts, codes, world.now(), world.with_sec), facts, waiting)
+    statuses = _statuses(before, facts, codes, world.now(), world.with_sec)
+    _tell(world, state, statuses, facts, waiting, check.differences if check else None)
     return "ran" if codes else "done" if done else "waits"
 
 
@@ -182,8 +186,13 @@ def _note_done(
     return done
 
 
-def _statuses(facts: Facts, codes: dict[str, int], now: datetime, with_sec: bool) -> dict[str, str]:
-    """`late` is only for a run that succeeded: the source itself has nothing newer."""
+def _statuses(
+    before: Facts, facts: Facts, codes: dict[str, int], now: datetime, with_sec: bool
+) -> dict[str, str]:
+    """`late` is only for a run that succeeded: the source itself has nothing newer.
+
+    `before` is from before the commands ran.
+    """
     found = {DATABASE: OK}
     for source, fact in facts.items():
         if source == SEC and not with_sec:
@@ -192,9 +201,15 @@ def _statuses(facts: Facts, codes: dict[str, int], now: datetime, with_sec: bool
             found[source.name] = STALE if is_late(source, fact, now) else OK
         else:  # `running` is a run that was killed
             found[source.name] = PARTIAL if fact.status == "partial" else FAILED
-    explained = FAILED in found.values()
     for name, code in codes.items():
-        # A command that failed without a source that did: it could not even start.
+        # A command that failed without a source that did: it could not even start. A failure from
+        # before, or of a source of the other command, is no reason.
+        explained = any(
+            fact.status not in ("succeeded", "partial")
+            and source.weekly == (name == "weekly")
+            and (source not in before or before[source].number != fact.number)
+            for source, fact in facts.items()
+        )
         found[name] = FAILED if code not in (0, 3) and not explained else OK
     return found
 
@@ -216,6 +231,7 @@ def _tell(
     statuses: dict[str, str],
     facts: Facts,
     waiting: int | None,
+    differences: int | None = None,
 ) -> None:
     """A notification for what changed since the last one, also when it is good again."""
     counts = {
@@ -231,5 +247,13 @@ def _tell(
     if waiting is not None and waiting != (state.waiting or 0):
         changes.append(f"รออนุมัติจำนวนหุ้น: {waiting:,}")
     state.waiting = waiting
+    if differences is not None:  # None: never compared, or this tick did not look
+        if differences != (state.differences or 0):
+            changes.append(
+                f"รายชื่อ S&P 500 ต่างจาก Wikipedia: {differences:,} ตัว"
+                if differences
+                else "รายชื่อ S&P 500 ตรงกับ Wikipedia แล้ว"
+            )
+        state.differences = differences
     if changes:
         world.notify(TITLE, ", ".join(changes))

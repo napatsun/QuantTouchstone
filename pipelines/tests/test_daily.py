@@ -17,10 +17,11 @@ from pipelines.jobs import prices as price_job
 from pipelines.jobs._runs import INGEST_LOCK, Run, one_at_a_time, recorded
 from pipelines.jobs._sequence import Step, run_steps
 from pipelines.jobs.reference import ingest_assets, ingest_reference
-from pipelines.providers import usdthb
+from pipelines.providers import usdthb, wikipedia
 from pipelines.providers._http import SourceError
 from pipelines.schedule import due
 from pipelines.tests.fake_alpaca import KEYS, Fake, Stock
+from pipelines.tests.fake_wikipedia import fake_source, members_page
 from pipelines.tests.test_ingest import HEADER, members, query, runs, scalars
 from pipelines.tests.test_official_sources import ecb, fed, treasury
 
@@ -74,6 +75,8 @@ def ready(
     monkeypatch.setattr(cli, "get_engine", lambda: database)
     monkeypatch.setattr(cli, "Alpaca", lambda _: fake.source())
     monkeypatch.setattr(cli, "make_get", lambda: net)
+    same = members_page(cli.REFERENCE / "sp500.csv", NOW.date())
+    monkeypatch.setattr(wikipedia, "make_get", fake_source(lambda: same))
     monkeypatch.setattr(cli, "_now", lambda: fake.now)
     monkeypatch.setattr(cli, "_today", lambda: fake.now.date())
     return database

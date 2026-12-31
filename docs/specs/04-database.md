@@ -407,7 +407,7 @@ CREATE TABLE ingest_runs (
   is_demo boolean NOT NULL DEFAULT false,
   job text NOT NULL, provider text NOT NULL,
   status text NOT NULL CHECK (status IN ('running','succeeded','partial','failed')),
-  expected integer, received integer,
+  expected integer, received integer,       -- index_check ใช้ความหมายอื่น ดูข้อ 5
   data_through date,
   error text,
   started_at timestamptz NOT NULL DEFAULT now(),
@@ -477,6 +477,10 @@ CREATE TRIGGER share_approvals_no_truncate BEFORE TRUNCATE ON share_approvals
 - **งานที่เลย `expires_at`** อ่าน รัน และนับไม่ได้ทันที ไม่ต้องรอ `qts daily` ลบ งานของเดโมใน family หมดอายุพร้อม family ผลตัวอย่างกลาง (`expires_at` เป็น `NULL`) ไม่หมดอายุ
 - **`backtest_runs.id` เท่ากับ `jobs.id` ของงานที่สร้าง** ทั้ง owner และเดโม จึงหาผลได้หลังล้าง `jobs.result` `audit_reports.id` ใช้กฎเดียวกัน และแหล่งข้อมูลของรายงานอยู่ใน `jobs.sources` ของงานนั้น
 - **`sources`:** ตารางที่คำนวณต่อต้องใส่ทุกแหล่งที่ใช้ รวมแหล่งของข้อมูลต้นทางที่คำนวณมาอีกชั้น ค่าว่างแปลว่าไม่รู้จัก สิทธิ์ใช้แบบที่เข้มที่สุดในรายการ: มี `alpaca`, `finnhub` หรือค่าที่ไม่รู้จักแม้แหล่งเดียว ถือว่าส่งให้ AI และเผยแพร่ไม่ได้
+- **`ingest_runs` ของ `index_check`** (ตรวจรายชื่อ S&P 500 กับ Wikipedia, 03 ข้อ 5): `expected` คือจำนวน symbol ที่อยู่ในรายชื่อใดรายชื่อหนึ่ง และ `received` คือจำนวนที่อยู่ในทั้งสอง `expected - received` จึงเป็น**จำนวนที่รายชื่อต่างกัน ไม่ใช่ข้อมูลที่ขาด** เช่น เข้า 1 และออก 1 จาก 503 ได้ 504 กับ 502
+  - `status` เป็น `succeeded` ทุกครั้งที่ตรวจได้ แม้รายชื่อต่าง และเป็น `failed` เมื่อตรวจไม่ได้ ซึ่ง `expected` ว่าง ไม่มี `partial`
+  - `error` ใช้เฉพาะเมื่อล้มเหลว ไม่มี symbol จำนวนที่แยกเข้าและออกไม่ได้เก็บ อยู่ในบรรทัดผลและ log
+  - job `reference` แหล่ง `wikipedia` คือการนำ `sp500.csv` เข้าฐาน ไม่ใช่การตรวจนี้
 - **ข้อมูลที่ลบไม่ได้ห้ามมีราคา:** `trials` และ `forward_signals` เก็บได้เฉพาะ config, น้ำหนัก, hash และ Sharpe ห้ามเก็บราคา ชุดผลตอบแทน หรือมูลค่า `backtest_runs.metrics` และ `audit_reports.gates` เก็บได้เฉพาะค่าสรุป ไม่เก็บชุดรายวันหรือราคา ชุดรายวันทั้งของกลยุทธ์และ buy & hold อยู่ใน `backtest_runs.equity` เท่านั้น เพราะ `qts purge` ล้างเฉพาะคอลัมน์นั้น
 - `trials.config` เป็น JSON เรียง key ไม่มีช่องว่าง ประกอบด้วย `strategy`, `params`, `instrument_ids` (เรียงแล้ว), `start`, `end`, `costs`, `rf` (`{"series":"UST13W"}` หรือ `{"annual":0.02}`) และ `seed` (เฉพาะกลยุทธ์สุ่ม) `config_hash` คือ SHA-256 ของข้อความนี้
 - **`backtest_runs.config`** มี `start`, `end`, `costs` และ `rf` รูปแบบเดียวกับ `trials.config` ส่วน `strategy`, `params`, `instrument_ids` และ `seed` อยู่ในคอลัมน์ของตัวเอง รวมกันแล้วต้องได้ config และ `config_hash` เดียวกับ `trials` ของ run นั้น (`seed` นับเฉพาะกลยุทธ์สุ่ม) เพราะการนับเพื่อนบ้านของ sensitivity ต้องสร้าง config ของ run กลับมา
@@ -499,6 +503,12 @@ CREATE TRIGGER share_approvals_no_truncate BEFORE TRUNCATE ON share_approvals
 - **ข้อมูลกราฟของรายงาน audit** อยู่ใน `audit_reports.config.details` มีเฉพาะ Sharpe กับ Sharpe ที่ต้องได้ของ G3 และของ G5 คือขอบช่อง จำนวนนับต่อช่อง (ไม่เกิน 40 ช่อง) Sharpe ของ run จำนวนรอบที่ดีเท่ากันหรือดีกว่า จำนวนรอบทั้งหมด และจำนวนรอบที่ไม่มี Sharpe **ห้ามมีค่ารายรอบหรือรายวัน** จึงคงไว้หลัง `qts purge` ได้ รายงานก่อน 1.6.35 ไม่มีส่วนนี้ ห้ามเติมหรือแก้ย้อนหลัง
 - **walk-forward และ sensitivity ไม่มีตาราง** ผลอยู่ใน `jobs.result` ทั้งเดโมและ owner มีเฉพาะค่าสรุปของแต่ละช่วง ไม่มีชุดรายวัน ของ owner ถูก `qts purge` ล้าง
 - **Monte Carlo ทั้ง 5 ชนิดไม่มีตาราง** ใช้กฎเดียวกัน `jobs.kind` คือชื่อชนิด ไม่มีชนิดใดนับเป็น trial งานเดโมที่เกี่ยวกับ run หมดอายุพร้อม family ส่วน `price` ไม่ผูกกับ family จึงหมดอายุ 24 ชั่วโมงหลังกด ผลของ `price` เท่านั้นที่มีราคา
+- **เส้นจำลองของ `price` (07 ข้อ 6.5)** อยู่ใน `jobs.result` ของงานเดียวกัน ไม่มีตารางใหม่
+  - `gbm.sample_paths` และ `bootstrap.sample_paths` คือ 7 เส้นแรก อยู่คู่กับผลหลักเสมอ ส่วน `all_paths.gbm` และ `all_paths.bootstrap` คือเส้นทั้งชุด
+  - การอ่านผลหลักตัด `all_paths` ออกตั้งแต่ใน SQL ส่วนสถานะงานและรายการต่างๆ ไม่อ่าน `result` ของ `price`
+  - **เก็บเส้นทั้งชุดเฉพาะงานล่าสุด:** owner 20 งาน เดโม 3 งานต่อ session นับเฉพาะ `price` ที่สำเร็จและยังมีผล เรียงตามเวลาที่เสร็จ งานที่เก่ากว่านั้น `all_paths` เป็น `null` ของ JSON โดยผลหลักและ 7 เส้นไม่เปลี่ยน ไม่มีช่องนี้เลยแปลว่างานทำก่อน 1.6.36
+  - ตัดหลังบันทึกผลใหม่แล้ว ใน transaction ของตัวเอง ตัดไม่สำเร็จผลใหม่ก็ยังอยู่และไม่มีงานใดถูกแก้ครึ่งเดียว งานถัดไปตัดให้เอง เพราะดูทุกงานใหม่ทุกครั้ง
+  - การตัดของ session หนึ่งไม่แตะ session อื่น, owner หรือผลตัวอย่างกลาง
 - **`jobs.request`** ไม่ถูก `qts purge` ล้าง จึงห้ามมีราคาหรือวันที่ของช่วงปันผลที่ขาด (`DIVIDEND_GAP`) ข้อยกเว้นเดียวคือ `target_price` ของ `price` ซึ่ง `qts purge` ลบออก และ `with_target` ที่เหลืออยู่บอกว่างานนั้นเคยมีเป้าหมาย `audit_reports.warnings` ใช้กฎเดียวกัน คำเตือนนี้คิดใหม่ทุกครั้งที่เปิด run หรือรายงาน
 - `audit_reports.data_hash` คือ SHA-256 ของคู่ `config_hash:data_hash` ทุก config ใน family เรียงตาม `config_hash` คั่นแต่ละคู่ด้วยขึ้นบรรทัดใหม่ (`\n`) ไม่มีตัวปิดท้าย เข้ารหัส UTF-8 ค่าอ้างอิงอยู่ใน 12 ข้อ 5
 - **ตัวเลขต้องเป็นค่าจริง:** ทุกการเขียนผ่านชั้นกลางใน `app.db` ซึ่งปฏิเสธ `NaN` และ infinity ในทุกคอลัมน์ตัวเลข รวมตัวเลขใน `jsonb` เพราะ PostgreSQL ยอมรับ `NaN` แม้มี `CHECK (open > 0)` ค่าที่ไม่มีให้เป็น `NULL` ข้อความ error บอกตารางและคอลัมน์ ห้ามมีค่าของข้อมูล
@@ -509,6 +519,13 @@ CREATE TRIGGER share_approvals_no_truncate BEFORE TRUNCATE ON share_approvals
 
 ## 6. ขนาดโดยประมาณ
 S&P 500 ตั้งแต่ 2016 ≈ 1.39 ล้านแถว ประมาณ 180–220 MB รวม index อยู่ในเครื่องเจ้าของเท่านั้น ส่วน Neon (`hosted`) มีข้อมูลจำลองและแหล่งราชการ จึงเล็กกว่า 1 GB มาก หน้า F-19 แสดงขนาดและเตือนเมื่อเกิน 700 MB
+
+**เส้นจำลองของ `price`:** ราว 0.5–0.7 MB ต่องาน (สองวิธีรวมกัน) เทียบกับผลหลัก 7–31 KB
+
+| ใคร | เก็บเส้นครบ | ขนาดสูงสุดโดยประมาณ |
+|---|---|---|
+| owner | 20 งาน | 14 MB |
+| เดโม | 3 งานต่อ session หมดอายุใน 24 ชั่วโมง | 2 MB ต่อ session ถ้าไม่ตัดจะเป็นราว 18 MB ที่ 30 งานต่อวัน |
 
 ## 7. ลบข้อมูลของแหล่งที่เลิกใช้
 คำสั่งเดียว รันบนเครื่องเจ้าของ:
@@ -527,7 +544,7 @@ qts purge --source alpaca
 | `indicators_latest`, `valuations_latest`, `sentiment_daily`, `pair_scans`, `alert_events` | ลบแถวที่เข้าข่าย |
 | `backtest_runs` | `equity` เป็น `NULL` และใส่ `purged_at` แถวยังอยู่เพราะ `trials` อ้างถึง |
 | `audit_reports` | คงไว้ มีเฉพาะค่าสรุปตามกฎข้อ 5 รวมข้อมูลกราฟแท่งของ G5 ซึ่งมีแค่ขอบช่อง จำนวนนับ และ Sharpe สรุป |
-| `jobs` ของ owner | `result` เป็น `NULL` และเอา `target_price` ออกจาก `request` ทุกสถานะ รวมงานที่ล้มเหลว ถูกยกเลิก ถูกตัด และรอคิว แถวและส่วนที่เหลือของ `request` ยังอยู่ เพราะใช้นับเพื่อนบ้านของ sensitivity |
+| `jobs` ของ owner | `result` เป็น `NULL` รวมเส้นจำลองของ `price` ทั้ง 7 เส้นและทั้งชุด และเอา `target_price` ออกจาก `request` ทุกสถานะ รวมงานที่ล้มเหลว ถูกยกเลิก ถูกตัด และรอคิว แถวและส่วนที่เหลือของ `request` ยังอยู่ เพราะใช้นับเพื่อนบ้านของ sensitivity |
 | `trials`, `forward_signals` | ลบไม่ได้ และไม่มีราคาตามกฎข้อ 5 |
 | `ingest_runs`, `share_approvals` และตารางที่เหลือ | คงไว้ รายชื่อพร้อมเหตุผลอยู่ใน `pipelines/jobs/purge.py` |
 | ไฟล์ | `data/raw/<แหล่ง>/`, `data/raw/<แหล่ง>_…/` (เช่น `alpaca_spike`) และไฟล์ใน `data/snapshots/` กับ `data/private/` ที่ `manifest.json` ระบุแหล่งนี้ แม้มีแหล่งอื่นด้วย |

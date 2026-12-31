@@ -4,21 +4,17 @@ It only reads. No symbol and no price is shown.
 """
 
 from collections.abc import Callable
-from datetime import date, datetime
+from datetime import datetime
 from typing import Any
 
 from app.db.sources import DAILY, WEEKLY, Facts, Source, is_late
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection
 
 from pipelines.jobs.sec import count_waiting
-from pipelines.schedule.due import read_facts
+from pipelines.providers.wikipedia import LICENSE
+from pipelines.schedule.due import read_check, read_facts
 
 type Say = Callable[[str], None]
-
-LIST_CHECKED = """
-    SELECT max(data_through) FROM ingest_runs
-    WHERE job = 'reference' AND provider = 'wikipedia' AND status = 'succeeded' AND NOT is_demo
-"""
 
 
 def show(connection: Connection, now: datetime, say: Say) -> int:
@@ -26,8 +22,15 @@ def show(connection: Connection, now: datetime, say: Say) -> int:
     facts = read_facts(connection)
     say(f"{'source':<26}{'last run':<11}{'last complete run':<19}{'data up to':<12}")
     late = [source for source in (*DAILY, *WEEKLY) if _line(source, facts, now, say)]
-    checked: date | None = connection.execute(text(LIST_CHECKED)).scalar_one()
-    say(f"the list of the S&P 500 was last checked on: {checked or 'never'}")
+    check = read_check(connection)
+    day = check.finished_at.astimezone(now.tzinfo).date() if check else "never"
+    say(f"the list of the S&P 500 was last compared with Wikipedia ({LICENSE}) on: {day}")
+    if check and check.differences:
+        say(
+            f"  the lists differ, symbols: {check.differences:,}. Run `qts index check` to see them"
+        )
+    elif check:
+        say("  the lists are the same")
     say(f"share counts that wait for your approval: {count_waiting(connection, now.date())}")
     if late:
         say(

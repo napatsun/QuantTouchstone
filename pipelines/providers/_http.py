@@ -1,7 +1,7 @@
 """Requests to public sources that need no key and no name."""
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 import httpx2 as httpx
 
@@ -16,30 +16,50 @@ class SourceError(Exception):
 
 
 def make_get(
-    transport: httpx.BaseTransport | None = None, sleep: Callable[[float], None] = time.sleep
+    transport: httpx.BaseTransport | None = None,
+    sleep: Callable[[float], None] = time.sleep,
+    *,
+    agent: str = AGENT,
+    waits: Sequence[float] = WAITS,
+    timeout: float = 60,
+    limit: int | None = None,
 ) -> Get:
-    """No redirects to another place, and no proxy or .netrc from the environment."""
+    """No redirects to another place, and no proxy or .netrc from the environment.
+
+    `waits` are the seconds before each new try after a 429, empty for no new try. `limit` is how
+    many bytes an answer may have.
+    """
     http = httpx.Client(
-        headers={"User-Agent": AGENT},
-        timeout=60,
+        headers={"User-Agent": agent},
+        timeout=timeout,
         transport=transport,
         follow_redirects=False,
         trust_env=False,
     )
 
     def get(url: str) -> bytes:
-        for wait in (*WAITS, None):
+        for wait in (*waits, None):
             try:
-                response = http.get(url)
+                with http.stream("GET", url) as response:
+                    if response.status_code == 200:
+                        return _body(response, limit)
             except httpx.TimeoutException:
                 raise SourceError("timeout") from None
             except httpx.HTTPError as error:
                 raise SourceError(f"no connection ({type(error).__name__})") from None
-            if response.status_code == 200:
-                return response.content
             if response.status_code != 429 or wait is None:
                 break
             sleep(wait)
         raise SourceError(f"status {response.status_code}")
 
     return get
+
+
+def _body(response: httpx.Response, limit: int | None) -> bytes:
+    """Counted after it is unpacked, so that a small answer cannot become a very large one."""
+    body = bytearray()
+    for part in response.iter_bytes():
+        body += part
+        if limit is not None and len(body) > limit:
+            raise SourceError(f"the answer has more than {limit:,} bytes")
+    return bytes(body)
