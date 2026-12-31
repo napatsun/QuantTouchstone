@@ -29,13 +29,14 @@ from pipelines.jobs._runs import (
 )
 from pipelines.jobs._sequence import Step, run_steps
 from pipelines.jobs.cleanup import delete_expired
+from pipelines.jobs.index_check import check_index
 from pipelines.jobs.indicators import calculate_indicators
 from pipelines.jobs.official import ingest_fx, ingest_rates
 from pipelines.jobs.prices import ingest_btc, ingest_prices
 from pipelines.jobs.reference import BY_HAND, ingest_assets, ingest_reference, members_on
 from pipelines.jobs.sec import count_waiting, ingest_sec, report
 from pipelines.jobs.valuations import calculate
-from pipelines.providers import usdthb
+from pipelines.providers import usdthb, wikipedia
 from pipelines.providers._http import make_get
 from pipelines.providers.alpaca import NAME as ALPACA
 from pipelines.providers.alpaca import Alpaca
@@ -71,12 +72,17 @@ def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) 
         parts.add_parser(name, help=words).set_defaults(run=_runner(f"ingest {name}", steps))
     for name, run, words in (
         ("daily", run_daily, "everything that is new since the last time, from every source"),
-        ("weekly", run_weekly, "reference and sec, once a week"),
+        ("weekly", run_weekly, "reference, index check and sec, once a week"),
     ):
         command = commands.add_parser(name, help=words)
         words = "for the timer: no symbol in the output, and a missing key of Alpaca is a failure"
         command.add_argument("--scheduled", action="store_true", help=words)
         command.set_defaults(run=run)
+    index = commands.add_parser("index", help="our list of the S&P 500")
+    words = "compare it with the one in Wikipedia and show the differences, nothing is changed"
+    index.add_subparsers(required=True).add_parser("check", help=words).set_defaults(
+        run=run_index_check
+    )
     for name, step, words in (
         ("prices", prices, "stocks, funds, dividends and splits from Alpaca, needs its key"),
         ("btc", btc, "BTC/USD from Alpaca, needs its key"),
@@ -299,9 +305,10 @@ def run_weekly(arguments: argparse.Namespace) -> int:
         "weekly",
         [
             Step("reference", partial(reference, hide=hide), 1),
+            Step("index check", index_check, 1),
             Step("assets", partial(assets, hide=hide), 1),
             Step("approvals", partial(approvals, hide=hide), 1),
-            Step("sec", partial(sec_or_skip, hide=hide), 87),
+            Step("sec", partial(sec_or_skip, hide=hide), 86),
         ],
     )
     waiting = "unknown"
@@ -313,6 +320,11 @@ def run_weekly(arguments: argparse.Namespace) -> int:
             print(f"qts weekly: {explain(error)}", file=sys.stderr, flush=True)
     _say_waiting(waiting)
     return code
+
+
+def run_index_check(_: argparse.Namespace) -> int:
+    """0 if the lists could be compared, also if they differ."""
+    return _run_all("index check", [Step("index check", partial(index_check, details=True), 1)])
 
 
 def _run_all(name: str, steps: Sequence[Step]) -> int:
@@ -360,6 +372,19 @@ def _step(name: str, work: Callable[[], Run], *, hide: bool = False) -> int:
 def reference(connection: Connection, *, hide: bool = False) -> int:
     file = REFERENCE / "sp500.csv"
     return _step("reference", lambda: ingest_reference(connection, file), hide=hide)
+
+
+def index_check(connection: Connection, *, details: bool = False) -> int:
+    """The line has only counts. The symbols are for the owner, with `details`."""
+    try:
+        found = check_index(connection, wikipedia.make_get(), REFERENCE / "sp500.csv", _today())
+    except ERRORS as error:
+        print(f"index check: FAILED: {explain(error)}", flush=True)
+        return EXIT_CODES[FAILED]
+    print(f"index check: {found.run.status.upper()}: {found.summary()}", flush=True)
+    if details:
+        found.show(_say)
+    return EXIT_CODES[found.run.status]
 
 
 def assets(connection: Connection, *, hide: bool = False) -> int:

@@ -24,8 +24,9 @@ SYSTEM_VARIABLES = ("HOME", "USER", "TMPDIR", "PATH", "LANG", "LC_ALL")
 # Only lines that the jobs write on purpose. Anything else, such as a traceback, could have a
 # symbol or a value in it, so it is only counted.
 SAFE = re.compile(
-    r"(prices|btc|rates|fx ecb|fx fed|valuations|indicators|cleanup|reference|assets|approvals|sec"
-    r"|qts daily|qts weekly|share counts that wait for your approval): "
+    r"(prices|btc|rates|fx ecb|fx fed|valuations|indicators|cleanup|reference"
+    r"|index check|assets|approvals|sec|qts daily|qts weekly"
+    r"|share counts that wait for your approval): "
 )
 
 

@@ -1,6 +1,7 @@
 """The members of the S&P 500 from data/reference (spec 03, section 5)."""
 
 import csv
+from collections.abc import Mapping
 from datetime import date
 from pathlib import Path
 
@@ -20,7 +21,7 @@ def ingest_reference(connection: Connection, path: Path) -> Run:
     `sources` keeps what other jobs added to it.
     """
     with recorded(connection, JOB, PROVIDER) as run:
-        members = _read(path)
+        members = read_members(path)
         names = {row["symbol"]: row for row in members}  # the last period of a symbol wins
         insert(connection, "universes", [UNIVERSE])
         sources = _with_source(connection, PROVIDER)
@@ -68,11 +69,11 @@ def ingest_reference(connection: Connection, path: Path) -> Run:
 
 def members_on(path: Path, day: date) -> list[str]:
     """The symbols that are in the index on this day."""
-    return [
-        row["symbol"]
-        for row in _read(path)
-        if row["valid_from"] <= str(day) <= (row["valid_to"] or str(day))
-    ]
+    return [row["symbol"] for row in read_members(path) if is_member(row, day)]
+
+
+def is_member(row: Mapping[str, str], day: date) -> bool:
+    return row["valid_from"] <= str(day) <= (row["valid_to"] or str(day))
 
 
 def ingest_assets(connection: Connection, path: Path) -> Run:
@@ -114,7 +115,8 @@ def _with_source(connection: Connection, source: str) -> dict[tuple[str, str], l
     }
 
 
-def _read(path: Path) -> list[dict[str, str]]:
+def read_members(path: Path) -> list[dict[str, str]]:
+    """All rows of the file. The text of an error has the symbol of the row."""
     with path.open(encoding="utf-8", newline="") as file:
         rows = list(csv.DictReader(file))
     keys = set()
