@@ -5,13 +5,15 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from app.db import queue
 from app.db.jobs import DemoWriter
 from app.db.market import read_market
-from app.services import inputs
+from app.db.read import Reader
+from app.services import audits, inputs
 from app.services.inputs import WatchedMarket
 from fastapi.testclient import TestClient
 from quanttouchstone.audit import report as core
@@ -129,6 +131,7 @@ def test_an_audit_is_the_one_of_the_core(anyone: TestClient, long_market: Engine
     markets = {market.instrument_id: market}
     expected = plain(core.audit(base, ledger, markets, seed=7, rounds=1500).as_dict())
     expected["config"]["external_trials"] = 2
+    expected |= expected["config"].pop("details") | {"notes": {}}
     assert {name: found[name] for name in expected} == expected
     assert (found["n_trials"], len(found["gates"])) == (11, 8)
     assert (found["run_id"], found["family_id"]) == (done["id"], one)
@@ -388,6 +391,127 @@ def test_the_data_of_another_instrument_of_the_family(
     assert codes(ask(owner, "GET", f"/backtests/{done}")) == []
 
 
+def forget_details(engine: Engine, client: TestClient) -> None:
+    """As the reports from before 1.6.35."""
+    if is_demo(client):
+        change(
+            engine,
+            "UPDATE jobs SET result = result #- '{report,config,details}' WHERE kind = 'audit'",
+        )
+    else:
+        change(engine, "UPDATE audit_reports SET config = config - 'details'")
+
+
+def test_a_report_from_before_the_chart(anyone: TestClient, long_market: Engine) -> None:
+    done = run(anyone, request(family(anyone), item(anyone)))["data"]["id"]
+    new = audit(anyone, done)["data"]
+    assert new["notes"] == {} and new["permutation"]["rounds"] > 0
+    forget_details(long_market, anyone)
+    old = ask(anyone, "GET", f"/audits/{new['id']}")["data"]
+    why = {"empty": "NOT_RECORDED", "warnings": []}
+    empty = {"dsr": None, "permutation": None, "notes": {"dsr": why, "permutation": why}}
+    assert old == new | empty
+
+
+@pytest.mark.parametrize(
+    ("dsr", "gate", "expected"),
+    [
+        ({"sharpe": 0.4, "sharpe_required": None}, 0.2, {"dsr.sharpe_required": "OUT_OF_REACH"}),
+        ({"sharpe": 0.4, "sharpe_required": None}, None, {"dsr.sharpe_required": "NOT_DEFINED"}),
+        (
+            {"sharpe": None, "sharpe_required": None},
+            None,
+            {"dsr.sharpe": "NOT_DEFINED", "dsr.sharpe_required": "NOT_DEFINED"},
+        ),
+    ],
+)
+@pytest.mark.parametrize("skipped", ["too_few_shifts", "zero_deviation"])
+def test_why_a_detail_is_empty(
+    dsr: dict[str, Any], gate: float | None, expected: dict[str, str], skipped: str
+) -> None:
+    gates = [
+        {"id": "G3_DSR", "value": gate, "reason_key": "any"},
+        {"id": "G5_PERMUTATION", "value": None, "reason_key": f"audit.permutation.{skipped}"},
+    ]
+    found = SimpleNamespace(config={"details": {"dsr": dsr, "permutation": None}}, gates=gates)
+    shown = audits._details(found)  # type: ignore[arg-type]
+    why = "TOO_FEW_SHIFTS" if skipped == "too_few_shifts" else "NOT_DEFINED"
+    assert {name: one.empty for name, one in shown["notes"].items()} == expected | {
+        "permutation": why
+    }
+
+
+# --- lists
+
+
+def test_the_list_without_a_run(anyone: TestClient, long_market: Engine) -> None:
+    assert ask(anyone, "GET", "/audits")["data"] == {"items": [], "next_cursor": None}
+    instrument, made = item(anyone), []
+    for _ in range(2):
+        done = run(anyone, request(family(anyone), instrument))["data"]["id"]
+        made += [audit(anyone, done)["data"]["id"] for _ in range(2)]
+    shown = ask(anyone, "GET", "/audits")["data"]["items"]
+    assert [one["id"] for one in shown] == made[::-1]
+    first = ask(anyone, "GET", "/audits?limit=3")["data"]
+    rest = ask(anyone, "GET", f"/audits?limit=3&cursor={first['next_cursor']}")["data"]
+    assert [one["id"] for one in first["items"] + rest["items"]] == made[::-1]
+    assert rest["next_cursor"] is None
+
+
+def test_the_list_is_only_of_the_caller(visitor: TestClient, mixed_database: Engine) -> None:
+    done = run(visitor, request(family(visitor), item(visitor)))["data"]["id"]
+    report = audit(visitor, done)["data"]["id"]
+    mine = visitor.headers["X-Demo-Session"]
+    visitor.headers["X-Demo-Session"] = OTHER
+    assert ask(visitor, "GET", "/audits")["data"]["items"] == []
+    visitor.headers["X-Demo-Session"] = mine
+    assert [one["id"] for one in ask(visitor, "GET", "/audits")["data"]["items"]] == [report]
+    # An example for everybody can be opened, but it is not the last audit of anybody.
+    change(mixed_database, "UPDATE jobs SET session_id = NULL, expires_at = NULL")
+    assert ask(visitor, "GET", "/audits")["data"]["items"] == []
+
+
+def test_the_list_without_a_hidden_family(owner: TestClient, long_market: Engine) -> None:
+    kept, hidden = family(owner), family(owner)
+    reports = {}
+    for one in (kept, hidden):
+        reports[one] = audit(owner, run(owner, request(one, item(owner)))["data"]["id"])["data"]
+    ask(owner, "POST", f"/families/{hidden}/hide")
+    shown = ask(owner, "GET", "/audits")["data"]["items"]
+    assert [one["id"] for one in shown] == [reports[kept]["id"]]
+    of_run = ask(owner, "GET", f"/audits?backtest_id={reports[hidden]['run_id']}")["data"]["items"]
+    assert [one["id"] for one in of_run] == [reports[hidden]["id"]]
+
+
+def test_the_last_audit_in_the_list_of_runs(
+    anyone: TestClient, long_market: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    one, instrument = family(anyone), item(anyone)
+    runs = [run(anyone, request(one, instrument))["data"]["id"] for _ in range(3)]
+    audit(anyone, runs[0])
+    last = {runs[0]: audit(anyone, runs[0])["data"], runs[2]: audit(anyone, runs[2])["data"]}
+    start(anyone, runs[1])  # not finished
+    asked: list[str] = []
+    real = Reader.all
+
+    def all_(self: Reader, query: str, **values: Any) -> Any:
+        asked.append(query)
+        return real(self, query, **values)
+
+    monkeypatch.setattr(Reader, "all", all_)
+    shown = ask(anyone, "GET", f"/backtests?family_id={one}")
+    assert {found["id"]: found["latest_audit"] for found in shown["data"]["items"]} == {
+        run_id: {name: last[run_id][name] for name in ("id", "verdict", "created_at")}
+        if run_id in last
+        else None
+        for run_id in runs
+    }
+    of_three = len(asked)
+    asked.clear()
+    ask(anyone, "GET", f"/backtests?family_id={one}&limit=1")
+    assert len(asked) == of_three  # not one for each row
+
+
 # --- where it is kept
 
 
@@ -468,6 +592,10 @@ def test_purged_and_never_run_and_not_there(owner: TestClient, long_market: Engi
         assert never == ("NOT_FOUND", {"reason": "never_run"})
         missing = f"/backtests/00000000-0000-4000-8000-000000000009/{kind}"
         assert error(owner, "GET", missing, 404) == ("NOT_FOUND", {})
+    # Of the random rounds it has the bins, and nothing for each round or day.
+    shown = report["permutation"]
+    assert len(shown["counts"]) <= 40 and len(shown["edges"]) == len(shown["counts"]) + 1
+    assert sum(shown["counts"]) + shown["rounds_without_sharpe"] == shown["rounds"]
     # The report has only summaries, so it stays. Its neighbours still count.
     kept = ask(owner, "GET", f"/audits/{report['id']}")
     assert kept["data"] == report

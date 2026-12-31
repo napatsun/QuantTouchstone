@@ -83,13 +83,13 @@ Base path `/api/v1` เป็น JSON, FastAPI สร้าง OpenAPI และ
 | `/instruments/search` | ไม่มี | `name_th`, `sector` |
 | `/status/data` | ไม่มี | ทุกช่อง: ว่างแปลว่ายังไม่เคยเกิดขึ้น, ไม่มี error, ใช้กับแหล่งนั้นไม่ได้ หรือไม่แสดงให้เดโม |
 | `/families` | ไม่มี | `next_cursor`, `expires_at` |
-| `/backtests` | ทุกช่องใน `metrics` | `next_cursor` |
+| `/backtests` | ทุกช่องใน `metrics` | `next_cursor`, `latest_audit` ว่างแปลว่า run นี้ยังไม่เคยตรวจ |
 | `/backtests/{id}` | ทุกช่องใน `metrics`, `equity` และ `configs.sharpe` บอกครั้งเดียว พร้อม `configs` คือจำนวนชุดที่ว่าง | `purged_at` |
 | `/backtests/{id}/walk-forward`, `/backtests/{id}/sensitivity` | `result`, ค่าสรุปทุกช่อง และคอลัมน์ของรายการข้างใน บอกครั้งเดียวต่อคอลัมน์ พร้อมจำนวนที่ว่าง เช่น `folds.test_sharpe` | ไม่มี |
 | `/montecarlo/{id}` | `result` และทุกช่องใน `result` ของสองโมเดลใน `price` ใช้ชื่อเช่น `gbm.touch_probability` | `run_id` ของ `price`, `rf` ของ `price` เมื่อ `mu` ไม่ใช่ `rf` |
 | `/tradecheck` | ไม่มี เหตุผลอยู่ใน `reasons` และ `message` (07 ข้อ 10) | ค่าที่ข้อมูลไม่พอ รวม `luck.band` และ `luck.share_as_good`; `drawdown.worst_period` เมื่อไม่เคยติดลบ; `start_date` เมื่อจุดสูงสุดคือจุดเริ่มต้น; และของแบบมูลค่าพอร์ต: `n_trades`, `extra_cost_bps`, `trades`, `days.last_trade`, `start_trade`, `end_trade` |
 | `/audits` | ไม่มี | `next_cursor` |
-| `/audits/{id}` | ไม่มี เหตุผลอยู่ใน `reason_key` ของด่าน | `value`, `threshold` และค่าใน `reason_args` ของด่าน |
+| `/audits/{id}` | `dsr`, `dsr.sharpe`, `dsr.sharpe_required` และ `permutation` ส่วนด่านไม่มี เหตุผลอยู่ใน `reason_key` ของด่าน | `value`, `threshold` และค่าใน `reason_args` ของด่าน |
 | `/backtests/preview` | ไม่มี เหตุผลอยู่ใน `blocking` | `rf`, `rf_source`, `trials_to_add`, `trials_from_sensitivity` |
 | `/jobs/{id}` | ไม่มี | `resource_id`, `error_code`, `finished_at`, `expires_at` |
 | `meta` | ไม่มี | `as_of`, `freshness` |
@@ -114,6 +114,8 @@ endpoint ใหม่ที่มีตัวเลขของตลาดห�
 | `NO_FOLDS` | ช่วงสั้นกว่า 630 วัน จึงแบ่ง walk-forward ไม่ได้ |
 | `NO_TARGET` | `price` ที่ไม่ได้ส่ง `target_price` |
 | `TOO_FEW_SHIFTS` | ช่วงสั้นเกินกว่าจะเลื่อนสัญญาณใน permutation |
+| `OUT_OF_REACH` | ไม่มี Sharpe ใดที่ทำให้ G3 ผ่าน |
+| `NOT_RECORDED` | รายงาน audit ที่ทำก่อนเก็บค่านี้ (ก่อน 1.6.35) |
 | `NO_TRADES`, `LOSS_WITHOUT_COSTS` | ไม่มีจุดคุ้มทุนใน cost stress เพราะไม่มีการซื้อขาย หรือขาดทุนแม้ไม่มีต้นทุน |
 | `NO_NEIGHBOURS` | กลยุทธ์ไม่มีพารามิเตอร์ หรือเพื่อนบ้านทุกชุดอยู่นอกขอบเขต |
 
@@ -190,7 +192,7 @@ endpoint ทยอยเปิดตามเฟส เฟส 1 มีเท่�
 | POST | `/families` | D O | 201 สร้างสมมติฐาน |
 | PUT | `/families/{id}/external-trials` | D O | ตั้งยอดรวมใหม่ เท่าเดิมได้ `200` น้อยกว่าเดิมได้ `422` |
 | POST | `/families/{id}/hide` | O | ซ่อนจากรายการ ไม่ลบ trial และยังเปิดด้วย `id` ได้ รันใน family ที่ซ่อนได้ `409` |
-| GET | `/backtests?family_id=` | D O | รายการย่อ ใหม่สุดก่อน ไม่ส่ง `equity` `metrics` มี `total_return`, `cagr`, `sharpe`, `max_drawdown`, `volatility`, `entries` และ `held_share` และแต่ละรายการมี `seed` เป็นค่าที่เก็บไว้ ชื่อ ชนิด และความหมายเดียวกับ `/backtests/{id}` `seed` มีผลเฉพาะ `random` |
+| GET | `/backtests?family_id=` | D O | รายการย่อ ใหม่สุดก่อน ไม่ส่ง `equity` `metrics` มี `total_return`, `cagr`, `sharpe`, `max_drawdown`, `volatility`, `entries` และ `held_share` และแต่ละรายการมี `seed` เป็นค่าที่เก็บไว้ ชื่อ ชนิด และความหมายเดียวกับ `/backtests/{id}` `seed` มีผลเฉพาะ `random` และมี `latest_audit` คือ `{id, verdict, created_at}` ของผลตรวจล่าสุดของ run นั้น หรือ `null` |
 | POST | `/backtests` | D O | 202 job |
 | POST | `/backtests/preview` | D O | ตอบทันที ไม่เขียนข้อมูลและไม่สร้างงาน (ข้อ 5) |
 | GET | `/backtests/{id}` | D O | ค่าสรุป, Sharpe ของทุกชุด และ `equity` ของกลยุทธ์กับ buy & hold ไม่เกิน 600 จุด ไม่มีรายการซื้อขายเพราะมีราคา |
@@ -199,7 +201,7 @@ endpoint ทยอยเปิดตามเฟส เฟส 1 มีเท่�
 | POST | `/backtests/{id}/sensitivity` | D O | 202 job (07 ข้อ 5.2) |
 | GET | `/backtests/{id}/sensitivity` | D O | ผลล่าสุดที่สำเร็จของ run นี้: Sharpe ของเพื่อนบ้านทุกชุด |
 | POST | `/backtests/{id}/audit` | D O | 202 job |
-| GET | `/audits?backtest_id=` | D O | ผลตรวจของ run นั้น ใหม่สุดก่อน |
+| GET | `/audits?backtest_id=` | D O | ผลตรวจของ run นั้น ใหม่สุดก่อน ไม่ส่ง `backtest_id` ได้ผลตรวจทั้งหมดที่คนนั้นเห็นได้ ไม่รวม family ที่ซ่อน |
 | GET | `/audits/{id}` | D O | รายงานตามข้อ 6 เหมือนตอนที่ตรวจ สิ่งที่เปลี่ยนหลังจากนั้นอยู่ใน `meta.warnings` |
 | POST | `/montecarlo/{kind}` | D O | 202 job `kind`: `bootstrap`, `permutation`, `cost_stress`, `synthetic`, `price` |
 | GET | `/montecarlo/{id}` | D O | ผลของงานที่สำเร็จ ทุกชนิด (ข้อ 4.3) |
@@ -430,6 +432,12 @@ POST /api/v1/backtests
     "g2_cuts": "all", "g2_days_checked": 1259, "g2_days_total": 1259,
     "external_trials": 0
   },
+  "dsr": {"sharpe": 1.77, "sharpe_required": 2.25},
+  "permutation": {
+    "sharpe": 1.75, "as_good": 9, "rounds": 1020, "rounds_without_sharpe": 0,
+    "edges": [-1.25, 0.25, 1.75, 3.25], "counts": [400, 611, 9]
+  },
+  "notes": {},
   "seed": 42, "code_version": "…", "data_hash": "…"
 }
 ```
@@ -451,6 +459,8 @@ POST /api/v1/backtests
 - ข้อความของ `reason_key` อยู่ใน `messages/{th,en}.json` แต่ละ key มี 3 ส่วน: `what` เกิดอะไร, `meaning` แปลว่าอะไร, `required` ต้องได้เท่าไร
 - ข้อความของ G1 บอกผลของทั้ง 3 เงื่อนไข จึงเห็นว่าข้อไหนไม่ผ่าน `reason_args` มีค่า เกณฑ์ และ `days_status`, `entries_status`, `held_status` เป็น `pass` หรือ `fail`
 - G6 มี `reason_key` แยกแต่ละกรณี: `audit.walk_forward.fail` (WFE ไม่ถึง), `.no_test_sharpe`, `.train_not_positive`, `.no_folds` และ `.no_choice`
+- `dsr` มีทั้ง Sharpe และ Sharpe ที่ต้องได้ (ต่อปี) แม้ด่านผ่าน
+- `permutation` คือข้อมูลกราฟแท่งของ G5: ขอบช่องหนึ่งใน `edges` เท่ากับ `sharpe` พอดี และผลรวมของ `counts` ตั้งแต่ขอบนั้นขึ้นไปเท่ากับ `as_good` เสมอ โดย `p = (1 + as_good) / (rounds + 1)` ผลรวม `counts` ทั้งหมดบวก `rounds_without_sharpe` เท่ากับ `rounds` (07 ข้อ 6.2) ด่านถูกข้ามเป็น `null` พร้อมเหตุผลใน `notes`
 - `permutation_rounds` คือจำนวนรอบที่ใช้จริง ซึ่งน้อยกว่า `rounds` เมื่อมี `k` ให้เลือกน้อยกว่า (07 ข้อ 6.2)
 
 คำเตือนในรายงานเป็น `{code, args}` ไม่เปลี่ยนคำตัดสิน ข้อความอยู่ที่ `audit.warnings.{code}`

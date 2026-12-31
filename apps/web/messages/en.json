@@ -180,12 +180,12 @@
     },
     "dsr": {
       "fail": {
-        "what": "The Sharpe ratio is {sharpe, number, ::.00} after trying {n_trials, number} variants in total.",
-        "meaning": "Luck can still explain a result this good, given the number of variants tried.",
+        "what": "The Sharpe ratio is {sharpe, number, ::.00} with {n_trials, number} counted tries.",
+        "meaning": "Luck alone can give a result at this level, given the number of counted tries.",
         "required": "A Sharpe ratio of at least {sharpe_required, number, ::.00}."
       },
       "out_of_reach": {
-        "what": "The Sharpe ratio is {sharpe, number, ::.00} after trying {n_trials, number} variants in total, and the returns have very extreme days (kurtosis {kurtosis, number, ::.0}, normal is 3).",
+        "what": "The Sharpe ratio is {sharpe, number, ::.00} with {n_trials, number} counted tries, and the returns have very extreme days (kurtosis {kurtosis, number, ::.0}, normal is 3).",
         "meaning": "The result depends on so few days that it cannot be told apart from luck.",
         "required": "No Sharpe ratio is enough for this data. It takes more data or returns with fewer extreme days."
       },
@@ -246,7 +246,7 @@
     },
     "walk_forward": {
       "fail": {
-        "what": "On unseen days the Sharpe ratio is {sharpe, number, ::.00}, compared with {train_sharpe, number, ::.00} when choosing ({efficiency, number, ::percent .0}).",
+        "what": "On unseen days the Sharpe ratio is {sharpe, number, ::.00}, compared with {train_sharpe, number, ::.00} when choosing.",
         "meaning": "The result gets much weaker on new data, so the choice may fit the past too closely.",
         "required": "At least {efficiency_required, number, ::percent .0} of the value when choosing."
       },
@@ -486,7 +486,7 @@
       "to_external": "Go to “How many did you try elsewhere?”"
     },
     "run": {
-      "button": "Run backtest",
+      "button": "Run and audit",
       "why_no_asset": "Choose an asset first",
       "why_issue": "Correct “{field}” first",
       "why_rf": "Fill in the risk-free rate before you run",
@@ -524,7 +524,32 @@
       "command": "You can run it on your own computer with this command",
       "copy": "Copy the command",
       "copied": "Copied",
-      "copy_failed": "It could not be copied. Select the text and copy it."
+      "copy_failed": "It could not be copied. Select the text and copy it.",
+      "only": "Run only",
+      "only_hint": "For while you still try variants. Each one is still counted. Changing to a neighbour after an audit counts all the neighbours too.",
+      "step": "Step {step, number} of 2",
+      "stay": "Keep this page open until the audit is done",
+      "auditing": "Auditing {percent}",
+      "about": "{name} on {symbol}",
+      "audit_sending": "Sending the request for the audit",
+      "audited": "The audit is done",
+      "see": "See the audit",
+      "again": "Audit again",
+      "kept": "The backtest is kept. There is no need to run it again.",
+      "audit_failed": "The audit failed: {text}",
+      "audit_refused": "It was not audited: {text}",
+      "audit_cancelled": "The audit was cancelled",
+      "audit_interrupted": "The audit was cut off because the server stopped",
+      "audit_gone": "This audit is not there any more. It may have expired.",
+      "run_gone": "This run has expired or is not there any more, so no audit was sent",
+      "stopped": "It was too late to cancel. The backtest was done, so its result is kept, and it was not audited.",
+      "audit_unsure": "Nobody knows whether the request for the audit arrived, so it is not sent again. Looking in the list of audits.",
+      "audit_unsure_pending": "Nobody knows whether the request for the audit arrived, but this group has a job that is not finished. Waiting for it to end.",
+      "audit_not_arrived": "There is no waiting job and no new audit. The request probably did not arrive.",
+      "audit_still_pending": "A job has been waiting for unusually long. Look at the audits before you ask for one again.",
+      "was_audited": "Audited: {verdict}",
+      "not_audited": "Not audited yet",
+      "audit": "Audit it"
     },
     "chart": {
       "title": "Data for the test",
@@ -581,7 +606,9 @@
       "JOBS_PENDING": "This group has {jobs, plural, one {# job that is} other {# jobs that are}} not finished. The count may grow after that.",
       "SENSITIVITY_COUNTED": "{trials, plural, one {# neighbour is counted too, because you saw its result} other {# neighbours are counted too, because you saw their results}} before you switched to this one.",
       "DIVIDEND_GAP": "{missing, plural, one {# dividend} other {# dividends}} of {symbol} may be missing from {start} to {end}. The real result may differ.",
-      "other": "A warning that this page does not know: {code}"
+      "other": "A warning that this page does not know: {code}",
+      "DATA_CHANGED": "The prices behind this result have changed since then. The numbers below are still those of the old data. Run it again to use the data of today.",
+      "DATA_NOT_COMPARED": "The prices are not there any more, so nobody can tell whether the data has changed."
     }
   },
   "tradecheck": {
@@ -776,5 +803,213 @@
     "queue_full": "The queue is full. Wait until a job is done and try again.",
     "internal": "Something broke in the system. Try again. If it stays, look for the request ID in the log of the API.",
     "database_unavailable": "The API cannot reach the database. Check that it is running, then try again."
+  },
+  "report": {
+    "title": "Audit result",
+    "see_method": "See how it is computed",
+    "hide_method": "Hide how it is computed",
+    "repeat": "Repeat with the same seed",
+    "print": "Export as PDF",
+    "again": "Audit again",
+    "rerun": "Run again with the data of today",
+    "warnings": "Know this before you read the result",
+    "at": "Audited on {time}",
+    "settings_problem": "The settings and the chart of the returns cannot be shown: {text}",
+    "empty": {
+      "title": "There is no audit yet",
+      "text": "Run a backtest and audit it. The latest result is shown here.",
+      "button": "Set up a backtest"
+    },
+    "missing": {
+      "title": "This audit is not there",
+      "text": "An audit of the demo expires after 24 hours. It may also belong to the other view.",
+      "latest": "See the latest audit"
+    },
+    "gates": {
+      "title": "Passed {passed, number} of 7 checks",
+      "failed": "{count, number} not passed",
+      "skipped": "{count, number} could not be checked",
+      "not_applicable": "{count, number} not relevant",
+      "gate": "Check",
+      "value": "Result",
+      "threshold": "Needed",
+      "status": "Outcome",
+      "got": "{value} · needed: {threshold}",
+      "rest": "{count, number} more",
+      "all": "All {count, number}",
+      "rest_passed": "all passed",
+      "no_value": "No value",
+      "some_passed": "{passed, number} passed · {others, number} not relevant"
+    },
+    "status": {
+      "pass": "Passed",
+      "fail": "Not passed",
+      "skipped": "Not checked",
+      "not_applicable": "Not relevant",
+      "info": "Information"
+    },
+    "names": {
+      "G1_DATA": "Enough data",
+      "G2_LOOK_AHEAD": "No future data",
+      "G3_DSR": "Corrected for tries",
+      "G5_PERMUTATION": "Beats random timing",
+      "G6_WALK_FORWARD": "Works on new days",
+      "G7_COST_STRESS": "Survives double costs",
+      "G8_SENSITIVITY": "Similar settings work",
+      "G4_PBO": "PBO"
+    },
+    "values": {
+      "days": "{days, number} days",
+      "entries": "{entries, number} entries",
+      "held": "held on {share} of days",
+      "none_found": "None found",
+      "changed": "{days, number} days",
+      "sharpe": "Sharpe {sharpe}",
+      "dsr": "DSR {dsr}",
+      "no_sharpe": "No Sharpe",
+      "at_least": "{value} or more",
+      "at_most": "{value} or less",
+      "days_needed": "{days, number} days or more",
+      "entries_needed": "{entries, number} or more",
+      "held_needed": "{low} to {high}",
+      "none_allowed": "None allowed",
+      "share_of": "{share} of {sharpe} or more",
+      "choice_positive": "Above 0 when choosing",
+      "out_of_reach": "No value is enough",
+      "gain": "Still a gain",
+      "variants": "{count, number} variants",
+      "variants_needed": "{count, number} or more",
+      "no_limit": "No limit"
+    },
+    "line": {
+      "data": {
+        "days": "It has {days} of the {days_required} days of returns that are needed.",
+        "entries": "It has {entries} of the {entries_required} entries that are needed.",
+        "held": "The asset is held on {held_share} of the days. It has to be {held_min} to {held_max}."
+      },
+      "look_ahead": {
+        "fail": "Signals changed on {changed} of {checked} days checked once later data was removed."
+      },
+      "dsr": {
+        "fail": "Sharpe is {sharpe}, but with {n_trials} counted tries it has to be at least {sharpe_required}.",
+        "out_of_reach": "Returns swing so much that no Sharpe would be enough.",
+        "too_few_returns": "It has {days} of the {days_required} days of returns that a Sharpe ratio needs.",
+        "zero_deviation": "The excess return is the same every day, so there is nothing to compare with luck.",
+        "no_standard_error": "The returns have only a few values, so nobody can tell whether a Sharpe of {sharpe} differs from luck."
+      },
+      "permutation": {
+        "fail": "Of {rounds} random timings, {p_value} did this well.",
+        "zero_deviation": "The excess return is the same every day, so there is no timing to compare with chance.",
+        "too_few_shifts": "The timing can be shifted in {shifts} of the {shifts_required} ways that are needed."
+      },
+      "walk_forward": {
+        "fail": "On new days it kept {efficiency} of its Sharpe, and {efficiency_required} is needed.",
+        "fail_negative": "On new days the Sharpe is {sharpe}, after {train_sharpe} when choosing.",
+        "no_test_sharpe": "The excess return is the same on every new day, so no Sharpe confirms the result.",
+        "train_not_positive": "The best variants had a mean Sharpe of {train_sharpe} when choosing, so there is nothing to confirm on new days.",
+        "no_folds": "It could not be checked on new days, with {days} of the {days_required} days that are needed.",
+        "no_choice": "It could not be checked on new days, because no variant had a Sharpe when choosing."
+      },
+      "cost_stress": {
+        "fail": "With twice the costs, the total return is {total_return}.",
+        "no_trades": "There are no trades, so there is no gain to test against costs.",
+        "loss_without_costs": "There is a loss even without costs. With twice the costs, the total return is {total_return}."
+      },
+      "sensitivity": {
+        "fail": "After small changes, only {positive_share} of the variants keep a Sharpe above 0, and {share_required} is needed.",
+        "too_few_neighbours": "Small changes leave {neighbours} of the {neighbours_required} usable variants that are needed."
+      },
+      "found": {
+        "all": "Sharpe is {sharpe}, above the {sharpe_required} needed, and only {p_value} of random timings did this well.",
+        "old": "Of {rounds} random timings, only {p_value} did this well."
+      }
+    },
+    "found": "With {n_trials, number} counted tries, this result is still above what luck explains, and it survives every other check that applies. That is evidence that the past result differs from luck, not that it will go on.",
+    "equity": {
+      "returns": "returns",
+      "from": "from {date}",
+      "to": "to {date}",
+      "strategy": "Strategy",
+      "buy_hold": "Buy and hold",
+      "held": "Buy and hold: {value}",
+      "about": "Chart of the total return of {name}. Move through the days with the arrow keys.",
+      "on": "{date}: strategy {strategy}, buy and hold {buy_hold}",
+      "to_table": "Show as a table",
+      "to_chart": "Show as a chart",
+      "day": "Last day of the month",
+      "purged": "The daily returns were deleted together with the prices of the provider. The rest of the audit is still here.",
+      "none": "This run has no line of returns to show"
+    },
+    "chance": {
+      "title": "Compared with {rounds, number} random timings",
+      "title_phone": "{as_good, number} of {rounds, number} random timings did as well or better",
+      "this": "This strategy: Sharpe {sharpe}",
+      "as_good": "{as_good, number} did as well or better",
+      "axis": "Sharpe a year",
+      "best_of": "The comparison group has {configs, number} variants, so each round uses the one with the highest Sharpe in the group.",
+      "without": "{count, number} more rounds have no Sharpe, so they are not in the chart.",
+      "about": "Bar chart of the Sharpe ratios of {rounds, number} random timings. This strategy has {sharpe}, and {as_good, number} did as well or better.",
+      "range": "Range of the Sharpe",
+      "rounds": "Rounds",
+      "from_to": "{low} to {high}",
+      "from_here": "As good as this strategy or better",
+      "NOT_RECORDED": "This audit was made before this chart existed. Audit again to see it.",
+      "TOO_FEW_SHIFTS": "The data is too short to shift the timing often enough, so there are no random rounds to compare with.",
+      "NOT_DEFINED": "The excess return is the same every day, so there are no random rounds to compare with."
+    },
+    "method": {
+      "title": "How it is computed",
+      "reasons": "Checks that were not passed",
+      "what": "What happened",
+      "meaning": "What it means",
+      "required": "What is needed",
+      "numbers": "The numbers",
+      "dsr": "DSR",
+      "dsr_value": "{dsr}, and {needed} is needed",
+      "sharpe": "Sharpe / needed",
+      "p_value": "p-value of the random timing",
+      "p_text": "{p} of {rounds, number} rounds",
+      "n": "Counted tries (N)",
+      "n_text": "{n_trials, number}, of which {external, number} were entered by hand",
+      "look_ahead": "Days checked for future data",
+      "look_ahead_text": "{checked, number} of {total, number}",
+      "seed": "Seed",
+      "code": "Version of the code",
+      "at": "Audited on",
+      "asset": "Strategy",
+      "days": "Period",
+      "costs": "Costs",
+      "costs_text": "commission {commission} + slippage {slippage} bps per side",
+      "rf": "Risk-free",
+      "rf_yearly": "{rate}% a year",
+      "rf_series": "13-week US Treasury bill (UST13W)",
+      "about": "Where the numbers come from",
+      "n_about": "N has the variants run in this group, the neighbours that are counted when you change to one after seeing their results, and the number entered by hand for tries elsewhere. The larger N is, the higher the Sharpe that is needed.",
+      "p_about": "The p-value comes from moving the same timing to other days and counting how many rounds do as well or better. On {markets, number} simulated random markets this check lets {all}% pass (GBM {gbm}%, regime {regime}%), close to the limit of 5%.",
+      "sharpe_about": "The Sharpe in the bar chart ({chance}) goes from close to close. That of the backtest ({run}) trades at the open of the next day, so the two can differ a little.",
+      "sample": "Future data: only a sample of the days is checked, so some cases may not be found.",
+      "all_days": "Future data: every day that can be checked is checked.",
+      "chosen": "The limits of enough data, works on new days, survives double costs, and similar settings work were chosen by this project. They are not a statistical standard.",
+      "pbo": "For information, without effect on the verdict",
+      "none": "No value",
+      "not_recorded": "This audit was made before this was kept",
+      "range": "{start} to {end}"
+    },
+    "repeated": {
+      "title": "Compared with the earlier result, with the same seed",
+      "same": "Every value is the same: the verdict, all checks and the numbers of the chart.",
+      "same_old": "The verdict and all checks are the same. The first audit has no numbers of the chart, so the chart could not be compared.",
+      "different": "Not the same as before: {parts}",
+      "verdict": "the verdict",
+      "gates": "the values of {names}",
+      "chart": "the numbers of the chart",
+      "no_chart": "The first audit has no numbers of the chart, so the chart could not be compared.",
+      "n": "The number of counted tries changed from {before, number} to {after, number}.",
+      "data": "The prices changed after the first audit.",
+      "code": "The code changed after the first audit.",
+      "unknown": "The cause is not known.",
+      "before": "See the first audit",
+      "problem": "The first audit could not be opened to compare: {text}"
+    }
   }
 }

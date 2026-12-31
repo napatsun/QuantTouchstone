@@ -438,6 +438,10 @@ def test_the_verdict_needs_every_gate() -> None:
 FORMATS = {None, "number", "number, ::percent .0", "number, ::.00", "number, ::.0", "select"}
 
 
+# A share of a value makes no sense if the new Sharpe ratio is negative. The list of gates has it.
+NOT_IN_TEXTS = {"audit.walk_forward.fail": {"efficiency"}}
+
+
 def arguments(text: str) -> dict[str, set[str | None]]:
     """The arguments of an ICU message and their formats. Raises if a brace is not closed."""
     found: dict[str, set[str | None]] = {}
@@ -480,8 +484,38 @@ def test_every_reason_has_three_texts_with_its_arguments(language: str) -> None:
         assert list(parts) == ["what", "meaning", "required"], key
         assert all(text.strip() for text in parts.values()), key
         used = [arguments(text) for text in parts.values()]
-        assert set().union(*used) == REASONS[key], key
+        assert set().union(*used) == REASONS[key] - NOT_IN_TEXTS.get(key, set()), key
         assert set().union(*(form for one in used for form in one.values())) <= FORMATS, key
+
+
+# Some reasons have more than one sentence, and some never decide a verdict.
+SENTENCES = {
+    "audit.data.fail": ["data.days", "data.entries", "data.held"],
+    "audit.walk_forward.fail": ["walk_forward.fail", "walk_forward.fail_negative"],
+}
+NEVER_DECIDES = {"audit.sensitivity.no_parameters"} | {
+    key for key in REASONS if key.startswith("audit.pbo.")
+}
+
+
+@pytest.mark.parametrize("language", ["th", "en"])
+def test_every_reason_that_decides_has_a_sentence_below_the_verdict(language: str) -> None:
+    content = json.loads((MESSAGES / f"{language}.json").read_text(encoding="utf-8"))
+    lines = {
+        f"{gate}.{case}": text
+        for gate, cases in content["report"]["line"].items()
+        if gate != "found"  # every gate passed
+        for case, text in cases.items()
+    }
+    expected = {
+        name: key
+        for key in REASONS.keys() - NEVER_DECIDES
+        for name in SENTENCES.get(key, [key.removeprefix("audit.")])
+    }
+    assert lines.keys() == expected.keys()
+    for name, text in lines.items():
+        # The page adds the number of rounds, which is in the config of the report.
+        assert set(arguments(text)) <= REASONS[expected[name]] | {"rounds"}, name
 
 
 @pytest.mark.parametrize("language", ["th", "en"])

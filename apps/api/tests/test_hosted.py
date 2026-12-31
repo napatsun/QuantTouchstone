@@ -72,7 +72,10 @@ def test_no_route_shows_a_forbidden_source(
             assert not [one for one in VALUES if one in shown], (source, name)
             assert not source or f'"{source}"' not in shown, (source, name)
             assert "unknown" not in shown and answer.status_code != 500, (source, name)
-            if "/backtests" in name or "/audits" in name or "/jobs" in name:
+            if name == f"GET {V1}/audits" and answer.status_code == 200:
+                # The list of every family names no run, so it is empty and not a 404.
+                assert answer.json()["data"]["items"] == [], source
+            elif "/backtests" in name or "/audits" in name or "/jobs" in name:
                 assert answer.status_code == 404, (source, name)
         after = sizes(long_market)
         after["strategy_families"] -= len(everybody)  # a new hypothesis has no data in it

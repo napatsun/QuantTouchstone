@@ -1,6 +1,8 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { type FocusEvent, type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal, flushSync } from "react-dom";
 
@@ -37,13 +39,14 @@ import {
   LINK,
   RUN,
   Select,
+  SMALL,
   Stepper,
   useIssueText,
   useLater,
   useStrategyTexts,
   useWidth,
 } from "./parts";
-import { CountBars, JobMessage, Refusal, useCountText, Warnings } from "./run";
+import { CountBars, JobMessage, Refusal, reportPath, useCountText, Warnings } from "./run";
 import { Costs, External, Extra, Hypothesis } from "./settings";
 import { RunsTable, TABLE_START, type TableState } from "./table";
 
@@ -131,7 +134,7 @@ function Families(props: {
   useEffect(() => tracker.begin(), [tracker]);
   const [chosen, setChosen] = useState<string | null>(() => {
     const job = tracker.now(); // from before the page was loaded again
-    return job.state === "watching" ? job.family : null;
+    return job.state === "idle" ? null : job.family;
   });
   const [draft, setDraft] = useState<Draft>(NO_DRAFT);
   const [isNew, setIsNew] = useState(false);
@@ -252,7 +255,7 @@ function Workbench(props: {
   const assetName = useAssetName(asset);
 
   function setForm(next: Form) {
-    tracker.dismiss(); // what it says is about other values
+    tracker.leave(); // what it says is about other values
     setHeld(now && { ...now, form: next });
   }
 
@@ -342,11 +345,30 @@ function Workbench(props: {
   } else if (current.data.blocking.length > 0) {
     reason = { text: t("run.why_problem") };
   }
-  function run() {
+  function run(isAudited: boolean) {
     if (reason === null && body !== null) {
-      tracker.start(body);
+      tracker.start(body, isAudited);
     }
   }
+
+  // --- the run that has these values already, and its audit
+
+  const language = useLocale();
+  const router = useRouter();
+  /** The runs are in the order of the API, so this is the newest one. */
+  const same =
+    body !== null && shown !== null && isCurrent
+      ? runs.find((one) => isSame(one, body, shown.data))
+      : undefined;
+  const report =
+    job.state === "ended" && job.kind === "audit" && job.isWaitedFor && job.family === family.id
+      ? job.report
+      : null;
+  useEffect(() => {
+    if (report !== null) {
+      router.push(reportPath(language, report));
+    }
+  }, [report, router, language]);
 
   // --- the parts of the page
 
@@ -388,7 +410,7 @@ function Workbench(props: {
           </>
         }
         onChoose={(id) => {
-          tracker.dismiss();
+          tracker.leave();
           props.onFamily(id);
         }}
       />
@@ -472,12 +494,57 @@ function Workbench(props: {
       )}
     </p>
   );
+  const verdicts = useTranslations("verdicts.audit");
+  const lastAudit = same?.latest_audit ?? null;
+  const audited = same !== undefined && !isBusy(job) && (
+    <p data-same className={isPhone ? "text-sm" : ""}>
+      {lastAudit === null ? (
+        <>
+          <span className="text-muted">{t("run.not_audited")}</span>{" "}
+          <button
+            type="button"
+            className={LINK}
+            onClick={() => tracker.audit(same.id, family.id)}
+          >
+            {t("run.audit")}
+          </button>
+        </>
+      ) : (
+        <>
+          {t("run.was_audited", { verdict: verdicts(`${lastAudit.verdict}.meaning`) })} ·{" "}
+          <Link className={LINK} href={reportPath(language, lastAudit.id)}>
+            {t("run.see")}
+          </Link>
+        </>
+      )}
+    </p>
+  );
+  const only = (
+    <button
+      type="button"
+      aria-disabled={reason !== null}
+      aria-describedby={reason === null ? "only-hint" : "why"}
+      onClick={() => run(false)}
+      className={
+        isPhone
+          ? `${LINK} text-sm aria-disabled:cursor-not-allowed aria-disabled:opacity-45`
+          : `${SMALL} shrink-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-45`
+      }
+    >
+      {t("run.only")}
+    </button>
+  );
+  const onlyHint = (
+    <p id="only-hint" className="text-sm text-muted">
+      {t("run.only_hint")}
+    </p>
+  );
   const button = (
     <button
       type="button"
       aria-disabled={reason !== null}
       aria-describedby={reason === null ? "count" : "why"}
-      onClick={run}
+      onClick={() => run(true)}
       className={`${RUN} ${isPhone ? "shrink-0" : "w-full"}`}
     >
       {t("run.button")}
@@ -557,10 +624,14 @@ function Workbench(props: {
         </section>
         {extra}
         {table}
+        <div className="mt-6 border-t border-line-soft pt-3">
+          <p className="text-sm font-bold">{t("run.only")}</p>
+          {onlyHint}
+        </div>
         {/* At the end of the page it lies in its own place, so it never covers what is below. */}
         <div
           data-run-bar
-          className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 -mx-6 mt-8 grid gap-2 border-y border-line bg-surface px-6 py-2.5 print:hidden"
+          className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 -mx-6 mt-6 grid gap-1.5 border-y border-line bg-surface px-6 py-2.5 print:hidden"
         >
           {job.state !== "idle" && <div className="max-h-[35dvh] overflow-y-auto">{message}</div>}
           <div className="flex items-center justify-between gap-3">
@@ -583,6 +654,10 @@ function Workbench(props: {
               )}
             </div>
             {button}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
+            {only}
+            {audited}
           </div>
         </div>
       </>
@@ -609,7 +684,12 @@ function Workbench(props: {
         </div>
       )}
       {reason !== null && why}
+      {audited}
       {button}
+      <div className="grid justify-items-start gap-1.5">
+        {only}
+        {onlyHint}
+      </div>
     </>
   );
   const fieldsAndCount = (

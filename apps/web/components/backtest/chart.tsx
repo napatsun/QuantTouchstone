@@ -8,14 +8,11 @@ import { useAnswer } from "../../lib/api/use-answer";
 import { type Close, draw } from "../../lib/backtest/draw";
 import type { Asset } from "../../lib/backtest/form";
 import { formatDate, formatMonth, formatPrice } from "../../lib/format";
+import { monthEnds } from "../../lib/months";
 import { Answer, Bone } from "../states";
 import { LINK } from "./parts";
 
 type Window = { start: string; end: string };
-
-/** The last day of each month that has a price. */
-export const monthEnds = (rows: Close[]): Close[] =>
-  rows.filter(({ date }, place) => rows[place + 1]?.date.slice(0, 7) !== date.slice(0, 7));
 
 function Canvas(props: {
   rows: Close[];

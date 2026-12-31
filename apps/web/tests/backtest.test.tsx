@@ -5,13 +5,14 @@ import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Backtest, PREVIEW_MS } from "../components/backtest/backtest";
-import { monthEnds } from "../components/backtest/chart";
+import { monthEnds } from "../lib/months";
 import type { Language } from "../i18n/languages";
 import { choice } from "../lib/api/choice";
 import { cache } from "../lib/api/use-answer";
 import type { Body } from "../lib/backtest/form";
 import english from "../messages/en.json";
 import thai from "../messages/th.json";
+import { report } from "./audit-data";
 import { failure, FakeApi, FAMILY, run, uuid } from "./backtest-api";
 
 vi.hoisted(() => {
@@ -52,6 +53,12 @@ vi.mock("../lib/api/server", () => ({
   onWaking: () => () => undefined,
   reach: (path: string, init: RequestInit) => fake.demo!.reach(path, init),
 }));
+
+const went = vi.hoisted(() => ({ to: [] as string[] }));
+vi.mock("next/navigation", () => {
+  const router = { push: (path: string) => went.to.push(path) };
+  return { useRouter: () => router };
+});
 
 const drawn = vi.hoisted(() => ({
   options: {} as { layout?: { attributionLogo?: boolean } },
@@ -170,7 +177,8 @@ const field = (name: string) =>
 const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const press = (name: string | RegExp) => fireEvent.click(button(name));
-const runButton = () => button(t.run.button);
+/** Without the audit. The other one has its own tests. */
+const runButton = () => button(t.run.only);
 const isClosed = () => runButton().getAttribute("aria-disabled") === "true";
 const page = () => document.body.textContent ?? "";
 const rows = () =>
@@ -648,7 +656,7 @@ describe("a run", () => {
     await tick(20);
     expect(isClosed()).toBe(true);
     expect(page()).toContain(t.run.queued);
-    expect(sessionStorage.getItem("backtest-job:demo")).toBe(`${uuid(900)} ${FAMILY.id}`);
+    expect(sessionStorage.getItem("backtest-job:demo")).toBe(`backtest 1 ${uuid(900)} ${FAMILY.id} - -`);
     await tick(1000);
     expect(page()).toContain("กำลังรัน 40%");
     await tick(2000);
@@ -671,7 +679,7 @@ describe("a run", () => {
   });
 
   it("goes on after the page was loaded again", async () => {
-    sessionStorage.setItem("backtest-job:demo", `${uuid(900)} ${FAMILY.id}`);
+    sessionStorage.setItem("backtest-job:demo", `backtest 1 ${uuid(900)} ${FAMILY.id} - -`);
     withFamily();
     api.families.unshift({ ...FAMILY, id: uuid(8), name: "ใหม่กว่า" });
     api.job = [{ status: "running", progress: 0.5 }, done];
@@ -781,6 +789,217 @@ describe("a run", () => {
     await settle();
     expect(page()).toContain(t.run.still_pending);
     expect(isClosed()).toBe(false);
+  });
+});
+
+describe("a run with its audit", () => {
+  const AUDIT = "POST /backtests/#/audit";
+  const both = () => button(t.run.button);
+  const kept = () => sessionStorage.getItem("backtest-job:demo");
+  const audited = (id = 500) => ({ ...report([], { run_id: run(9).id }), id: uuid(id) });
+  const DONE = { status: "succeeded", progress: 1 };
+  const waiting = (name: string) => `${name} 2 ${uuid(900)} ${FAMILY.id}`;
+  /** The first job is the backtest and the second one the audit. `last` is how that one ends. */
+  const goes = (last: object = { ...DONE, resource_id: uuid(500) }) => {
+    withFamily();
+    let isAuditing = false;
+    api.instead[AUDIT] = () => {
+      isAuditing = true;
+      return null;
+    };
+    api.instead[JOB] = () => {
+      const now = isAuditing ? last : { ...DONE, resource_id: run(9).id };
+      if (!isAuditing) {
+        withFamily({}, run(9));
+      }
+      return { body: { data: { progress: 0, error_code: null, resource_id: null, ...now }, meta: {} } };
+    };
+  };
+  beforeEach(() => (went.to.length = 0));
+
+  it("goes from one step to the next, and then to the report", async () => {
+    goes();
+    await open();
+    const answer = api.instead[JOB]!;
+    api.instead[JOB] = () => null;
+    fireEvent.click(both());
+    await tick(20);
+    expect(page()).toContain("ขั้นที่ 1 จาก 2");
+    expect(page()).toContain(t.run.stay);
+    expect(kept()).toBe(`${waiting("backtest")} - -`);
+    api.instead[JOB] = answer;
+    await tick(1000);
+    await settle();
+    await tick(1000);
+    expect(api.count(START)).toBe(1);
+    expect(api.count(AUDIT)).toBe(1);
+    expect(went.to).toEqual([`/th/lab/audit/${uuid(500)}`]);
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it("says in step two which run is audited", async () => {
+    goes({ status: "running", progress: 0.3 });
+    await open();
+    fireEvent.click(both());
+    await tick(2000);
+    await settle();
+    expect(page()).toContain("ขั้นที่ 2 จาก 2 · SMA 20/100 กับ DM01");
+    expect(page()).toContain("กำลังตรวจ 30%");
+    expect(kept()).toBe(`audit 2 ${uuid(900 + 1)} ${FAMILY.id} ${run(9).id} -`);
+  });
+
+  it("stays here with a link when something else was set in between", async () => {
+    goes();
+    await open();
+    fireEvent.click(both());
+    type("เส้นเร็ว (วัน)", "30");
+    await tick(3000);
+    await settle();
+    expect(went.to).toEqual([]);
+    expect(screen.getByRole("link", { name: t.run.see }).getAttribute("href")).toBe(
+      `/th/lab/audit/${uuid(500)}`,
+    );
+  });
+
+  it.each([
+    [{ status: "failed", error_code: "INSUFFICIENT_DATA" }, thai.errors.insufficient_data],
+    [{ status: "interrupted" }, t.run.audit_interrupted],
+    [{ status: "cancelled" }, t.run.audit_cancelled],
+  ])("keeps the backtest when the audit has no result, and audits it again: %o", async (last, text) => {
+    goes(last);
+    await open();
+    fireEvent.click(both());
+    await tick(2000);
+    await settle();
+    expect(page()).toContain(text);
+    expect(page()).toContain(t.run.kept);
+    press(t.run.again);
+    await tick(50);
+    expect(api.count(AUDIT)).toBe(2);
+    expect(api.count(START)).toBe(1);
+  });
+
+  it("goes on with step two when the page was away while the backtest ended", async () => {
+    goes();
+    sessionStorage.setItem("backtest-job:demo", `${waiting("backtest")} - -`);
+    await open();
+    await tick(2000);
+    expect(api.count(START)).toBe(0);
+    expect(api.count(AUDIT)).toBe(1);
+    expect(went.to).toHaveLength(1);
+  });
+
+  it("follows the audit after the page was loaded again, and does not send it", async () => {
+    goes();
+    api.job = [{ status: "running", progress: 0.5 }];
+    api.instead[JOB] = () => null;
+    sessionStorage.setItem("backtest-job:demo", `audit 2 ${uuid(901)} ${FAMILY.id} ${run(9).id} -`);
+    withFamily({}, run(9));
+    await open();
+    expect(page()).toContain("กำลังตรวจ 50%");
+    expect(api.count(AUDIT)).toBe(0);
+  });
+
+  it("does not audit a run that has its audit already, or that has expired", async () => {
+    goes();
+    api.audits = [audited(777)];
+    sessionStorage.setItem("backtest-job:demo", `${waiting("backtest")} - -`);
+    await open();
+    await tick(1000);
+    expect(went.to).toEqual([`/th/lab/audit/${uuid(777)}`]);
+    cleanup();
+    cache.clear();
+    api.instead["GET /audits"] = () => failure(404, "NOT_FOUND");
+    sessionStorage.setItem("backtest-job:demo", `${waiting("backtest")} - -`);
+    await open();
+    await tick(1000);
+    expect(page()).toContain(t.run.run_gone);
+    expect(api.count(AUDIT)).toBe(0);
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it("does not send an audit again when nobody knows whether it arrived", async () => {
+    goes();
+    await open();
+    api.instead[AUDIT] = () => "lost";
+    fireEvent.click(both());
+    await tick(300);
+    expect(page()).toContain(t.run.audit_unsure);
+    expect(kept()).toBe(`audit 2 - ${FAMILY.id} ${run(9).id} -`);
+    // The page is loaded again before anybody knows.
+    cleanup();
+    cache.clear();
+    api.warnings = [{ code: "JOBS_PENDING", args: { jobs: 1 } }];
+    await open();
+    await tick(1000);
+    expect(page()).toContain(t.run.audit_unsure_pending);
+    api.warnings = [];
+    api.audits = [audited()];
+    press(t.run.check);
+    await tick(100);
+    await settle();
+    expect(went.to).toEqual([`/th/lab/audit/${uuid(500)}`]);
+    expect(api.count(AUDIT)).toBe(1);
+  });
+
+  it("offers it again once it is clear that it did not arrive", async () => {
+    withFamily({}, run(9, { latest_audit: null }));
+    api.instead[AUDIT] = (_, turn) => (turn === 1 ? "lost" : null);
+    await open();
+    press(t.run.audit);
+    await tick(1500);
+    await settle();
+    expect(page()).toContain(t.run.audit_not_arrived);
+    expect(sessionStorage).toHaveLength(0);
+    press(t.run.again);
+    await tick(50);
+    expect(api.count(AUDIT)).toBe(2);
+  });
+
+  it("does not audit after a cancel that came too late", async () => {
+    goes();
+    await open();
+    const answer = api.instead[JOB]!;
+    api.instead[JOB] = () => null;
+    fireEvent.click(both());
+    await tick(20);
+    api.instead["DELETE /jobs/#"] = () => failure(409, "CONFLICT");
+    press(t.run.cancel);
+    api.instead[JOB] = answer;
+    await tick(1500);
+    await settle();
+    expect(page()).toContain(t.run.stopped);
+    expect(api.count(AUDIT)).toBe(0);
+  });
+
+  it("says beside the button whether these values have an audit, of the newest run", async () => {
+    const latest = { id: uuid(500), verdict: "NO_EVIDENCE", created_at: "2026-12-20T03:00:00Z" } as const;
+    withFamily({}, run(3), run(2, { latest_audit: latest }));
+    await open();
+    const line = () => document.querySelector("[data-same]")?.textContent;
+    expect(line()).toContain(t.run.not_audited);
+    press(t.run.audit);
+    await tick(20);
+    expect(api.count(AUDIT)).toBe(1);
+    expect(api.count(START)).toBe(0);
+    cleanup();
+    sessionStorage.clear();
+    cache.clear();
+    withFamily({}, run(3, { latest_audit: latest }));
+    await open();
+    expect(line()).toBe("ตรวจแล้ว: อาจเป็นแค่โชค · ดูผลตรวจ");
+    const links = document.querySelectorAll(`a[href="/th/lab/audit/${uuid(500)}"]`);
+    expect(links).toHaveLength(2); // here, and in the row
+    type("เส้นเร็ว (วัน)", "30");
+    await settle();
+    expect(line()).toBeUndefined();
+  });
+
+  it("explains the small button without a way around the count", async () => {
+    withFamily();
+    await open();
+    expect(button(t.run.only).getAttribute("aria-describedby")).toBe("only-hint");
+    expect(document.getElementById("only-hint")?.textContent).toContain("ทุกแบบยังถูกนับ");
   });
 });
 

@@ -17,6 +17,7 @@ const MESSAGES = { th: thai, en: english };
 const at = vi.hoisted(() => ({ path: "/th", language: "th" as "th" | "en" }));
 vi.mock("next/navigation", () => ({
   usePathname: () => at.path,
+  useRouter: () => ({}),
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("next-intl/server", () => ({
@@ -25,13 +26,17 @@ vi.mock("next-intl/server", () => ({
   getTranslations: async (namespace: "home") =>
     createTranslator({ locale: at.language, messages: MESSAGES[at.language], namespace }),
 }));
+vi.mock("next/server", () => ({ connection: async () => undefined }));
 /** On the server it waits for the messages, which a plain `renderToString` cannot. */
 vi.mock("../components/page-texts", () => ({
   PageTexts: ({ children }: { children: ReactNode }) => children,
 }));
 
 const FOLDER = path.resolve(import.meta.dirname, "../app/[locale]");
-type Page = (props: { params: Promise<{ locale: string }> }) => Promise<ReactNode>;
+type Page = (props: {
+  params: Promise<{ locale: string; id: string }>;
+  searchParams: Promise<Record<string, string>>;
+}) => Promise<ReactNode>;
 const load = async (file: string) =>
   ((await import(path.join(FOLDER, file))) as { default: Page }).default;
 
@@ -44,7 +49,10 @@ const ALL = [...PAGES, { address: "/no/such/page", load: async () => NotFound as
 /** What the server sends, before anything runs in the browser. */
 async function html(language: Language, page: (typeof ALL)[number]): Promise<string> {
   Object.assign(at, { path: `/${language}${page.address}`, language });
-  const content = await (await page.load())({ params: Promise.resolve({ locale: language }) });
+  const content = await (await page.load())({
+    params: Promise.resolve({ locale: language, id: "00000000-0000-4000-8000-000000000001" }),
+    searchParams: Promise.resolve({}),
+  });
   return renderToString(
     <Themes>
       <NextIntlClientProvider locale={language} messages={MESSAGES[language]} timeZone="Asia/Bangkok">
@@ -61,7 +69,7 @@ const CASES = (["th", "en"] as const).flatMap((language) =>
 describe("the HTML of the server", () => {
   it("is checked for every page", () => {
     expect(PAGES.map(({ address }) => address)).toEqual(
-      expect.arrayContaining(["", "/settings", "/lab/backtest", "/lab/monte-carlo"]),
+      expect.arrayContaining(["", "/settings", "/lab/backtest", "/lab/audit", "/lab/audit/[id]", "/lab/monte-carlo"]),
     );
   });
 

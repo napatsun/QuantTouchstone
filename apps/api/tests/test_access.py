@@ -96,7 +96,7 @@ REQUESTS: dict[str, list[tuple[str, Body | None]]] = {
     f"POST {V1}/backtests/{{run_id}}/sensitivity": [("", None)],
     f"GET {V1}/backtests/{{run_id}}/sensitivity": [("", None)],
     f"POST {V1}/backtests/{{run_id}}/audit": [("", lambda ids: {"paths": 1000, "seed": 7})],
-    f"GET {V1}/audits": [("?backtest_id={run_id}", None)],
+    f"GET {V1}/audits": [("?backtest_id={run_id}", None), ("", None)],
     f"GET {V1}/audits/{{audit_id}}": [("", None)],
     **{
         f"POST {V1}/montecarlo/{kind}": [("", of_run)]

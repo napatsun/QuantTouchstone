@@ -1,0 +1,257 @@
+{
+  "group of 12": {
+    "verdict": "NO_EVIDENCE",
+    "gates": {
+      "G1_DATA": [
+        "pass",
+        null
+      ],
+      "G2_LOOK_AHEAD": [
+        "pass",
+        null
+      ],
+      "G3_DSR": [
+        "fail",
+        "audit.dsr.fail"
+      ],
+      "G4_PBO": [
+        "info",
+        "audit.pbo.info"
+      ],
+      "G5_PERMUTATION": [
+        "fail",
+        "audit.permutation.fail"
+      ],
+      "G6_WALK_FORWARD": [
+        "fail",
+        "audit.walk_forward.fail"
+      ],
+      "G7_COST_STRESS": [
+        "pass",
+        null
+      ],
+      "G8_SENSITIVITY": [
+        "pass",
+        null
+      ]
+    },
+    "values": {
+      "G1_DATA": {
+        "days": 999,
+        "entries": 10,
+        "held_share": 0.46646646646646645
+      },
+      "G2_LOOK_AHEAD": 0,
+      "G3_DSR": 0.216977270834288,
+      "G4_PBO": 0.35714285714285715,
+      "G5_PERMUTATION": 0.5174129353233831,
+      "G6_WALK_FORWARD": -0.7818831289643016,
+      "G7_COST_STRESS": 0.0547524601748719,
+      "G8_SENSITIVITY": 0.8333333333333334
+    }
+  },
+  "found": {
+    "verdict": "EVIDENCE_FOUND",
+    "gates": {
+      "G1_DATA": [
+        "pass",
+        null
+      ],
+      "G2_LOOK_AHEAD": [
+        "pass",
+        null
+      ],
+      "G3_DSR": [
+        "pass",
+        null
+      ],
+      "G4_PBO": [
+        "not_applicable",
+        "audit.pbo.too_few_configs"
+      ],
+      "G5_PERMUTATION": [
+        "pass",
+        null
+      ],
+      "G6_WALK_FORWARD": [
+        "pass",
+        null
+      ],
+      "G7_COST_STRESS": [
+        "pass",
+        null
+      ],
+      "G8_SENSITIVITY": [
+        "pass",
+        null
+      ]
+    },
+    "values": {
+      "G1_DATA": {
+        "days": 899,
+        "entries": 15,
+        "held_share": 0.46273637374860954
+      },
+      "G2_LOOK_AHEAD": 0,
+      "G3_DSR": 0.9972652637979219,
+      "G4_PBO": null,
+      "G5_PERMUTATION": 0.01990049751243781,
+      "G6_WALK_FORWARD": 0.9766883357334238,
+      "G7_COST_STRESS": 0.7591307829769154,
+      "G8_SENSITIVITY": 1.0
+    }
+  },
+  "fragile": {
+    "verdict": "FRAGILE",
+    "gates": {
+      "G1_DATA": [
+        "pass",
+        null
+      ],
+      "G2_LOOK_AHEAD": [
+        "pass",
+        null
+      ],
+      "G3_DSR": [
+        "pass",
+        null
+      ],
+      "G4_PBO": [
+        "not_applicable",
+        "audit.pbo.too_few_configs"
+      ],
+      "G5_PERMUTATION": [
+        "pass",
+        null
+      ],
+      "G6_WALK_FORWARD": [
+        "fail",
+        "audit.walk_forward.fail"
+      ],
+      "G7_COST_STRESS": [
+        "pass",
+        null
+      ],
+      "G8_SENSITIVITY": [
+        "pass",
+        null
+      ]
+    },
+    "values": {
+      "G1_DATA": {
+        "days": 899,
+        "entries": 18,
+        "held_share": 0.5016685205784205
+      },
+      "G2_LOOK_AHEAD": 0,
+      "G3_DSR": 0.9999534911929224,
+      "G4_PBO": null,
+      "G5_PERMUTATION": 0.014925373134328358,
+      "G6_WALK_FORWARD": 0.4065390159216408,
+      "G7_COST_STRESS": 1.2819674725275387,
+      "G8_SENSITIVITY": 1.0
+    }
+  },
+  "only G5": {
+    "verdict": "NO_EVIDENCE",
+    "gates": {
+      "G1_DATA": [
+        "pass",
+        null
+      ],
+      "G2_LOOK_AHEAD": [
+        "pass",
+        null
+      ],
+      "G3_DSR": [
+        "pass",
+        null
+      ],
+      "G4_PBO": [
+        "not_applicable",
+        "audit.pbo.too_few_configs"
+      ],
+      "G5_PERMUTATION": [
+        "fail",
+        "audit.permutation.fail"
+      ],
+      "G6_WALK_FORWARD": [
+        "fail",
+        "audit.walk_forward.fail"
+      ],
+      "G7_COST_STRESS": [
+        "pass",
+        null
+      ],
+      "G8_SENSITIVITY": [
+        "pass",
+        null
+      ]
+    },
+    "values": {
+      "G1_DATA": {
+        "days": 899,
+        "entries": 10,
+        "held_share": 0.492769744160178
+      },
+      "G2_LOOK_AHEAD": 0,
+      "G3_DSR": 0.9899357861741737,
+      "G4_PBO": null,
+      "G5_PERMUTATION": 0.14427860696517414,
+      "G6_WALK_FORWARD": 0.1368556568533058,
+      "G7_COST_STRESS": 0.6766061860029438,
+      "G8_SENSITIVITY": 1.0
+    }
+  },
+  "too short": {
+    "verdict": "INCONCLUSIVE",
+    "gates": {
+      "G1_DATA": [
+        "fail",
+        "audit.data.fail"
+      ],
+      "G2_LOOK_AHEAD": [
+        "pass",
+        null
+      ],
+      "G3_DSR": [
+        "fail",
+        "audit.dsr.fail"
+      ],
+      "G4_PBO": [
+        "not_applicable",
+        "audit.pbo.too_few_configs"
+      ],
+      "G5_PERMUTATION": [
+        "skipped",
+        "audit.permutation.too_few_shifts"
+      ],
+      "G6_WALK_FORWARD": [
+        "skipped",
+        "audit.walk_forward.no_folds"
+      ],
+      "G7_COST_STRESS": [
+        "fail",
+        "audit.cost_stress.loss_without_costs"
+      ],
+      "G8_SENSITIVITY": [
+        "fail",
+        "audit.sensitivity.fail"
+      ]
+    },
+    "values": {
+      "G1_DATA": {
+        "days": 249,
+        "entries": 3,
+        "held_share": 0.4738955823293173
+      },
+      "G2_LOOK_AHEAD": 0,
+      "G3_DSR": 0.45213370335771136,
+      "G4_PBO": null,
+      "G5_PERMUTATION": null,
+      "G6_WALK_FORWARD": null,
+      "G7_COST_STRESS": -0.02136516161554103,
+      "G8_SENSITIVITY": 0.6666666666666666
+    }
+  }
+}

@@ -2,6 +2,7 @@
 
 import { readFileSync } from "node:fs";
 
+import type { Report } from "../lib/audit/report";
 import type { Body, Family, Preview, Run, Strategy } from "../lib/backtest/form";
 
 /** What GET /strategies answers, read from the Python code: the limits are written only there. */
@@ -62,6 +63,7 @@ export function run(number: number, changes: Partial<Run> = {}, metrics: Partial
     seed: 42,
     created_at: `2026-12-20T0${number % 10}:00:00Z`,
     notes: {},
+    latest_audit: null,
     ...changes,
     metrics: {
       ...{ sharpe: 0.1, cagr: 0.02, volatility: 0.16, max_drawdown: -0.2, entries: 4, held_share: 0.4 },
@@ -82,6 +84,12 @@ export class FakeApi {
   /** Every request, as `POST /backtests`. */
   asked: { name: string; body: unknown }[] = [];
   warnings: { code: string; args: Record<string, unknown> }[] = [];
+  /** Newest first, as the API has them. */
+  audits: Report[] = [];
+  /** What GET /audits/# adds to a report, by its ID. */
+  auditWarnings: Record<string, { code: string; args: Record<string, unknown> }[]> = {};
+  /** More of GET /backtests/#, like the equity. */
+  detail: Record<string, unknown> = {};
   preview: Partial<Preview> = {};
   asOf = "2026-12-18";
   instruments = [
@@ -105,9 +113,10 @@ export class FakeApi {
     const text = init.body instanceof Blob ? await init.body.text() : "";
     const body: unknown = text === "" ? Object.fromEntries(searchParams) : JSON.parse(text);
     const name = `${method} ${path}`;
+    const id = pathname.split("/").find((part) => part.length === 36) ?? "";
     this.asked.push({ name, body });
     const reply =
-      (await this.instead[name]?.(body as never, this.count(name))) ?? this.normal(name, body as never);
+      (await this.instead[name]?.(body as never, this.count(name))) ?? this.normal(name, body as never, id);
     if (reply === "lost") {
       const { Problem } = await import("../lib/api/problem");
       throw new Problem(method === "GET" ? "no_answer" : "unsure");
@@ -116,7 +125,7 @@ export class FakeApi {
   };
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private normal(name: string, body: Record<string, any>): Exclude<Reply, "lost"> {
+  private normal(name: string, body: Record<string, any>, id: string): Exclude<Reply, "lost"> {
     const good = (data: unknown, status = 200, warnings: unknown[] = []) => ({
       status,
       body: {
@@ -168,6 +177,27 @@ export class FakeApi {
         return good(this.previewOf(body as unknown as Body), 200, this.warnings);
       case "POST /backtests":
         return good({ job_id: uuid(900), status: "queued" }, 202);
+      case "GET /audits":
+        return good({
+          items: this.audits
+            .filter((one) => body.backtest_id === undefined || one.run_id === body.backtest_id)
+            .slice(0, Number(body.limit ?? 50)),
+          next_cursor: null,
+        });
+      case "GET /audits/#": {
+        const report = this.audits.find((one) => one.id === id);
+        return report === undefined
+          ? (failure(404, "NOT_FOUND") as Exclude<Reply, "lost">)
+          : good(report, 200, this.auditWarnings[id]);
+      }
+      case "GET /backtests/#": {
+        const found = this.runs.find((one) => one.id === id);
+        return found === undefined
+          ? (failure(404, "NOT_FOUND") as Exclude<Reply, "lost">)
+          : good({ ...found, purged_at: null, configs: [], equity: null, ...this.detail });
+      }
+      case "POST /backtests/#/audit":
+        return good({ job_id: uuid(901), status: "queued" }, 202);
       case "GET /jobs/#": {
         const now = this.job[Math.min(this.count(name), this.job.length) - 1];
         return good({ id: uuid(900), progress: 0, error_code: null, resource_id: null, ...now });

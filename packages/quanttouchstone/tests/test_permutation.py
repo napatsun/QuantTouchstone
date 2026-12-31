@@ -84,6 +84,94 @@ def test_same_as_a_loop() -> None:
     assert astuple(result.best_sharpe) == pytest.approx(np.quantile(best, LEVELS) * 252**0.5)
 
 
+# ---------- The histogram ----------
+
+NO_ROUND = -np.inf
+WIDE = np.random.default_rng(8).normal(0, 0.04, 3_000)
+
+
+@pytest.mark.parametrize(
+    ("best", "actual"),
+    [
+        (WIDE, 0.03),
+        (WIDE, float(WIDE[5])),  # equal to a round
+        (WIDE, float(WIDE[5]) + 5e-13),  # nearly equal: it counts as good
+        (WIDE, float(WIDE[5]) + 5e-12),  # not equal any more
+        (WIDE, 0.9),  # better than every round
+        (WIDE, -0.9),  # worse than every round
+        (WIDE, float(WIDE.max())),
+        (WIDE, float(WIDE.min())),
+        (np.append(WIDE, 8.0), 0.03),  # one round is far away
+        (np.append(WIDE, [NO_ROUND] * 7), -0.2),
+        (np.full(300, 0.05), 0.05),
+        (np.full(300, 0.05), 0.05 + 1e-13),
+        (np.full(300, 0.05), 0.06),
+        (np.full(300, 0.05), 0.04),
+        (np.full(300, NO_ROUND), 0.05),
+        (np.array([0.05]), 0.05),
+    ],
+)
+def test_the_bins_count_what_the_p_value_counts(best: np.ndarray, actual: float) -> None:
+    scale = 252**0.5
+    good = module._as_good(best, actual)
+    shown = module._histogram(best, good, actual, scale)
+    assert len(shown.counts) == len(shown.edges) - 1 <= module.MAX_BINS
+    assert np.isfinite(shown.edges).all()
+    assert (np.diff(shown.edges) > 0).all()
+    middle = shown.edges.index(actual * scale)  # exactly
+    finite = best[np.isfinite(best)]
+    assert sum(shown.counts[middle:]) == np.sum(finite >= actual - 1e-12)
+    assert sum(shown.counts) == len(finite)
+    if finite.size:
+        assert shown.edges[0] <= finite.min() * scale + 1e-9
+        assert shown.edges[-1] >= finite.max() * scale - 1e-9
+    # Each round is inside of its bin, but for the last digits.
+    for low, high, count in zip(shown.edges, shown.edges[1:], shown.counts, strict=False):
+        assert count <= np.sum((best * scale >= low - 1e-9) & (best * scale <= high + 1e-9))
+
+
+def test_the_histogram_of_a_result() -> None:
+    data = market()
+    base = config(data)
+    result = permutation(base, family(base, 50, 120), data, seed=1, rounds=300)
+    assert result.histogram is not None and result.sharpe is not None
+    middle = result.histogram.edges.index(result.sharpe)
+    assert sum(result.histogram.counts[middle:]) == result.as_good
+    assert result.p_value == (1 + result.as_good) / 301
+    assert sum(result.histogram.counts) + result.without_sharpe == result.rounds == 300
+
+
+@pytest.mark.parametrize("days", [120, 600])
+def test_no_histogram_without_a_p_value(days: int) -> None:
+    data = market()
+    never = config(data, days=days, strategy="rsi_reversion", params={"low": 15, "exit": 75})
+    base = config(data, days=120)
+    result = permutation(*((base, [base]) if days == 120 else (never, [never])), data, seed=1)
+    if result.p_value is None:
+        assert (result.histogram, result.as_good, result.without_sharpe) == (None, 0, 0)
+    else:
+        assert result.histogram is not None
+
+
+def test_a_round_without_a_sharpe_ratio(monkeypatch: pytest.MonkeyPatch) -> None:
+    original = module._best_ratios
+
+    def some_empty(asset: Any, held: Any, costs: Any, shifts: np.ndarray) -> Any:
+        found = original(asset, held, costs, shifts)
+        if len(found) > 1:
+            found[:4] = -np.inf
+        return found
+
+    monkeypatch.setattr(module, "_best_ratios", some_empty)
+    data = market()
+    base = config(data)
+    result = permutation(base, [base], data, seed=1, rounds=300)
+    assert (result.without_sharpe, result.rounds) == (4, 300)
+    assert result.histogram is not None
+    assert sum(result.histogram.counts) == 296
+    assert np.isfinite(result.histogram.edges).all()
+
+
 # ---------- Lookback and shifts ----------
 
 
@@ -262,10 +350,13 @@ def test_smallest_p_value() -> None:
     result = permutation(base, [base], data, seed=1)
     assert result.p_value is not None
     assert result.p_value >= 1 / (result.rounds + 1)
-    assert module._p_value(np.zeros(499), 1.0) == 1 / 500
-    assert module._p_value(np.zeros(499), 0.0) == 1
-    assert module._p_value(np.full(499, 1 - 1e-15), 1.0) == 1  # a rounding error apart
-    assert module._p_value(np.full(499, 1 - 1e-9), 1.0) == 1 / 500
+    for best, actual, as_good in (
+        (np.zeros(499), 1.0, 0),
+        (np.zeros(499), 0.0, 499),
+        (np.full(499, 1 - 1e-15), 1.0, 499),  # a rounding error apart
+        (np.full(499, 1 - 1e-9), 1.0, 0),
+    ):
+        assert module._as_good(best, actual).sum() == as_good
 
 
 def test_same_seed_same_result() -> None:

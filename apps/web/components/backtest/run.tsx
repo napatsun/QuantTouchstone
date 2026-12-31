@@ -2,12 +2,14 @@
 
 import { X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import Link from "next/link";
 import { type ReactNode, useState } from "react";
 
+import { inLanguage } from "../../i18n/languages";
 import type { components } from "../../lib/api/schema";
 import type { Problem } from "../../lib/api/problem";
 import type { Run, Strategy } from "../../lib/backtest/form";
-import { type Job, type Tracker, waitOf } from "../../lib/backtest/job";
+import { type Job, type Running, type Tracker, waitOf } from "../../lib/backtest/job";
 import { countBars } from "../../lib/backtest/runs";
 import { formatDate, formatGain, formatShare, formatSignedSharpe } from "../../lib/format";
 import { useProblemText } from "../states";
@@ -154,21 +156,55 @@ export function Refusal({ problem, children }: { problem: Problem; children?: Re
   );
 }
 
+export const reportPath = (language: Parameters<typeof inLanguage>[0], report: string, repeats?: string) =>
+  inLanguage(language, `/lab/audit/${report}`) + (repeats === undefined ? "" : `?repeats=${repeats}`);
+
+/** Which of the two steps it is, and of which run. */
+function StepLine({ job, name }: { job: Running; name: string | null }) {
+  const t = useTranslations("backtest.run");
+  const parts = [
+    ...(job.isChain ? [t("step", { step: job.kind === "backtest" ? 1 : 2 })] : []),
+    ...(name === null ? [] : [name]),
+  ];
+  return parts.length === 0 ? null : <p className="text-sm text-muted">{parts.join(" · ")}</p>;
+}
+
+type MessageProps = { job: Job; tracker: Tracker; runs: Run[]; strategies: Strategy[] };
+
 /** What happens to the job, or how it ended. It never says that a result is good or bad. */
-export function JobMessage(props: { job: Job; tracker: Tracker; runs: Run[]; strategies: Strategy[] }) {
+export function JobMessage(props: MessageProps) {
   const t = useTranslations("backtest.run");
   const { job, tracker } = props;
+  const language = useLocale();
   const nameOf = useRunName(props.strategies);
   const [errors, refusal] = [useTranslations("errors"), useRefusal()];
   if (job.state === "idle") {
     return null;
   }
 
+  const isAudit = job.kind === "audit";
+  const ofRun = props.runs.find(({ id }) => id === job.run);
+  const about = isAudit && ofRun ? t("about", { name: nameOf(ofRun), symbol: ofRun.symbol }) : null;
+  /** After an audit that has no result: the backtest is not lost, and it can be audited again. */
+  const again = () =>
+    isAudit && (
+      <>
+        <p>{t("kept")}</p>
+        <button
+          type="button"
+          className={`${SMALL} mt-1.5`}
+          onClick={() => job.run !== null && tracker.audit(job.run, job.family)}
+        >
+          {t("again")}
+        </button>
+      </>
+    );
+
   let content: ReactNode;
   let isBad = false;
   switch (job.state) {
     case "sending":
-      content = t("sending");
+      content = t(isAudit ? "audit_sending" : "sending");
       break;
     case "watching":
       content = (
@@ -179,7 +215,7 @@ export function JobMessage(props: { job: Job; tracker: Tracker; runs: Run[]; str
                 ? t("cancelling")
                 : job.status === "queued"
                   ? t("queued")
-                  : t("running", { percent: formatShare(job.progress, 0) })}
+                  : t(isAudit ? "auditing" : "running", { percent: formatShare(job.progress, 0) })}
             </p>
             <button
               type="button"
@@ -190,6 +226,7 @@ export function JobMessage(props: { job: Job; tracker: Tracker; runs: Run[]; str
               {t("cancel")}
             </button>
           </div>
+          {job.isChain && <p className="text-sm">{t("stay")}</p>}
           {job.trouble !== null && <p className="text-sm text-warn">{t("trouble")}</p>}
           {typeof job.cancelling === "object" && (
             <p className="text-sm text-loss">{t("cancel_failed", { text: refusal(job.cancelling) })}</p>
@@ -200,7 +237,17 @@ export function JobMessage(props: { job: Job; tracker: Tracker; runs: Run[]; str
     case "unsure":
       content = (
         <>
-          <p>{t(job.isPending ? "unsure_pending" : "unsure")}</p>
+          <p>
+            {t(
+              isAudit
+                ? job.isPending
+                  ? "audit_unsure_pending"
+                  : "audit_unsure"
+                : job.isPending
+                  ? "unsure_pending"
+                  : "unsure",
+            )}
+          </p>
           <button
             type="button"
             aria-disabled={job.isAsking}
@@ -213,21 +260,56 @@ export function JobMessage(props: { job: Job; tracker: Tracker; runs: Run[]; str
       );
       break;
     case "checked":
-      content = t(job.run !== null ? "arrived" : job.isPending ? "still_pending" : "not_arrived");
+      content = isAudit ? (
+        <>
+          <p>{t(job.isPending ? "audit_still_pending" : "audit_not_arrived")}</p>
+          {again()}
+        </>
+      ) : (
+        t(job.run !== null ? "arrived" : job.isPending ? "still_pending" : "not_arrived")
+      );
       break;
     case "refused":
       isBad = true;
-      content =
-        "command" in job.problem.details ? (
-          <Refusal problem={job.problem} />
-        ) : (
-          t("refused", { text: refusal(job.problem) })
-        );
+      content = (
+        <>
+          {"command" in job.problem.details ? (
+            <Refusal problem={job.problem} />
+          ) : (
+            <p>{t(isAudit ? "audit_refused" : "refused", { text: refusal(job.problem) })}</p>
+          )}
+          {again()}
+        </>
+      );
       break;
     case "ended": {
-      const run = props.runs.find(({ id }) => id === job.run);
-      isBad = job.status !== "succeeded" && job.status !== "cancelled";
-      if (job.status === "succeeded") {
+      const run = ofRun;
+      isBad = !["succeeded", "cancelled", "stopped"].includes(job.status);
+      if (job.status === "stopped" || job.status === "run_gone") {
+        content = t(job.status);
+      } else if (isAudit) {
+        const key = (job.code ?? "internal").toLowerCase() as "internal";
+        content =
+          job.status === "succeeded" ? (
+            <>
+              {t("audited")}{" "}
+              {job.report !== null && (
+                <Link className={LINK} href={reportPath(language, job.report)}>
+                  {t("see")}
+                </Link>
+              )}
+            </>
+          ) : (
+            <>
+              <p>
+                {job.status === "failed"
+                  ? t("audit_failed", { text: errors(errors.has(key) ? key : "internal") })
+                  : t(`audit_${job.status}`)}
+              </p>
+              {again()}
+            </>
+          );
+      } else if (job.status === "succeeded") {
         const { sharpe, cagr, max_drawdown } = run?.metrics ?? {};
         content = run
           ? t("done", {
@@ -255,7 +337,10 @@ export function JobMessage(props: { job: Job; tracker: Tracker; runs: Run[]; str
       data-job={job.state}
       className={`flex items-start gap-2 border-l-3 pl-3 ${isBad ? "border-loss" : "border-control"}`}
     >
-      <div className="min-w-0 grow">{content}</div>
+      <div className="min-w-0 grow">
+        <StepLine job={job} name={about} />
+        {content}
+      </div>
       {canClose && (
         <button
           type="button"

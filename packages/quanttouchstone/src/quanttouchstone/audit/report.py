@@ -13,7 +13,7 @@ from typing import Any, Literal
 import pandas as pd
 
 from quanttouchstone import provenance
-from quanttouchstone.audit.deflated_sharpe import family_deflated_sharpe
+from quanttouchstone.audit.deflated_sharpe import DeflatedSharpe, family_deflated_sharpe
 from quanttouchstone.audit.gates import (
     THRESHOLDS,
     Gate,
@@ -48,7 +48,7 @@ from quanttouchstone.backtest.validation import (
     walk_forward,
 )
 from quanttouchstone.indicators._checks import whole_number
-from quanttouchstone.montecarlo.permutation import permutation
+from quanttouchstone.montecarlo.permutation import Permutation, permutation
 from quanttouchstone.montecarlo.stress import cost_stress
 
 __all__ = ["WARNINGS", "AuditWarning", "DividendGap", "Report", "audit", "audit_best"]
@@ -97,7 +97,7 @@ class Report:
     n_trials: int
     """N, with the trials outside the system."""
     config: dict[str, Any]
-    """The thresholds, and how much was computed."""
+    """The thresholds, how much was computed, and under `details` more numbers of G3 and G5."""
     seed: int
     code_version: str
     data_hash: str
@@ -178,6 +178,7 @@ def audit(
             "g2_cuts": cuts,
             "g2_days_checked": future.checked,
             "g2_days_total": future.total,
+            "details": _details(deflated, shifted),
         },
         seed=seed,
         code_version=provenance.CODE_VERSION,
@@ -213,6 +214,27 @@ def audit_best(
         blocks=blocks,
         cuts=cuts,
     )
+
+
+def _details(deflated: DeflatedSharpe, shifted: Permutation) -> dict[str, Any]:
+    """What a page shows of G3 and G5, also if they pass. Summary numbers only: no single round.
+
+    The reason of a gate says why something is None.
+    """
+    bins = shifted.histogram
+    return {
+        "dsr": {"sharpe": deflated.sharpe, "sharpe_required": deflated.sharpe_required},
+        "permutation": None
+        if bins is None
+        else {
+            "sharpe": shifted.sharpe,
+            "as_good": shifted.as_good,
+            "rounds": shifted.rounds,
+            "rounds_without_sharpe": shifted.without_sharpe,
+            "edges": list(bins.edges),
+            "counts": list(bins.counts),
+        },
+    }
 
 
 def _gap_warnings(

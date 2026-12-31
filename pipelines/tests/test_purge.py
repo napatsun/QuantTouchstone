@@ -70,7 +70,9 @@ ROWS = """
       JOIN one ON one.symbol = r.strategy;
     INSERT INTO audit_reports (run_id, verdict, gates, config, n_trials, seed, code_version,
                                data_hash)
-      SELECT r.id, 'FRAGILE', '{}', '{}', 4, 1, 'c', 'd' FROM backtest_runs r
+      SELECT r.id, 'FRAGILE', '{}', '{"details": {"permutation": {"sharpe": 0.5, "as_good": 3,
+        "rounds": 5, "rounds_without_sharpe": 0, "edges": [0.4, 0.5, 0.6], "counts": [2, 3]}}}',
+        4, 1, 'c', 'd' FROM backtest_runs r
       JOIN one ON one.symbol = r.strategy;
     INSERT INTO forward_tracks (run_id) SELECT r.id FROM backtest_runs r
       JOIN one ON one.symbol = r.strategy;

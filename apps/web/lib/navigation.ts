@@ -21,7 +21,7 @@ export const GROUPS: Group[] = [
     name: "lab",
     pages: [
       { name: "backtest", path: "/lab/backtest", isReady: true },
-      { name: "audit", path: "/lab/audit", isReady: false },
+      { name: "audit", path: "/lab/audit", isReady: true },
       { name: "monte_carlo", path: "/lab/monte-carlo", isReady: false },
     ],
   },

@@ -2,7 +2,9 @@
 
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import Link from "next/link";
 
+import { inLanguage } from "../../i18n/languages";
 import type { Family, Run, Strategy } from "../../lib/backtest/form";
 import {
   barsOf,
@@ -112,6 +114,8 @@ export function RunsTable(props: {
 }) {
   const t = useTranslations("backtest.table");
   const why = useTranslations("backtest.no_values");
+  const [ofRun, verdicts] = [useTranslations("backtest.run"), useTranslations("verdicts.audit")];
+  const language = useLocale();
   const { family, runs, isPhone, state, onState } = props;
   const nameOf = useRunName(props.strategies);
   const detailsOf = useDetails(runs, nameOf);
@@ -228,6 +232,17 @@ export function RunsTable(props: {
                         <span className="block pb-1 text-sm font-normal text-muted">{details}</span>
                       )}
                     </button>
+                    {run.latest_audit !== null && (
+                      <Link
+                        href={inLanguage(language, `/lab/audit/${run.latest_audit.id}`)}
+                        aria-label={`${ofRun("was_audited", {
+                          verdict: verdicts(`${run.latest_audit.verdict}.meaning`),
+                        })} · ${ofRun("see")}: ${[name, details].filter(Boolean).join(" · ")}`}
+                        className={`${LINK} text-sm font-normal max-md:mb-1.5 max-md:block md:ml-2.5`}
+                      >
+                        {ofRun("was_audited", { verdict: verdicts(`${run.latest_audit.verdict}.meaning`) })}
+                      </Link>
+                    )}
                   </th>
                   {!isPhone && (
                     <td aria-hidden className="w-1/5 max-w-40 min-w-16">
