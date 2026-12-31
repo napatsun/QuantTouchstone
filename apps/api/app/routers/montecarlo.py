@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Request
 
 from app.auth.access import CREATES_JOB, DEMO_AND_OWNER, Changes, Data, Now
+from app.db import research
 from app.db.jobs import BOOTSTRAP, COST_STRESS, PERMUTATION, SYNTHETIC
 from app.errors import (
     CONFLICT,
@@ -15,10 +16,11 @@ from app.errors import (
     RF_REQUIRED,
     VALIDATION,
 )
-from app.schemas import Envelope, NoQuery, errors
+from app.schemas import Envelope, Model, NoQuery, errors
 from app.services import montecarlo
 from app.services.montecarlo import (
     BootstrapRequest,
+    PricePathsShown,
     PriceRequest,
     RunRequest,
     SimulationShown,
@@ -113,3 +115,19 @@ def get_simulation(
 ) -> Envelope[SimulationShown]:
     """A finished one of any kind, by the `resource_id` of its job. Until then it is not found."""
     return montecarlo.show(data, simulation_id)
+
+
+class PathsQuery(Model):
+    model: research.Model
+
+
+@router.get(
+    "/{price_id}/paths",
+    dependencies=[DEMO_AND_OWNER],
+    responses=errors(NOT_FOUND, VALIDATION),
+)
+def get_paths(
+    price_id: UUID, query: Annotated[PathsQuery, Query()], data: Data
+) -> Envelope[PricePathsShown]:
+    """All lines of one model of a finished `price`, to draw them. Other kinds have none."""
+    return montecarlo.show_paths(data, price_id, query.model)

@@ -75,7 +75,12 @@ def test_no_route_shows_a_forbidden_source(
             if name == f"GET {V1}/audits" and answer.status_code == 200:
                 # The list of every family names no run, so it is empty and not a 404.
                 assert answer.json()["data"]["items"] == [], source
-            elif "/backtests" in name or "/audits" in name or "/jobs" in name:
+            elif (
+                "/backtests" in name
+                or "/audits" in name
+                or "/jobs" in name
+                or "/montecarlo/{" in name
+            ):
                 assert answer.status_code == 404, (source, name)
         after = sizes(long_market)
         after["strategy_families"] -= len(everybody)  # a new hypothesis has no data in it
@@ -214,7 +219,7 @@ def test_the_worker_stores_nothing_from_a_forbidden_source(
     with long_market.connect() as connection:
         query = "SELECT status, result FROM jobs WHERE status = 'failed'"
         rows = connection.execute(text(query)).all()
-    assert len(rows) == 5 and not any(row.result for row in rows)
+    assert len(rows) == 6 and not any(row.result for row in rows)
     assert marks_in(str([vars(one) for one in caplog.records])) == set()
 
 
