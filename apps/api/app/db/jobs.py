@@ -5,6 +5,7 @@
 Reading is the work of `Reader`.
 """
 
+import logging
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -31,7 +32,15 @@ MONTE_CARLO = (BOOTSTRAP, PERMUTATION, COST_STRESS, SYNTHETIC, PRICE)
 MAX_QUEUED = 5
 """Jobs that wait, of all callers together. The one that runs is not counted."""
 DEMO_HOURS = timedelta(hours=24)
+ALL_PATHS: Final = "all_paths"
+"""Where the result of a `price` has its lines for `/montecarlo/{id}/paths`. Without this name: made
+before there were lines. With null: they were dropped, because there are newer ones."""
+OWNER_KEEPS, SESSION_KEEPS = 20, 3
+"""How many simulations of prices keep all their lines, about 0.6 MB each (spec 04, section 6)."""
 QUEUE_LOCK = 21_000_010  # held while one job is added, so that two cannot take the last place
+
+
+logger = logging.getLogger("app.db.jobs")
 
 
 class QueueFullError(Exception):
@@ -174,7 +183,10 @@ class DemoWriter:
                     "sources": list(result.sources),
                 }
         with self._engine.begin() as connection:
-            return _succeed(connection, job_id, values)
+            is_kept = _succeed(connection, job_id, values)
+        if is_kept and _has_lines(result):
+            _drop_old_lines(self._engine, job_id, SESSION_KEEPS, session=self._session)
+        return is_kept
 
     def _row(
         self, job_id: UUID, kind: str, request: Mapping[str, Any], expires_at: datetime
@@ -293,10 +305,14 @@ class OwnerWriter:
     def save(self, job_id: UUID, result: Result) -> bool:
         """A run and a report have the id of the job, so `jobs.result` stays empty for them."""
         _check(_sources(result), is_demo=False)
-        with self._engine.begin() as connection:
-            if isinstance(result, CheckResult):
+        if isinstance(result, CheckResult):
+            with self._engine.begin() as connection:
                 values = {"result": result.content, "sources": list(result.sources)}
-                return _succeed(connection, job_id, values)
+                is_kept = _succeed(connection, job_id, values)
+            if is_kept and _has_lines(result):
+                _drop_old_lines(self._engine, job_id, OWNER_KEEPS, session=None)
+            return is_kept
+        with self._engine.begin() as connection:
             if isinstance(result, RunResult):
                 if not _succeed(connection, job_id, {}):
                     return False
@@ -376,3 +392,31 @@ def _succeed(connection: Connection, job_id: UUID, values: Mapping[str, Any]) ->
             id=job_id,
         )
     )
+
+
+def _has_lines(result: Result) -> bool:
+    return isinstance(result, CheckResult) and ALL_PATHS in result.content
+
+
+def _drop_old_lines(engine: Engine, job_id: UUID, keep: int, *, session: str | None) -> None:
+    """Of all but the newest simulations of prices of one session, or of the owner without one.
+
+    In its own transaction, after the new result is safe. If this fails, that result stays, no other
+    one is half changed, and the next simulation does it, because it looks at all of them.
+    """
+    # A shared example has no session, so it is in neither of the two.
+    whose = "scope = 'owner'" if session is None else "scope = 'demo' AND session_id = :session"
+    command = f"""
+        UPDATE jobs SET result = jsonb_set(result, '{{{ALL_PATHS}}}', 'null')
+        WHERE id <> :new AND jsonb_typeof(result->'{ALL_PATHS}') = 'object' AND id IN (
+            SELECT id FROM jobs
+            WHERE kind = '{PRICE}' AND status = 'succeeded' AND result IS NOT NULL AND {whose}
+            ORDER BY finished_at DESC, id OFFSET :keep)
+    """  # noqa: S608 - constants
+    values = {"new": job_id, "keep": keep} | ({} if session is None else {"session": session})
+    try:
+        with engine.begin() as connection:
+            connection.execute(text(command), values)
+    except Exception as error:
+        # Only the kind: the text of the error can have data in it.
+        logger.warning("old lines stay", extra={"fields": {"error": type(error).__name__}})

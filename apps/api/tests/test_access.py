@@ -39,6 +39,7 @@ class Ids:
     run_id: str
     audit_id: str = str(UUID(int=3))
     simulation_id: str = str(UUID(int=4))
+    price_id: str = str(UUID(int=5))
 
     @property
     def job_id(self) -> str:
@@ -104,6 +105,7 @@ REQUESTS: dict[str, list[tuple[str, Body | None]]] = {
     },
     f"POST {V1}/montecarlo/price": [("", of_instrument)],
     f"GET {V1}/montecarlo/{{simulation_id}}": [("", None)],
+    f"GET {V1}/montecarlo/{{price_id}}/paths": [("?model=gbm", None), ("?model=bootstrap", None)],
     TRADECHECK: [("", lambda ids: {"format": "equity", "n_tried": 1})],
     f"GET {V1}/jobs/{{job_id}}": [("", None)],
     f"DELETE {V1}/jobs/{{job_id}}": [("", None)],  # it is finished, so the answer is a conflict
@@ -190,8 +192,15 @@ def lab(client: TestClient, instrument_id: int) -> Ids:
     audit_id = sent.json()["data"]["job_id"]
     sent = client.post(f"{V1}/montecarlo/bootstrap", json={"run_id": run_id, "paths": 100})
     assert sent.status_code == 202, sent.text
+    client.app.state.limiter._used.clear()  # type: ignore[attr-defined]
+    price = client.post(
+        f"{V1}/montecarlo/price",
+        json={"instrument_id": instrument_id, "paths": 100, "rf": {"annual": 0.02}},
+    )
+    assert price.status_code == 202, price.text
     client.app.state.worker.drain()  # type: ignore[attr-defined]
-    return Ids(instrument_id, family, run_id, audit_id, sent.json()["data"]["job_id"])
+    made = [one.json()["data"]["job_id"] for one in (sent, price)]
+    return Ids(instrument_id, family, run_id, audit_id, *made)
 
 
 def send(
@@ -207,6 +216,7 @@ def send(
         job_id=ids.job_id,
         audit_id=ids.audit_id,
         simulation_id=ids.simulation_id,
+        price_id=ids.price_id,
     )
     sent: dict[str, Any] = {"json": body(ids) if body else None}
     if name == TRADECHECK and body:
@@ -381,7 +391,9 @@ def test_owner_only_routes(demo: TestClient, owner: TestClient) -> None:
 # --- OpenAPI
 
 
-def test_answers_are_as_declared(visitor: TestClient, owner: TestClient) -> None:
+def test_answers_are_as_declared(
+    long_market: Engine, visitor: TestClient, owner: TestClient
+) -> None:
     schema = visitor.get("/openapi.json").json()
     checked = set()
 
@@ -396,11 +408,12 @@ def test_answers_are_as_declared(visitor: TestClient, owner: TestClient) -> None
         assert answer.headers.get("Cache-Control") == ("no-store" if V1 in path else None), name
 
     nothing = Ids(999999, str(UUID(int=1)), str(UUID(int=2)))
-    for client, word in ((visitor, "dm0"), (owner, "zq")):
+    for client, word, long in ((visitor, "dm0", "dm0"), (owner, "zq", "zqlong")):
         numbers = ids_of(client, word)
-        own = lab(client, numbers[0])
+        own = lab(client, ids_of(client, long)[0])
         for name, suffix, body in everything():
-            for ids in (replace(own, instrument_id=numbers[-1]), own, nothing):
+            others = (replace(own, instrument_id=numbers[n]) for n in (0, -1))
+            for ids in (*others, own, nothing):
                 check(name, send(client, name, suffix, body, ids))
             more = f"{suffix}{'&' if '?' in suffix else '?'}unknown=1"
             check(name, send(client, name, more, body, own))

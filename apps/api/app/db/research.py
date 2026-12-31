@@ -7,13 +7,13 @@ the id of the job. Everything here reads through `Reader`, so nobody sees the ro
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, Final, Literal
 from uuid import UUID
 
 from quanttouchstone.backtest.configs import Config
 from quanttouchstone.backtest.trials import MemoryLedger, TrialLedger
 
-from app.db.jobs import MONTE_CARLO
+from app.db.jobs import ALL_PATHS, MONTE_CARLO
 from app.db.read import Reader, Row
 from app.db.trials import config_from_json, trial_from_row
 
@@ -320,12 +320,28 @@ class Simulation:
 
 def simulation(reader: Reader, job_id: UUID) -> Simulation | None:
     row = reader.first(
-        "SELECT id, kind, request, result, sources, created_at FROM jobs "
-        "WHERE id = :id AND status = 'succeeded' AND kind = ANY (:kinds)",
+        # Without all the lines of a `price`: they are 20 times as large as the rest.
+        f"SELECT id, kind, request, result - '{ALL_PATHS}' AS result, sources, created_at "  # noqa: S608 - constants
+        "FROM jobs WHERE id = :id AND status = 'succeeded' AND kind = ANY (:kinds)",
         id=job_id,
         kinds=list(MONTE_CARLO),
     )
     return Simulation(**row) if row else None
+
+
+type Model = Literal["gbm", "bootstrap"]
+MODELS: Final[tuple[Model, ...]] = ("gbm", "bootstrap")
+LINES: Final = {
+    model: f"SELECT result->'{ALL_PATHS}'->'{model}' AS lines, "  # noqa: S608 - constants
+    f"result->'{ALL_PATHS}' IS NOT NULL AS recorded FROM jobs WHERE id = :id AND kind = 'price'"
+    for model in MODELS
+}
+
+
+def lines(reader: Reader, job_id: UUID, model: Model) -> tuple[dict[str, Any] | None, bool]:
+    """All lines of one model, and whether there ever were any."""
+    row = reader.first(LINES[model], id=job_id)
+    return (row["lines"], bool(row["recorded"])) if row else (None, False)
 
 
 def counts(reader: Reader, shown: Iterable[Family]) -> dict[UUID, Count]:

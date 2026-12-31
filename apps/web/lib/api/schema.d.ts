@@ -500,6 +500,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/montecarlo/{price_id}/paths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Paths
+         * @description All lines of one model of a finished `price`, to draw them. Other kinds have none.
+         */
+        get: operations["get_paths_api_v1_montecarlo__price_id__paths_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tradecheck": {
         parameters: {
             query?: never;
@@ -1178,6 +1198,11 @@ export interface components {
             data: components["schemas"]["Preview"];
             meta: components["schemas"]["Meta"];
         };
+        /** Envelope[PricePathsShown] */
+        Envelope_PricePathsShown_: {
+            data: components["schemas"]["PricePathsShown"];
+            meta: components["schemas"]["Meta"];
+        };
         /** Envelope[Prices] */
         Envelope_Prices_: {
             data: components["schemas"]["Prices"];
@@ -1648,6 +1673,8 @@ export interface components {
             /** Warm Up Days */
             warm_up_days: number;
         };
+        /** @enum {string} */
+        Model: "gbm" | "bootstrap";
         /** MuGiven */
         MuGiven: {
             /**
@@ -1724,6 +1751,37 @@ export interface components {
             minimum: number;
             /** Maximum */
             maximum: number;
+        };
+        /**
+         * PathsShown
+         * @description The first simulated rounds, neither chosen nor drawn again.
+         */
+        PathsShown: {
+            /**
+             * Days
+             * @description The day of each point, at most 64, from 0 to the last one. The gaps differ by one day at most
+             */
+            days: number[];
+            /**
+             * Prices
+             * @description One list for each line, one price for each of `days`. Rounded, only to draw
+             */
+            prices: number[][];
+            /**
+             * Touched
+             * @description Of each line: did any close reach the target? From every day, also those that are not in `days`, so do not work it out from `prices`. None without a target
+             */
+            touched: boolean[] | null;
+            /**
+             * Count
+             * @description How many lines there are
+             */
+            count: number;
+            /**
+             * Rounds
+             * @description How many rounds were simulated. The probabilities are of all of them, so do not count the lines
+             */
+            rounds: number;
         };
         /** PermutationResult */
         PermutationResult: {
@@ -1862,6 +1920,29 @@ export interface components {
              * @description At or beyond the target on any close
              */
             touch_probability: number | null;
+            /** @description The first 7 lines. All of them: /montecarlo/{id}/paths. None: `NOT_RECORDED`, the result is older than this field */
+            sample_paths: components["schemas"]["PathsShown"] | null;
+        };
+        /** PricePathsShown */
+        PricePathsShown: {
+            /**
+             * Id
+             * Format: uuid
+             * @description Of the job
+             */
+            id: string;
+            model: components["schemas"]["Model"];
+            /** Target Price */
+            target_price: number | null;
+            /** @description Up to 1,000 lines */
+            paths: components["schemas"]["PathsShown"] | null;
+            /**
+             * Notes
+             * @description Why something is empty. `paths`: `NOT_RECORDED`, the result is older than the lines. `NOT_KEPT`, there are newer simulations, so make it again to see them. `PURGED`
+             */
+            notes: {
+                [key: string]: components["schemas"]["Note"];
+            };
         };
         /** PriceRequest */
         PriceRequest: {
@@ -5141,6 +5222,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_SimulationShown_"];
+                };
+            };
+            /** @description BAD_REQUEST */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description OWNER_ONLY */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description VALIDATION */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description DATABASE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    get_paths_api_v1_montecarlo__price_id__paths_get: {
+        parameters: {
+            query: {
+                model: components["schemas"]["Model"];
+            };
+            header?: {
+                /** @description A random UUID of the browser. Only counted, never logged. */
+                "x-demo-session"?: string | null;
+            };
+            path: {
+                price_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_PricePathsShown_"];
                 };
             };
             /** @description BAD_REQUEST */
