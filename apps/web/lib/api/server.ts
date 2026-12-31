@@ -32,7 +32,7 @@ async function ask(address: string, ms: number): Promise<Record<string, unknown>
 let mode: unknown;
 
 /** Asked only once something is wrong. Without an answer it is `local`: say so and do not wait. */
-async function isHosted(): Promise<boolean> {
+export async function isHosted(): Promise<boolean> {
   mode ??= (await ask("/api/mode", SLOW_MS))?.mode;
   return mode === "hosted";
 }

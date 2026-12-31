@@ -3,11 +3,11 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useSyncExternalStore } from "react";
 
-import { chooseLanguage, LANGUAGES } from "../i18n/languages";
+import { LANGUAGES } from "../i18n/languages";
 import { colors } from "../lib/colors";
 import { AccountDetails } from "./account";
 import { Choices } from "./choice";
-import { NAMES } from "./language";
+import { NAMES, useChooseLanguage } from "./language";
 import { THEME_NAMES, useChosenTheme } from "./theme";
 
 /** Theme and language are the same values as in the menus of the top bar. */
@@ -43,7 +43,7 @@ export function Settings() {
       <Choices
         legend={t("language")}
         value={useLocale()}
-        onChoose={chooseLanguage}
+        onChoose={useChooseLanguage()}
         choices={LANGUAGES.map((value) => ({ value, lang: value, text: NAMES[value] }))}
       />
       <section className="border-t border-line pt-8">

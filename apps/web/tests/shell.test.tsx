@@ -21,6 +21,7 @@ const at = vi.hoisted(() => ({ path: "/th", query: "" }));
 vi.mock("next/navigation", () => ({
   usePathname: () => at.path,
   useSearchParams: () => new URLSearchParams(at.query),
+  useRouter: () => ({}),
 }));
 
 const session = vi.hoisted(() => {
@@ -180,7 +181,7 @@ describe("the navigation", () => {
       "/en/lab/backtest",
       "/en/portfolio",
       "/en/assistant",
-      "/en/settings",
+      "/en/check",
     ]);
     expect(links.map((link) => link.getAttribute("aria-current"))).toEqual([null, "true", null, null, null]);
   });
@@ -229,10 +230,11 @@ describe("the navigation", () => {
     window.removeEventListener(TAB_AGAIN, heard);
   });
 
-  it("does not link to the pages of the footer before they exist", () => {
+  it("links to the settings from the foot of every page, and not to pages that do not exist", () => {
     show(<Shell>x</Shell>);
     const footer = screen.getByRole("contentinfo");
-    expect(footer.textContent).toBe(thai.shell.disclaimer);
-    expect(within(footer).queryAllByRole("link")).toEqual([]);
+    expect(footer.textContent).toContain(thai.shell.disclaimer);
+    const links = within(footer).getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/th/settings"]);
   });
 });

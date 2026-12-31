@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.hoisted(() => vi.stubEnv("NEXT_PUBLIC_API_URL", "http://api.example.test"));
 
 import { createSession } from "../lib/login/session";
+import { onSignOut } from "../lib/login/signed-out";
 
 const API = "http://api.example.test/api/v1/strategies";
 type Answer = () => Response | Promise<Response>;
@@ -217,4 +218,23 @@ it.each(["/api/token", API])("drops a late answer of %s after signing out", asyn
   expect(seen).not.toContain("accepted");
   answers["/api/token"] = () => new Response(null, { status: 401 });
   expect(await session.askApi("/api/v1/strategies")).toBeNull();
+});
+
+it("tells what a visitor brought to go, when somebody signs out here or in another tab", async () => {
+  const gone = vi.fn();
+  stops.push(onSignOut(gone));
+  const { session } = open();
+  await vi.waitFor(() => expect(session.status()).toBe("accepted"));
+  delete answers["/api/token"];
+  answers["/api/token"] = () => Response.json({ login: true }, { status: 401 });
+  await session.check();
+  expect(session.status()).toBe("expired");
+  expect(gone).not.toHaveBeenCalled();
+  await session.signOut();
+  expect(gone).toHaveBeenCalled();
+  gone.mockClear();
+  const other = new BroadcastChannel("login");
+  other.postMessage("signed-out");
+  await vi.waitFor(() => expect(gone).toHaveBeenCalled());
+  other.close();
 });

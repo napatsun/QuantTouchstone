@@ -32,7 +32,15 @@
       "privacy": "Privacy"
     },
     "demo_strip": "Simulated data, not real prices",
-    "owner_badge": "Private data, do not publish"
+    "owner_badge": "Private data, do not publish",
+    "steps": {
+      "label": "Steps",
+      "1": "1. File",
+      "2": "2. Columns",
+      "3": "3. Result",
+      "closed": "not available yet"
+    },
+    "sample_strip": "Result of the sample file, not your trades"
   },
   "home": {
     "meaning": "Check whether your strategy or your trade history is really better than luck.",
@@ -124,8 +132,7 @@
       "markets": "This page will show which stocks and sectors went up or down.",
       "lab": "This page will try a strategy on past data and check whether the result is skill or luck.",
       "portfolio": "This page will help with the weights and the risk of a portfolio.",
-      "assistant": "This page will answer questions and show where each number comes from.",
-      "tools": "This page will check your trades from a CSV file."
+      "assistant": "This page will answer questions and show where each number comes from."
     },
     "pages": {
       "monte_carlo": "This page will simulate the range of possible prices and the chance to reach a target."
@@ -670,8 +677,8 @@
         "no_profit": "There is no total profit, so it cannot depend on a few {unit, select, trades {trades} other {days}}."
       },
       "costs": {
-        "break_even": "Costs can rise by {break_even_bps, number, ::.0} bps per side before the profit is gone (after {extra_cost_bps, number, ::.0} bps per side of costs that the file does not include).",
-        "no_profit": "There is no profit even before costs rise, so there is no break-even (after {extra_cost_bps, number, ::.0} bps per side of costs that the file does not include).",
+        "break_even": "Costs can rise by {break_even_bps, number, ::percent .00} each time you buy or sell before the profit is gone (after {extra_cost_bps, number, ::percent .00} each time of costs that the file does not include).",
+        "no_profit": "There is no profit even before costs rise, so there is no break-even (after {extra_cost_bps, number, ::percent .00} each time you buy or sell of costs that the file does not include).",
         "not_enough_data": "Not enough data: a file with account values has no trades, so the effect of costs is unknown."
       },
       "drawdown": {
@@ -687,28 +694,28 @@
       "overlapping_trades": "Trades that were open at the same time but closed on different days may move together, so the real evidence may be weaker than shown."
     },
     "problems": {
-      "FILE_TOO_LARGE": "The file is larger than 2 MB.",
-      "FILE_EMPTY": "The file is empty.",
+      "FILE_TOO_LARGE": "The file is larger than 2 MB. Split it, or delete columns that are not needed.",
+      "FILE_EMPTY": "The file is empty. Choose one with a header and data.",
       "NOT_UTF8": "The file is not UTF-8. Save it again as CSV UTF-8.",
       "NOT_CSV": "From this row on the file cannot be read as CSV. Look for a quotation mark that is not closed.",
-      "COLUMN_MISSING": "The file does not have this column.",
-      "COLUMN_REPEATED": "The file has this column more than once.",
-      "NO_ROWS": "There is a header but no data.",
+      "COLUMN_MISSING": "The file does not have this column. Choose the right one, or add it to the file.",
+      "COLUMN_REPEATED": "The file has this column more than once. Give each a name of its own.",
+      "NO_ROWS": "There is a header but no data. Add the data from row 2 on.",
       "TOO_FEW_ROWS": "It takes at least 2 days to have a return.",
-      "TOO_MANY_ROWS": "There are more than 5,000 rows of data.",
-      "NOT_COMPUTABLE": "The numbers in the file or the initial capital are too large or too small to compute with.",
+      "TOO_MANY_ROWS": "There are more than 5,000 rows of data. Use a shorter period.",
+      "NOT_COMPUTABLE": "The numbers in the file or the initial capital are too large or too small to compute with. Check the units and the number of digits.",
       "WRONG_CELL_COUNT": "The number of cells differs from the header. Look for a comma inside a number.",
-      "VALUE_MISSING": "The value is missing.",
+      "VALUE_MISSING": "The value is missing. Fill in this cell.",
       "NOT_A_NUMBER": "This is not a number that can be read. Write it like 1234.5.",
       "NOT_FINITE": "It must be a finite number, not NaN or infinity.",
       "NOT_POSITIVE": "It must be above 0.",
-      "NEGATIVE": "It must not be negative.",
+      "NEGATIVE": "It must not be negative. Use 0 or more.",
       "UNKNOWN_SIDE": "It must be long, short, buy or sell.",
       "INVALID_DATE": "This is not a valid date. Write it like YYYY-MM-DD. Entry and exit times may add HH:MM.",
       "BUDDHIST_YEAR": "This may be a year of the Buddhist era. Subtract 543.",
       "MIXED_TIME_FORMAT": "The format differs from the rows before it. Either every value has a time of day or none has, and the same goes for the offset.",
-      "EXIT_BEFORE_ENTRY": "The exit is before the entry.",
-      "DATE_REPEATED": "This date is already in a row before it.",
+      "EXIT_BEFORE_ENTRY": "The exit is before the entry. Check if they are swapped.",
+      "DATE_REPEATED": "This date is already in a row before it. Keep one row per day.",
       "FLOW_TOO_LARGE": "The money in or out must be less than the account value of that day. Check its sign and date."
     },
     "notes": {
@@ -1010,6 +1017,264 @@
       "unknown": "The cause is not known.",
       "before": "See the first audit",
       "problem": "The first audit could not be opened to compare: {text}"
+    }
+  },
+  "check": {
+    "title": "Check your trades",
+    "text": "See if the profit came from skill or luck. No login needed.",
+    "not_stored": "The file is not stored.",
+    "reload": "The file and the result are gone once you reload the page or close the tab.",
+    "pick": {
+      "label": "Choose a CSV file",
+      "drop": "Drop a CSV file here",
+      "limits": "Up to 2 MB and 5,000 rows.",
+      "choose": "Choose a file",
+      "choose_phone": "Choose a CSV file",
+      "reading": "Reading the file",
+      "sample": "Try the sample file",
+      "chosen": "The file you chose: {name}",
+      "continue": "Check the columns",
+      "questions": {
+        "title": "It answers 4 questions",
+        "luck": "Can it be told apart from luck?",
+        "few": "Does the profit depend on a few trades?",
+        "costs": "Is anything left after higher costs?",
+        "drawdown": "How far did it fall, and how far could it?"
+      },
+      "kinds": {
+        "title": "Which files work",
+        "trades": "One row per trade with the entry and exit time, quantity, entry and exit price, and fees.",
+        "equity": "A date and the account value. Money in and out is optional. It needs at least 121 rows.",
+        "download": "Download the sample {name}",
+        "try": "Try this file"
+      },
+      "problems": {
+        "NOT_READ": "This file cannot be read. Choose a CSV file again.",
+        "ONE_FILE": "One file at a time. Choose a single file.",
+        "SAMPLE": "The sample file did not load. Try again."
+      }
+    },
+    "formats": {
+      "title": "What is in this file?",
+      "why": "The names of the columns do not say it for sure. Choose what fits your file.",
+      "trades": "List of trades",
+      "equity": "Daily account value"
+    },
+    "columns": {
+      "title": "Do the columns match?",
+      "count": "{rows, number} {unit, select, trades {{rows, plural, one {trade} other {trades}}} equity {{rows, plural, one {day} other {days}}} other {{rows, plural, one {row} other {rows}}}}",
+      "all": "All columns were found. Change one if it is wrong.",
+      "open": "{count, plural, one {# column needs} other {# columns need}} a change.",
+      "needed": "Needed",
+      "in_file": "Column in the file",
+      "first": "First row",
+      "choose": "Choose a column",
+      "none": "Not in the file",
+      "optional": "optional",
+      "flow": "The column net_flow is used because its name is the same. If you do not want it, delete the column in the file and choose the file again, or choose another column here.",
+      "names": {
+        "symbol": "Asset",
+        "side": "Side",
+        "entry_time": "Entry time",
+        "exit_time": "Exit time",
+        "quantity": "Quantity",
+        "entry_price": "Entry price",
+        "exit_price": "Exit price",
+        "fees": "Fees",
+        "date": "Date",
+        "equity": "Account value",
+        "net_flow": "Money in and out"
+      },
+      "issues": {
+        "missing": "No column is chosen yet.",
+        "same": "Another field uses this column too. Choose one column for each.",
+        "repeated": "The file has more than one column with this name. Rename it in the file and choose the file again."
+      },
+      "has": "has {count}."
+    },
+    "values": {
+      "title": "A little more",
+      "capital": "Initial capital",
+      "tried": "How many strategies or accounts did you try?",
+      "tried_hint": "Count this one too. A number that is too low makes the result look better than it is.",
+      "cost": "Costs not in the file (%)",
+      "cost_hint": "For each time you buy or sell",
+      "issues": {
+        "format": "Choose what is in the file first.",
+        "capital_empty": "Enter the initial capital first.",
+        "capital_wrong": "The capital must be a number above 0, like 2500.50.",
+        "tried_empty": "Enter how many you tried first.",
+        "tried_wrong": "The number of tries must be a whole number from 1.",
+        "cost_wrong": "The costs must be between 0 and 5, like 0.05.",
+        "column": "{name}: {issue}"
+      }
+    },
+    "send": {
+      "button": "Check the trades",
+      "busy": "Checking",
+      "change": "Change the file",
+      "other": "Check another file",
+      "back_to_result": "Back to the result",
+      "failed": "The check did not work.",
+      "again": "Check again",
+      "unsure": "The file may or may not have reached the server. You can just check again, because nothing is stored.",
+      "no_answer": "The server cannot be reached. Your file and what you typed are still on this page. Try again.",
+      "hosted": "This site cannot check files for visitors without a login yet.",
+      "expired": "The login has expired. Your file and what you typed are still here.",
+      "refused": "The API does not accept the login. Your file and what you typed are still here.",
+      "unreachable": "The login cannot be checked. Your file and what you typed are still here.",
+      "without_login": "Go on without a login",
+      "login": "Log in",
+      "login_note": "After a login you have to choose the file again.",
+      "check_login": "Check the login again"
+    },
+    "invalid": {
+      "title": "The file cannot be used yet.",
+      "count": "{count, plural, one {# place} other {# places}} to correct.",
+      "some": "{count, number} places to correct. These are the first {shown, number}.",
+      "help": "Correct the file and choose it again. What you typed stays.",
+      "row": "Row",
+      "column": "Column",
+      "problem": "What is wrong and what to do",
+      "whole": "Whole file",
+      "choose": "Choose a new file",
+      "other": "A problem that this page does not know ({code})."
+    },
+    "result": {
+      "heading": "Result",
+      "got": {
+        "trades": "{kind, select, gain {A profit of {total}} loss {A loss of {total}} zero {Exactly break-even} other {Almost break-even}} from {count, number} {count, plural, one {trade} other {trades}}",
+        "equity": "{kind, select, gain {A profit of {total}} loss {A loss of {total}} zero {Exactly break-even} other {Almost break-even}} in {count, number} {count, plural, one {day} other {days}}"
+      },
+      "line": {
+        "meaning": "{meaning}.",
+        "in": "{got}, {n, plural, =1 {but even a single try can get a result like this by chance} other {but the best of {n, number} tries can get a result like this by chance}}.",
+        "above": "{got}, but the evidence is not strong enough {n, plural, =1 {even for a single try} other {for {n, number} tries}}.",
+        "below": "{got}, less than {n, plural, =1 {pure luck usually makes} other {the best of {n, number} tries usually makes by luck}}.",
+        "loss": "{got}, so there is no evidence that this method makes money.",
+        "even": "{got}, so there is no evidence that this method makes money.",
+        "found": "{got}, and the evidence passes both tests {n, plural, =1 {for a single try} other {for {n, number} tries}}."
+      },
+      "why": {
+        "NO_EVIDENCE": "Why it could still be luck",
+        "EVIDENCE_FOUND": "Why it looks like skill",
+        "INCONCLUSIVE": "Why there is no answer yet",
+        "in": "Your profit is within the range that pure luck reaches.",
+        "above": "The profit is above the range that luck usually reaches, but the band only looks at the final profit. The verdict also looks at how steady the daily results are.",
+        "below": "The profit is below the range that luck usually reaches.",
+        "loss": "There is no total profit, and this file cannot tell a bad method from bad luck.",
+        "even": "There is no total profit, and this file cannot tell the method from luck.",
+        "found": "Luck alone hardly explains this result, but it does not guarantee future results.",
+        "share": "Pure luck gets this much or more {share} of the time.",
+        "about": "about {share}",
+        "less": "less than 1%",
+        "more": "more than 99%",
+        "band": "The green band is the range {used, plural, =1 {of results without any skill} other {of the best result out of {used, number} tries without any skill}}. It helps to see the size of luck and does not decide the verdict.",
+        "real_tries": "The verdict still uses the {n, number} tries that you gave.",
+        "no_band": "There is no luck band, because there is too little data to compare with.",
+        "dsr": "The DSR is {dsr} and must be at least {required}.",
+        "interval": "The lower end of the 95% confidence interval of the mean result is not above 0.",
+        "both": "The DSR is {dsr} and must be at least {required}, and the lower end of the 95% confidence interval of the mean result is above 0."
+      },
+      "best": {
+        "title": "{removed, plural, =1 {Without the best {unit, select, trades {trade} other {day}}} other {Without the best {removed, number} {unit, select, trades {trades} other {days}}}}",
+        "spread": "The profit falls from {total} to {remaining}. There is still a profit.",
+        "concentrated": "The profit of {total} becomes {remaining}. All of it came from these {size, select, few {few} other {{removed, number}}} {unit, select, trades {trades} other {days}}.",
+        "no_profit": "There is no total profit, so it cannot depend on a few results.",
+        "circles": "This leaves out the best {removed, number} trades. The circles show the {shown, number} with the highest profit."
+      },
+      "costs": {
+        "title": "If costs go up",
+        "added": "Added each time you buy or sell",
+        "left": "{kind, select, gain {Profit left} other {Total}}",
+        "none": "Nothing added",
+        "about": "about {cost}",
+        "gone": "almost nothing",
+        "included": "After the {cost} that you entered.",
+        "no_profit": "There is no profit even before costs go up, so there is no break-even.",
+        "not_enough_data": "Not enough data: a file with account values has no trades, so the effect of costs is unknown."
+      },
+      "drawdown": {
+        "title": "How far it could fall",
+        "never": "It never fell below an earlier high at the end of a day.",
+        "actual": "The largest fall so far was {actual}.",
+        "simulated": "In {rounds, number} simulated rounds, 5% fell further than {worst}.",
+        "unknown": "There is too little data to simulate how far it could fall.",
+        "closed": "Only closed trades count, at the end of each day.",
+        "daily": "It uses the value at the end of each day, without the effect of money in and out."
+      },
+      "limits": {
+        "short": "A fake history, or showing only the good accounts, cannot be detected.",
+        "see": "All limitations",
+        "hide": "Hide the limitations"
+      },
+      "chart": {
+        "money": "Total profit of",
+        "percent": "Total return of",
+        "circles": "{count, plural, =1 {The circle is the best trade} other {The circles are the best {count, number} trades}}.",
+        "luck": "Pure luck gets",
+        "total": "{kind, select, gain {Profit} loss {Loss} other {Total}}",
+        "middle": "Middle of luck",
+        "worst": "Largest fall {value}",
+        "to_table": "View as table",
+        "to_chart": "View as chart",
+        "about": "{unit, select, trades {Total after each trade} other {Total after each day}}. Use the arrow keys.",
+        "hint": "Point, tap or use the arrow keys to see each {unit, select, trades {trade} other {day}}.",
+        "trade": "Trade {number, number}",
+        "closed": "closed {date}",
+        "own": "this trade {value}",
+        "sum": "total {value}",
+        "band": "luck 90%: {low} to {high}",
+        "single": "Profit and loss of each trade",
+        "single_short": "Each trade",
+        "counts": "{wins, number} with a profit, {losses, number} with a loss",
+        "even_trades": "({count, number} at zero)",
+        "grouped": "1 bar = {count, number} trades, profits up and losses down.",
+        "first": "{unit, select, trades {First trade} other {First day}}",
+        "last": "{unit, select, trades {Trade {count, number}} other {Day {count, number}}}",
+        "table": {
+          "number": "Trade",
+          "symbol": "Asset",
+          "closed": "Closed",
+          "date": "Date",
+          "profit": "Profit",
+          "sum": "Total",
+          "band": "Luck 90%",
+          "rows": "{from, number}–{to, number} of {count, number}",
+          "before": "Previous",
+          "next": "Next",
+          "range": "{low} to {high}"
+        }
+      },
+      "method": {
+        "see": "See how it works",
+        "hide": "Hide how it works",
+        "title": "How it works",
+        "reasons": "The reasons for the verdict",
+        "what": "Found",
+        "meaning": "Meaning",
+        "required": "Needed",
+        "numbers": "The numbers",
+        "interval": "95% confidence interval of the mean result per day",
+        "range": "{low} to {high}",
+        "dsr": "DSR (found / needed)",
+        "sharpe": "Sharpe ratio per day (found / expected from the best luck)",
+        "sharpe_one": "Sharpe ratio per day (found / expected from luck)",
+        "tried": "Number of tries",
+        "trades": "Number of trades",
+        "closing_days": "Days with a closed trade",
+        "days": "Days with a return",
+        "win_days": "Winning days / losing days",
+        "rounds": "Random rounds (verdict / luck band)",
+        "seed": "Seed",
+        "ignored": "Columns not used",
+        "none": "not enough data",
+        "about": "How to read it",
+        "verdict": "The verdict uses only two tests: the lower end of the 95% confidence interval of the mean result must be above 0, and the DSR must be at least 0.95. The luck band, concentration, costs and drawdown do not change it.",
+        "dsr_about": "{n, plural, =1 {The DSR is the probability that your true Sharpe ratio is above 0. It takes the number of days and the shape of the daily results into account.} other {The DSR is the probability that your true Sharpe ratio is above that of the luckiest of {n, number} tries. It takes the number of days and the shape of the daily results into account.}}",
+        "band_about": "The luck band uses the daily results of this file without their mean, so it cannot show large losses that have not happened yet.",
+        "answers": "Concentration, costs and drawdown"
+      }
     }
   }
 }

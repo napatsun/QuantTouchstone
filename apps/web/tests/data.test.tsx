@@ -21,8 +21,8 @@ import { GROUPS } from "../lib/navigation";
 import english from "../messages/en.json";
 import thai from "../messages/th.json";
 
-const at = vi.hoisted(() => ({ path: "/th/check" }));
-vi.mock("next/navigation", () => ({ usePathname: () => at.path }));
+const at = vi.hoisted(() => ({ path: "/th/settings" }));
+vi.mock("next/navigation", () => ({ usePathname: () => at.path, useRouter: () => ({}) }));
 
 const login = vi.hoisted(() => {
   const listeners = new Set<() => void>();
@@ -64,7 +64,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   delete document.documentElement.dataset.colors;
-  at.path = "/th/check";
+  at.path = "/th/settings";
   server.isWaking = false;
   login.calls.length = 0;
   login.become("signed_out");

@@ -7,7 +7,16 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import { inLanguage, withoutLanguage } from "../i18n/languages";
-import { type GroupName, groupOf, groupPath, GROUPS, isUnder, readyPages } from "../lib/navigation";
+import {
+  type GroupName,
+  groupOf,
+  groupPath,
+  GROUPS,
+  hasSteps,
+  isUnder,
+  readyPages,
+} from "../lib/navigation";
+import { Steps } from "./check/steps";
 
 const ICONS: Record<GroupName, typeof ChartLine> = {
   markets: ChartLine,
@@ -80,6 +89,9 @@ export function Tabs({ groups = GROUPS }: { groups?: typeof GROUPS }) {
       list.current.scrollLeft += Math.min(0, own.left - box.left) || Math.max(0, own.right - box.right);
     }
   }, [path]);
+  if (hasSteps(path)) {
+    return <Steps />;
+  }
   if (group === undefined || pages.length < 2) {
     return null;
   }

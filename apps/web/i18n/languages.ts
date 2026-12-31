@@ -32,10 +32,21 @@ export const withoutLanguage = (path: string): string => path.replace(/^\/(th|en
 export const inLanguage = (language: Language, path: string): string =>
   `/${language}${path === "/" ? "" : path}`;
 
-/** Loads a new page, so that `lang` and everything else is of the new language. */
-export function chooseLanguage(language: Language): void {
+function remember(language: Language): void {
   const secure = location.protocol === "https:" ? "; Secure" : "";
   document.cookie = `${COOKIE}=${language}; Path=/; Max-Age=${YEAR}; SameSite=Lax${secure}`;
-  const { pathname, search, hash } = location;
-  location.assign(inLanguage(language, withoutLanguage(pathname)) + search + hash);
+}
+const here = (language: Language): string =>
+  inLanguage(language, withoutLanguage(location.pathname)) + location.search + location.hash;
+
+/** Loads a new page, so that `lang` and everything else is of the new language. */
+export function chooseLanguage(language: Language): void {
+  remember(language);
+  location.assign(here(language));
+}
+
+/** The same without a new page, for work that is only in the memory of this one. */
+export function moveToLanguage(language: Language, replace: (address: string) => void): void {
+  remember(language);
+  replace(here(language));
 }
