@@ -24,6 +24,8 @@ class Source:
     expected: Callable[[datetime], date] | None = None
     """The newest day that it should have at this time. None: only the time of the run counts."""
     weekly: bool = False
+    needed: bool = True
+    """False: `qts weekly` is complete without it, so its failure does not start that again."""
 
     @property
     def name(self) -> str:
@@ -40,8 +42,14 @@ DAILY = (
     Source("indicators", "calculated", last_session),
     Source("cleanup", "local"),
 )
+INDEX_CHECK = Source("index_check", "wikipedia", weekly=True, needed=False)
+"""Our list of the S&P 500 against the one in Wikipedia. `expected` is how many symbols are in one
+of the lists and `received` how many are in both, so `expected - received` is by how many the lists
+differ, not data that is missing. A check that could be done has `succeeded`, also with differences.
+"""
 WEEKLY = (
-    Source("reference", "wikipedia", weekly=True),
+    Source("reference", "wikipedia", weekly=True),  # our own file, into the database
+    INDEX_CHECK,
     Source("reference", "manual", weekly=True),
     Source("approvals", "manual", weekly=True),
     Source("sec", "sec_edgar", weekly=True),
@@ -60,10 +68,13 @@ class Fact:
     succeeded_at: datetime | None
     through: date | None
     """Of the runs that succeeded."""
+    number: int = 0
+    """Of the last run. Another number means that there was a new run."""
 
 
 FACTS = """
     SELECT DISTINCT ON (job, provider) job, provider, status, received, expected, error,
+      id AS number,
       max(finished_at) FILTER (WHERE status = 'succeeded') OVER sources AS succeeded_at,
       max(data_through) FILTER (WHERE status = 'succeeded') OVER sources AS through
     FROM ingest_runs WHERE NOT is_demo

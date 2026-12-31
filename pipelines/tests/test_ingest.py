@@ -17,10 +17,11 @@ from pipelines.jobs._runs import JobError, one_at_a_time, recorded
 from pipelines.jobs.official import ingest_fx, ingest_rates
 from pipelines.jobs.reference import ingest_reference
 from pipelines.jobs.sec import Outcome, count_waiting, ingest_sec, report
-from pipelines.providers import usdthb
+from pipelines.providers import usdthb, wikipedia
 from pipelines.providers._http import SourceError
 from pipelines.providers.sec_edgar import Files, SecEdgar
 from pipelines.providers.sec_edgar import _client as client
+from pipelines.tests.fake_wikipedia import fake_source, members_page
 from pipelines.tests.test_official_sources import ecb, fed, treasury
 
 TODAY = date(2026, 12, 25)
@@ -566,6 +567,8 @@ def commands(database: Engine, sec: Sec, monkeypatch: pytest.MonkeyPatch, tmp_pa
     monkeypatch.setattr(cli, "read_approvals", lambda _: [])
     monkeypatch.setattr(cli, "_now", lambda: NOW)
     monkeypatch.setattr(cli, "_today", lambda: TODAY)
+    same = members_page(cli.REFERENCE / "sp500.csv", TODAY)
+    monkeypatch.setattr(wikipedia, "make_get", fake_source(lambda: same))
     return sec
 
 
@@ -619,8 +622,9 @@ def test_weekly_goes_on_after_a_failure(
     monkeypatch.setattr(cli, "REFERENCE", tmp_path)
     (tmp_path / "sp500.csv").write_text(HEADER + "\n")
     assert main(["weekly"]) == 1
-    assert [run[:3] for run in runs(database)[-4:]] == [
+    assert [run[:3] for run in runs(database)[-5:]] == [
         ("reference", "wikipedia", "failed"),
+        ("index_check", "wikipedia", "failed"),
         ("reference", "manual", "failed"),
         ("approvals", "manual", "succeeded"),
         ("sec", "sec_edgar", "succeeded"),

@@ -100,8 +100,12 @@ class Timer:
         self.lines: list[str] = []
         self.results: dict[str, tuple[str, str | None]] = {}
         """Another status and error than success, for each source."""
-        self.silent = False
-        """The command ends before any source has a row."""
+        self.silent: tuple[str, ...] = ()
+        """These commands end before any source has a row."""
+        self.differences = 0
+        """Between the two lists of the S&P 500."""
+        self.old_code = False
+        """From before there was a check of the list."""
         self.waiting = 0
         with engine.connect() as connection:
             database, system = identity(connection)
@@ -127,18 +131,23 @@ class Timer:
 
     def run(self, name: str) -> int:
         self.ran.append(name)
-        if self.silent:
+        if name in self.silent:
             return 1
         worst = 0
         with self.engine.begin() as connection:
             for source in sources.WEEKLY if name == "weekly" else sources.DAILY:
+                if self.old_code and source == sources.INDEX_CHECK:
+                    continue
                 result, error = self.results.get(source.name, ("succeeded", None))
+                counts: tuple[int | None, int | None] = (503, 480)
+                if source == sources.INDEX_CHECK:
+                    counts = (503, 503 - self.differences) if error is None else (None, 0)
                 day = source.expected(self.now) if source.expected else None
                 connection.exec_driver_sql(
                     "INSERT INTO ingest_runs (job, provider, status, expected, received, "
                     "data_through, error, started_at, finished_at) "
-                    "VALUES (%s, %s, %s, 503, 480, %s, %s, %s, %s)",
-                    (source.job, source.provider, result, day, error, self.now, self.now),
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    (source.job, source.provider, result, *counts, day, error, self.now, self.now),
                 )
                 worst = {"failed": 1, "partial": worst or 3}.get(result, worst)
         return worst
@@ -271,7 +280,7 @@ def test_the_same_problem_twice_waits_for_the_next_slot(timer: Timer) -> None:
 
 
 def test_a_command_that_cannot_start(timer: Timer) -> None:
-    timer.silent = True
+    timer.silent = ("weekly", "daily")
     timer.tick()
     timer.tick(at(8, 41))
     assert timer.told == ["weekly: ล้มเหลว, daily: ล้มเหลว"]
@@ -285,6 +294,159 @@ def test_the_number_of_waiting_share_counts(timer: Timer) -> None:
     timer.waiting = 0
     timer.tick(at(12, 11, FRIDAY + timedelta(days=2)))
     assert timer.told == ["รออนุมัติจำนวนหุ้น: 2", "รออนุมัติจำนวนหุ้น: 0"]
+
+
+# --- the check of the list of the S&P 500
+
+CHECK = "index_check (wikipedia)"
+DOWN = ("failed", "status 503")
+
+
+def on(day: int, hour: int = 8, minute: int = 11) -> datetime:
+    return at(hour, minute, FRIDAY + timedelta(days=day))
+
+
+def test_weekly_is_complete_when_wikipedia_is_down(timer: Timer) -> None:
+    """The reports of the SEC take an hour. They are not read again every day because of this."""
+    timer.results[CHECK] = DOWN
+    for day in range(15):
+        timer.ran.clear()
+        for hour in (8, 12, 20):
+            timer.tick(on(day, hour, 20))
+        assert timer.ran == (["weekly", "daily"] if day in (0, 7, 14) else ["daily"])
+    assert timer.told == [f"{CHECK}: ล้มเหลว"]  # once, and not every week
+    timer.results.clear()
+    timer.tick(on(21))
+    assert timer.told[1:] == [f"{CHECK}: กลับมาปกติ"]
+
+
+def test_a_database_from_before_the_check(timer: Timer) -> None:
+    timer.old_code = True
+    timer.tick()
+    timer.old_code = False
+    timer.ran.clear()
+    lines: list[str] = []
+    for day in range(1, 8):
+        timer.tick(on(day))
+        if day == 6:
+            with timer.engine.connect() as connection:
+                assert status.show(connection, timer.now, lines.append) == 0
+    assert timer.ran == [*["daily"] * 6, "weekly", "daily"]
+    assert timer.told == []
+    assert f"{CHECK:<26}never" in lines
+    assert "compared with Wikipedia (CC BY-SA 4.0) on: never" in "\n".join(lines)
+    assert not any("the lists" in line for line in lines)
+
+
+def test_the_number_of_differences_is_told_when_it_changes(timer: Timer) -> None:
+    timer.differences = 2
+    timer.tick(on(0))
+    timer.tick(on(1))
+    assert timer.told == ["รายชื่อ S&P 500 ต่างจาก Wikipedia: 2 ตัว"]
+    timer.tick(on(7))  # still the same number
+    assert len(timer.told) == 1
+    timer.differences = 3
+    timer.tick(on(14))
+    assert timer.told[1:] == ["รายชื่อ S&P 500 ต่างจาก Wikipedia: 3 ตัว"]
+    timer.differences = 0
+    for day in (21, 22, 28):
+        timer.tick(on(day))
+    assert timer.told[2:] == ["รายชื่อ S&P 500 ตรงกับ Wikipedia แล้ว"]
+
+
+def test_a_state_from_before_the_check(timer: Timer) -> None:
+    old = timer.state.save()
+    del old["differences"]
+    timer.state = State.load(old)
+    timer.tick()
+    assert timer.told == []  # the first check, and the lists are the same
+    assert timer.state.differences == 0
+
+
+def test_a_check_that_fails_does_not_change_the_number(timer: Timer) -> None:
+    timer.differences = 2
+    timer.tick(on(0))
+    timer.results[CHECK] = DOWN
+    timer.tick(on(7))
+    assert timer.state.differences == 2
+    assert timer.told[1:] == [f"{CHECK}: ล้มเหลว"]
+    timer.results.clear()
+    timer.tick(on(14))
+    assert timer.told[2:] == [f"{CHECK}: กลับมาปกติ"]  # and not the 2 again
+
+
+def test_a_first_check_that_fails_is_no_number(timer: Timer) -> None:
+    timer.results[CHECK] = DOWN
+    timer.tick()
+    assert timer.state.differences is None
+
+
+def test_status_of_the_check(timer: Timer) -> None:
+    def shown(moment: datetime) -> tuple[int, str]:
+        lines: list[str] = []
+        with timer.engine.connect() as connection:
+            return status.show(connection, moment, lines.append), "\n".join(lines)
+
+    timer.tick(on(0))
+    assert "on: 2026-12-18\n  the lists are the same\n" in shown(on(0, 9))[1]
+    timer.differences = 2
+    timer.tick(on(7))
+    warnings, words = shown(on(7, 9))
+    assert warnings == 0  # a difference is not a problem of a source
+    assert "on: 2026-12-25\n  the lists differ, symbols: 2. Run `qts index check`" in words
+    timer.results[CHECK] = DOWN
+    timer.tick(on(14))
+    warnings, words = shown(on(14, 9))
+    assert warnings == 0
+    assert "on: 2026-12-25\n  the lists differ, symbols: 2" in words  # the last good one
+    assert "index_check (wikipedia)   failed     2026-12-25" in words
+    timer.tick(on(18))
+    assert shown(on(18, 9))[0] == 1  # more than ten days
+
+
+# --- a command that cannot start, while something else has failed
+
+
+def test_daily_cannot_start_while_a_weekly_source_has_failed(timer: Timer) -> None:
+    timer.results[CHECK] = DOWN
+    timer.tick(on(0))
+    timer.silent = ("daily",)
+    timer.tick(on(1))
+    assert timer.told == [f"{CHECK}: ล้มเหลว", "daily: ล้มเหลว"]
+    timer.silent = ()
+    timer.tick(on(1, 12))
+    assert timer.told[2:] == ["daily: กลับมาปกติ"]
+
+
+@pytest.mark.parametrize(("source", "day"), [(CHECK, 7), ("sec (sec_edgar)", 1)])
+def test_weekly_cannot_start_while_a_weekly_source_has_failed(
+    timer: Timer, source: str, day: int
+) -> None:
+    """The failure is from the run before this one, so it explains nothing."""
+    timer.results[source] = DOWN
+    timer.tick(on(0))
+    timer.silent = ("weekly",)
+    timer.tick(on(day))
+    assert timer.ran[-2:] == ["weekly", "daily"]
+    assert timer.told == [f"{source}: ล้มเหลว", "weekly: ล้มเหลว"]
+
+
+def test_weekly_cannot_start_while_a_daily_source_fails(timer: Timer) -> None:
+    timer.results["prices (alpaca)"] = ("failed", "timeout")
+    timer.silent = ("weekly",)
+    timer.tick()
+    assert timer.told == ["prices (alpaca): ล้มเหลว, weekly: ล้มเหลว"]
+
+
+@pytest.mark.parametrize("source", ["prices (alpaca)", "sec (sec_edgar)", CHECK])
+def test_a_source_that_fails_is_told_once_and_without_its_command(
+    timer: Timer, source: str
+) -> None:
+    timer.results[source] = DOWN
+    for hour in (8, 12, 20):
+        timer.tick(on(0, hour, 15))
+    timer.tick(on(1))
+    assert timer.told == [f"{source}: ล้มเหลว"]
 
 
 def test_another_ingest_is_running(timer: Timer) -> None:
@@ -389,7 +551,7 @@ def test_status(timer: Timer) -> None:
         assert status.show(connection, at(9), lines.append) == 0
     shown = "\n".join(lines)
     assert "prices (alpaca)           succeeded  2026-12-18 08:11   2026-12-17" in shown
-    assert "last checked on: 2026-12-01" in shown
+    assert "2026-12-01" not in shown  # `checked_at` of our file is not a check with Wikipedia
 
     lines.clear()
     with timer.engine.connect() as connection:
