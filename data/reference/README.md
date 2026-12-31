@@ -6,6 +6,12 @@
 
 - ที่มา: บทความ [List of S&P 500 companies](https://en.wikipedia.org/w/index.php?oldid=1392475295) โดยผู้เขียน Wikipedia ใช้ภายใต้ [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) ไฟล์นี้จึงใช้ license เดียวกัน
 - สิ่งที่แก้: เลือกเฉพาะบางคอลัมน์ แปลงเป็น CSV และปรับตาม[ประกาศของ S&P วันที่ 4 ธันวาคม 2026](https://press.spglobal.com/2026-12-04-Cheniere-Energy-and-Roivant-Sciences-Set-to-Join-S-P-500-Others-to-Join-S-P-MidCap-400-and-S-P-SmallCap-600) ที่มีผล 21 ธันวาคม เพราะตารางใน Wikipedia ฉบับนั้นยังไม่ได้แก้: `LNG` กับ `ROIV` เข้า `ARE` กับ `MOS` ออก
+- **ตรวจกับ Wikipedia:** `qts weekly` ตรวจให้ทุกสัปดาห์ หรือสั่งเองด้วยคำสั่งข้างล่าง ซึ่งแสดงตัวที่ต่างและลิงก์ฉบับของบทความ ไม่มีคำสั่งใดแก้ไฟล์นี้ ฝั่งใดก็อาจอัปเดตช้ากว่า จึงต้องดูประกาศของ S&P ก่อนแก้ผ่าน PR แล้วอัปเดต `source` และ `checked_at` ของแถวที่แก้
+
+  ```bash
+  uv run --env-file .env qts index check
+  ```
+
 - มีเฉพาะสมาชิกปัจจุบันและสองตัวที่เพิ่งออก ไม่ใช่ประวัติสมาชิก จึงมี survivorship bias
 
 ## assets.csv

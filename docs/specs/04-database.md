@@ -407,7 +407,7 @@ CREATE TABLE ingest_runs (
   is_demo boolean NOT NULL DEFAULT false,
   job text NOT NULL, provider text NOT NULL,
   status text NOT NULL CHECK (status IN ('running','succeeded','partial','failed')),
-  expected integer, received integer,
+  expected integer, received integer,       -- index_check ใช้ความหมายอื่น ดูข้อ 5
   data_through date,
   error text,
   started_at timestamptz NOT NULL DEFAULT now(),
@@ -477,6 +477,10 @@ CREATE TRIGGER share_approvals_no_truncate BEFORE TRUNCATE ON share_approvals
 - **งานที่เลย `expires_at`** อ่าน รัน และนับไม่ได้ทันที ไม่ต้องรอ `qts daily` ลบ งานของเดโมใน family หมดอายุพร้อม family ผลตัวอย่างกลาง (`expires_at` เป็น `NULL`) ไม่หมดอายุ
 - **`backtest_runs.id` เท่ากับ `jobs.id` ของงานที่สร้าง** ทั้ง owner และเดโม จึงหาผลได้หลังล้าง `jobs.result` `audit_reports.id` ใช้กฎเดียวกัน และแหล่งข้อมูลของรายงานอยู่ใน `jobs.sources` ของงานนั้น
 - **`sources`:** ตารางที่คำนวณต่อต้องใส่ทุกแหล่งที่ใช้ รวมแหล่งของข้อมูลต้นทางที่คำนวณมาอีกชั้น ค่าว่างแปลว่าไม่รู้จัก สิทธิ์ใช้แบบที่เข้มที่สุดในรายการ: มี `alpaca`, `finnhub` หรือค่าที่ไม่รู้จักแม้แหล่งเดียว ถือว่าส่งให้ AI และเผยแพร่ไม่ได้
+- **`ingest_runs` ของ `index_check`** (ตรวจรายชื่อ S&P 500 กับ Wikipedia, 03 ข้อ 5): `expected` คือจำนวน symbol ที่อยู่ในรายชื่อใดรายชื่อหนึ่ง และ `received` คือจำนวนที่อยู่ในทั้งสอง `expected - received` จึงเป็น**จำนวนที่รายชื่อต่างกัน ไม่ใช่ข้อมูลที่ขาด** เช่น เข้า 1 และออก 1 จาก 503 ได้ 504 กับ 502
+  - `status` เป็น `succeeded` ทุกครั้งที่ตรวจได้ แม้รายชื่อต่าง และเป็น `failed` เมื่อตรวจไม่ได้ ซึ่ง `expected` ว่าง ไม่มี `partial`
+  - `error` ใช้เฉพาะเมื่อล้มเหลว ไม่มี symbol จำนวนที่แยกเข้าและออกไม่ได้เก็บ อยู่ในบรรทัดผลและ log
+  - job `reference` แหล่ง `wikipedia` คือการนำ `sp500.csv` เข้าฐาน ไม่ใช่การตรวจนี้
 - **ข้อมูลที่ลบไม่ได้ห้ามมีราคา:** `trials` และ `forward_signals` เก็บได้เฉพาะ config, น้ำหนัก, hash และ Sharpe ห้ามเก็บราคา ชุดผลตอบแทน หรือมูลค่า `backtest_runs.metrics` และ `audit_reports.gates` เก็บได้เฉพาะค่าสรุป ไม่เก็บชุดรายวันหรือราคา ชุดรายวันทั้งของกลยุทธ์และ buy & hold อยู่ใน `backtest_runs.equity` เท่านั้น เพราะ `qts purge` ล้างเฉพาะคอลัมน์นั้น
 - `trials.config` เป็น JSON เรียง key ไม่มีช่องว่าง ประกอบด้วย `strategy`, `params`, `instrument_ids` (เรียงแล้ว), `start`, `end`, `costs`, `rf` (`{"series":"UST13W"}` หรือ `{"annual":0.02}`) และ `seed` (เฉพาะกลยุทธ์สุ่ม) `config_hash` คือ SHA-256 ของข้อความนี้
 - **`backtest_runs.config`** มี `start`, `end`, `costs` และ `rf` รูปแบบเดียวกับ `trials.config` ส่วน `strategy`, `params`, `instrument_ids` และ `seed` อยู่ในคอลัมน์ของตัวเอง รวมกันแล้วต้องได้ config และ `config_hash` เดียวกับ `trials` ของ run นั้น (`seed` นับเฉพาะกลยุทธ์สุ่ม) เพราะการนับเพื่อนบ้านของ sensitivity ต้องสร้าง config ของ run กลับมา
