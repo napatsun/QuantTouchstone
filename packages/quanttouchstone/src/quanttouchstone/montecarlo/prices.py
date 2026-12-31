@@ -11,6 +11,7 @@ from datetime import date
 from typing import Literal
 
 import numpy as np
+import numpy.typing as npt
 import pandas as pd
 
 from quanttouchstone.backtest import BacktestError
@@ -20,12 +21,28 @@ from quanttouchstone.montecarlo import mean_block_length, stationary_bootstrap
 from quanttouchstone.montecarlo._bootstrap import CHUNK
 from quanttouchstone.montecarlo._random import stream
 
-__all__ = ["NORMAL_KURTOSIS", "PriceModel", "PriceSimulation", "simulate_prices"]
+__all__ = ["NORMAL_KURTOSIS", "PriceModel", "PricePaths", "PriceSimulation", "simulate_prices"]
 
 HORIZON = (5, 252)  # days
 LOOKBACK = (252, 2_520)  # days with a return
 LEVELS = {"p5": 0.05, "p25": 0.25, "p50": 0.5, "p75": 0.75, "p95": 0.95}
 NORMAL_KURTOSIS = 3.0
+MAX_PATHS = 1_000
+MAX_POINTS = 64
+
+
+@dataclass(frozen=True)
+class PricePaths:
+    """The first rounds of a model, to draw them. They are not chosen, and not drawn again."""
+
+    days: npt.NDArray[np.int64]
+    """Which days the prices are of: from 0 to the last one, with gaps that differ by one day at
+    most."""
+    prices: Floats
+    """One line for each round, one column for each of `days`. Rounded, but not visibly."""
+    touched: npt.NDArray[np.bool_] | None
+    """Did the round count for `touch_probability`? From every close, so also from a day that is not
+    in `days`. None without a target."""
 
 
 @dataclass(frozen=True)
@@ -36,6 +53,7 @@ class PriceModel:
     """Share of the rounds that end above the target. None without a target."""
     touch_probability: float | None
     """Share of the rounds with a close at or beyond the target after day 0. None without one."""
+    paths: PricePaths
 
 
 @dataclass(frozen=True)
@@ -195,15 +213,48 @@ def _summary(returns: Iterable[Floats], start: float, target: float | None) -> P
     """`target` is relative to the start price."""
     # Price relative to the start: one line for each round, one column for each day after day 0.
     growth = np.concatenate([np.exp(np.cumsum(chunk, axis=1)) for chunk in returns])
-    above = touched = None
+    above = touched = hits = None
     if target is not None:
         beyond = growth >= target if target > 1 else growth <= target
         above = float(np.mean(growth[:, -1] > target))
-        touched = float(np.mean(beyond.any(axis=1)))
+        hits = beyond.any(axis=1)
+        touched = float(np.mean(hits))
     quantiles = np.quantile(growth, list(LEVELS.values()), axis=0).T
     fan = pd.DataFrame(
         start * np.vstack([np.ones(len(LEVELS)), quantiles]),
         columns=list(LEVELS),
         index=pd.RangeIndex(growth.shape[1] + 1, name="day"),
     )
-    return PriceModel(fan=fan, close_above_probability=above, touch_probability=touched)
+    return PriceModel(
+        fan=fan,
+        close_above_probability=above,
+        touch_probability=touched,
+        paths=_paths(growth, start, fan, hits),
+    )
+
+
+def _paths(
+    growth: Floats, start: float, fan: pd.DataFrame, hits: npt.NDArray[np.bool_] | None
+) -> PricePaths:
+    """Copies only what is sent, so that the prices of all rounds can be let go."""
+    horizon = growth.shape[1]
+    points = min(horizon + 1, MAX_POINTS)
+    days = np.linspace(0, horizon, points).round().astype(np.int64)
+    prices = np.empty((min(len(growth), MAX_PATHS), points))
+    prices[:, 0] = start
+    prices[:, 1:] = start * growth[: len(prices), days[1:] - 1]
+    return PricePaths(
+        days=days,
+        prices=prices.round(_decimals(fan, start)),
+        touched=None if hits is None else hits[: len(prices)].copy(),
+    )
+
+
+def _decimals(fan: pd.DataFrame, start: float) -> int:
+    """How many keep the rounding invisible, for a price of 0.3 as for one of 100,000.
+
+    One step is at most 1/2000 of the height of the fan, so an error is at most a quarter of a pixel
+    where the fan is 1,000 pixels high. A fan without a height counts as 1/1000 of the price.
+    """
+    height = max(float(np.ptp(fan.to_numpy())), start / 1_000)
+    return max(0, math.ceil(-math.log10(height / 2_000)))
