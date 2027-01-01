@@ -30,19 +30,37 @@ export function formatTime(instant: string, language: Language): string {
 export const formatDateTime = (instant: string, language: Language): string =>
   `${day(new Date(instant), language, "Asia/Bangkok")} ${formatTime(instant, language)}`;
 
+/** Making one is slow, and the map of the market needs thousands of numbers. */
+const formats = new Map<string, Intl.NumberFormat>();
+
 export function formatNumber(value: number, digits: number, more: Intl.NumberFormatOptions = {}): string {
-  const text = new Intl.NumberFormat("en-US", {
+  const options: Intl.NumberFormatOptions = {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
     signDisplay: "negative", // no minus before a zero
     ...more,
-  }).format(value);
-  return text.replace("-", "−");
+  };
+  const name = JSON.stringify(options);
+  const format = formats.get(name) ?? new Intl.NumberFormat("en-US", options);
+  formats.set(name, format);
+  return format.format(value).replace("-", "−");
 }
 
 /** +1.25% of 0.0125, which is how the API sends it. */
 export const formatChange = (share: number): string =>
   formatNumber(share, 2, { style: "percent", signDisplay: "exceptZero" });
+
+/** 243.5 พันล้านดอลลาร์ or $243.5B. */
+export function formatMarketCap(dollars: number, language: Language): string {
+  const [unit, digits, thai, english] =
+    dollars >= 1e12
+      ? ([1e12, 2, "ล้านล้าน", "T"] as const)
+      : dollars >= 1e9
+        ? ([1e9, 1, "พันล้าน", "B"] as const)
+        : ([1e6, 1, "ล้าน", "M"] as const);
+  const number = formatNumber(dollars / unit, digits);
+  return language === "th" ? `${number} ${thai}ดอลลาร์` : `$${number}${english}`;
+}
 
 /** +265.9% of 2.659, on the first page. */
 export const formatGain = (share: number, digits = 1): string =>

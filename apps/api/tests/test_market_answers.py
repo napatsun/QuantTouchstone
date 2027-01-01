@@ -69,7 +69,9 @@ def test_heatmap_uses_the_returns_of_the_spec(owner: TestClient) -> None:
             "without_change": 1,
             "without_market_cap": 1,
             "incomplete": 1,
+            "other_day": 0,
         }
+        assert body["data"]["reference_day"] == "2026-03-31"
         assert body["meta"] == {
             "sources": ["alpaca", "sec_edgar", "wikipedia"],
             "as_of": "2026-03-31",
@@ -113,6 +115,150 @@ def test_values_that_are_not_finite(owner: TestClient, mixed_database: Engine) -
     ratios = instrument(owner, "ZQA")["data"]["valuation"]
     assert (ratios["market_cap"], ratios["beta"]) == (None, None)
     assert ratios["notes"]["beta"]["empty"] == "NO_VALUE"
+
+
+INDEX = """
+    INSERT INTO instruments (symbol, name_en, asset_class, market, currency, sector, calendar,
+        periods_per_year, sources)
+      SELECT 'ZX' || n, 'Hiddenreal ' || n, 'equity', 'US', 'USD', 'Group ' || n %% {groups},
+        'XNYS', 252, '{{wikipedia}}' FROM generate_series(1, {count}) n;
+    INSERT INTO universe_members SELECT 'SP500', id, '2020-01-01' FROM instruments
+      WHERE symbol LIKE 'ZX%%';
+    INSERT INTO prices_daily SELECT id, '2026-03-31', 10, 10, 10, 10, 10, 1, 'alpaca'
+      FROM instruments WHERE symbol LIKE 'ZX%%';
+    INSERT INTO indicators_latest (instrument_id, as_of, ret_1d, sources)
+      SELECT id, '2026-03-31', (id %% 7 - 3) / 100.0, '{{alpaca}}'
+      FROM instruments WHERE symbol LIKE 'ZX%%';
+    INSERT INTO valuations_latest (instrument_id, as_of, class_market_cap, sources, notes)
+      SELECT id, '2026-03-31', 1000000.0 * (id %% 11 + 1), '{{alpaca,sec_edgar}}', '{{}}'
+      FROM instruments WHERE symbol LIKE 'ZX%%';
+    DELETE FROM universe_members WHERE universe_code = 'SP500' AND instrument_id IN
+      (SELECT id FROM instruments WHERE symbol LIKE 'ZQ%%');
+"""
+ONE = "(SELECT id FROM instruments WHERE symbol = '{}')"
+
+
+def index(engine: Engine, count: int, groups: int) -> None:
+    run(engine, INDEX.format(count=count, groups=groups))
+
+
+def test_the_group_of_the_spec(owner: TestClient, mixed_database: Engine) -> None:
+    """The example of spec 06, section 2.1, and a member for each reason to be left out."""
+    index(mixed_database, 5, 1)
+    values = [("ZX1", 0.25, 500), ("ZX2", -0.2, 400), ("ZX3", None, 900), ("ZX4", 0.5, None)]
+    for symbol, change, cap in values:
+        one = ONE.format(symbol)
+        run(
+            mixed_database,
+            f"UPDATE indicators_latest SET ret_1d = {change or 'NULL'} WHERE instrument_id = {one};"
+            f"UPDATE valuations_latest SET class_market_cap = {cap or 'NULL'} "
+            f"WHERE instrument_id = {one}",
+        )
+    five = ONE.format("ZX5")
+    run(
+        mixed_database,
+        f"UPDATE prices_daily SET date = '2026-03-30' WHERE instrument_id = {five};"
+        f"UPDATE indicators_latest SET as_of = '2026-03-30' WHERE instrument_id = {five}",
+    )
+    data = get(owner, "/markets/heatmap")["data"]
+    # 900 / (400 + 500) - 1. By the market cap of today it would be +5%.
+    assert data["groups"] == [
+        {"sector": "Group 0", "change": 0.0, "used": 2, "members": 5, "notes": {}}
+    ]
+    assert data["counts"] == {
+        "members": 5,
+        "without_change": 1,
+        "without_market_cap": 1,
+        "incomplete": 2,
+        "other_day": 1,
+    }
+    run(mixed_database, "UPDATE valuations_latest SET class_market_cap = NULL")
+    (group,) = get(owner, "/markets/heatmap")["data"]["groups"]
+    assert (group["change"], group["used"]) == (None, 0)
+    assert group["notes"]["change"]["empty"] == "NO_USABLE_MEMBER"
+
+
+def test_a_newest_day_with_a_few_members(owner: TestClient, mixed_database: Engine) -> None:
+    """5 of 503 have a newer day. The other 498 are still compared."""
+    index(mixed_database, 503, 11)
+    few = "(SELECT id FROM instruments WHERE symbol IN ('ZX1', 'ZX2', 'ZX3', 'ZX4', 'ZX5'))"
+    run(
+        mixed_database,
+        f"UPDATE prices_daily SET date = '2026-04-01' WHERE instrument_id IN {few};"
+        f"UPDATE indicators_latest SET as_of = '2026-04-01' WHERE instrument_id IN {few}",
+    )
+    body = get(owner, "/markets/heatmap")
+    data = body["data"]
+    assert (data["reference_day"], body["meta"]["as_of"]) == ("2026-03-31", "2026-04-01")
+    assert (data["counts"]["members"], data["counts"]["other_day"]) == (503, 5)
+    assert (len(data["groups"]), sum(one["used"] for one in data["groups"])) == (11, 498)
+    for group in data["groups"]:
+        cells = [
+            one
+            for one in data["items"]
+            if one["sector"] == group["sector"] and one["as_of"] == "2026-03-31"
+        ]
+        now = sum(one["class_market_cap"] for one in cells)
+        start = sum(one["class_market_cap"] / (1 + one["change"]) for one in cells)
+        assert group["change"] == pytest.approx(now / start - 1, rel=1e-12)
+
+
+def test_two_days_with_as_many_members(owner: TestClient, mixed_database: Engine) -> None:
+    index(mixed_database, 4, 1)
+    half = "(SELECT id FROM instruments WHERE symbol IN ('ZX1', 'ZX2'))"
+    run(
+        mixed_database,
+        f"UPDATE prices_daily SET date = '2026-03-30' WHERE instrument_id IN {half};"
+        f"UPDATE indicators_latest SET as_of = '2026-03-30' WHERE instrument_id IN {half}",
+    )
+    data = get(owner, "/markets/heatmap")["data"]
+    assert (data["reference_day"], data["counts"]["other_day"]) == ("2026-03-31", 2)
+
+
+def test_market_caps_that_are_a_day_behind(owner: TestClient, mixed_database: Engine) -> None:
+    """They are only weights, so a failed job does not empty every group."""
+    index(mixed_database, 22, 11)
+    before = get(owner, "/markets/heatmap")["data"]
+    run(mixed_database, "UPDATE valuations_latest SET as_of = '2026-03-30'")
+    body = get(owner, "/markets/heatmap")
+    assert body["data"]["groups"] == before["groups"]
+    assert body["meta"]["freshness"] == "stale"
+    assert {item["market_cap_as_of"] for item in body["data"]["items"]} == {"2026-03-30"}
+
+
+def test_what_the_market_is_compared_with(
+    owner: TestClient, demo: TestClient, mixed_database: Engine
+) -> None:
+    missing = get(owner, "/markets/heatmap")["data"]["benchmark"]
+    assert (missing["symbol"], missing["change"], missing["name_en"]) == ("SPY", None, None)
+    assert missing["notes"]["change"]["empty"] == "NO_PRICE"
+
+    run(mixed_database, "UPDATE instruments SET symbol = 'SPY' WHERE symbol = 'ZQFUND'")
+    expected = {"1d": 0.0101010101, "1w": 0.0204081633, "1m": 0.0416666667, "ytd": 0.25}
+    for period, change in expected.items():
+        body = get(owner, f"/markets/heatmap?period={period}")
+        found = body["data"]["benchmark"]
+        assert found["change"] == pytest.approx(change)
+        assert (found["asset_class"], found["as_of"]) == ("etf", "2026-03-31")
+        assert body["meta"]["sources"] == ["alpaca", "manual", "sec_edgar", "wikipedia"]
+
+    fund = ONE.format("SPY")
+    run(
+        mixed_database,
+        "UPDATE indicators_latest SET as_of = '2026-03-27', ret_1d = NULL "
+        f"WHERE instrument_id = {fund}",
+    )
+    body = get(owner, "/markets/heatmap")
+    found = body["data"]["benchmark"]
+    assert (found["as_of"], found["freshness"]) == ("2026-03-27", "stale")
+    assert found["notes"]["change"]["empty"] == "NO_BASE_PRICE"
+    assert body["meta"]["freshness"] == "eod"  # that is about the stocks
+
+    for period in expected:
+        found = get(demo, f"/markets/heatmap?period={period}")["data"]["benchmark"]
+        assert (found["symbol"], found["asset_class"]) == ("DMIDX", "index")
+        assert found["change"] is not None
+        assert found["as_of"] == "2026-12-18"
 
 
 # --- one instrument

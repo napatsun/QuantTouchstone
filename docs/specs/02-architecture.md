@@ -53,8 +53,8 @@
 | Web | Next.js (App Router), TypeScript strict | |
 | UI | Tailwind CSS, Radix UI, Lucide | token สีใน 09 Radix เป็นชิ้นส่วนเดียวกับที่ shadcn/ui ใช้ |
 | กราฟราคา | TradingView Lightweight Charts 5.4.0 | pin เวอร์ชันตรงตัว โหลดเฉพาะหน้าที่มีกราฟราคา แสดงเครดิตตาม NOTICE เป็นข้อความพร้อมลิงก์ (11 ข้อ 4) |
-| กราฟอื่น | Apache ECharts | treemap, heatmap, frontier **ยกเว้นหน้าแรกกับหน้าจำลองราคา** ซึ่งวาดเองด้วย SVG และ canvas เพื่อให้เห็นกราฟก่อน JavaScript โหลดและไม่ต้องส่ง library ราว 171 KB (gzip) หน้าอื่นใช้ ECharts |
-| ตาราง | TanStack Table + Virtual | ใช้เมื่อถึงตารางหุ้น ตารางในหน้าตั้งค่า backtest ไม่เกิน 200 แถว จึงเขียนเอง |
+| กราฟอื่น | Apache ECharts | heatmap ของ sensitivity และ frontier **ยกเว้นหน้าแรก หน้าจำลองราคา และแผนที่ตลาด** ซึ่งวาดเองด้วย SVG และ canvas เพื่อให้เห็นกราฟก่อน JavaScript โหลดและไม่ต้องส่ง library ราว 171 KB (gzip) หน้าอื่นใช้ ECharts แผนที่ตลาดเป็น SVG หนึ่ง element ต่อหุ้น เพราะ 503 ช่องยังเบา ใช้ token สีตรงๆ จึงเปลี่ยนตามธีมโดยไม่วาดใหม่ ไม่ต้องผ่อน CSP และโปรแกรมอ่านหน้าจออ่านได้ทุกช่อง |
+| ตาราง | TanStack Table + Virtual | ใช้เมื่อถึงตารางหุ้น ตารางในหน้าตั้งค่า backtest ไม่เกิน 200 แถว และตารางของ `/markets` ราว 503 แถว จึงเขียนเอง |
 | ดึงข้อมูล | TanStack Query | |
 | ภาษา/ธีม | next-intl, next-themes | ไม่ใช้ middleware ของ next-intl เพราะการเลือกภาษาต้องทำหลัง `WEB_ORIGIN` (09 ข้อ 4) |
 | ล็อกอิน | Auth.js (`@auth/core`) + GitHub, `jose` | จำกัดด้วย GitHub user ID pin เวอร์ชันตรงตัว ตัวเชื่อมกับ Next.js เขียนเองใน `lib/login/server.ts` |

@@ -20,7 +20,7 @@ type PageName =
   | ("assistant" | "check" | "status" | "settings" | "privacy");
 
 export const GROUPS: Group[] = [
-  { name: "markets", pages: [{ name: "markets", path: "/markets", isReady: false }] },
+  { name: "markets", pages: [{ name: "markets", path: "/markets", isReady: true }] },
   {
     name: "lab",
     pages: [
