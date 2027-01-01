@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useId, useState } from "react";
 
-import { formatCount, formatDate, formatDateTime } from "../../lib/format";
+import { formatCount, formatDate, formatTime } from "../../lib/format";
 import {
   daysLate,
   differences,
@@ -149,7 +149,15 @@ function Amounts({ rows, bytes }: { rows: Row[]; bytes: number | null }) {
   const amount = useAmount();
   const { name } = useRowTexts();
   const done = ({ succeeded_at: time }: Source) =>
-    time === null ? <NoValue why={t("never")} /> : formatDateTime(time, language);
+    time === null ? (
+      <NoValue why={t("never")} />
+    ) : (
+      // On a phone the time goes to the next line as a whole.
+      <>
+        <span className="whitespace-nowrap">{formatDate(dayOf(time), language)}</span>{" "}
+        <span className="whitespace-nowrap">{formatTime(time, language)}</span>
+      </>
+    );
   return (
     <>
       <table className="mt-2 w-full text-sm">
@@ -164,7 +172,7 @@ function Amounts({ rows, bytes }: { rows: Row[]; bytes: number | null }) {
           {rows.map((row) => (
             <tr key={`${row.source.job}/${row.source.provider}`} className="border-b border-line-soft">
               <th scope="row" className="py-1.5 pr-3 text-left font-normal wrap-break-word">{name(row)}</th>
-              <td className="py-1.5 pr-3 text-right font-figures">{amount(row)}</td>
+              <td className="py-1.5 pr-3 text-right font-figures whitespace-nowrap">{amount(row)}</td>
               <td className="py-1.5 text-right font-figures">{done(row.source)}</td>
             </tr>
           ))}
