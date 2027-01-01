@@ -27,6 +27,7 @@ vi.hoisted(() => {
 
 type Body = { symbol: string; accession: string; cover_shares: number; use_shares: number };
 type Reply = { status?: number; body: unknown };
+const LATEST = { blocked_by: null, retry_at: null, unused_decisions: 0, report_seconds: null, update: null };
 const [LIST, APPROVE, REVOKE] = ["GET /share-approvals", "POST /share-approvals", "POST /share-approvals/revoke"];
 
 /** It keeps the decisions, as the real one does. */
@@ -60,6 +61,7 @@ class Api {
     const answer: Reply = own
       ? await own()
       : name === "GET /status/data" ? { body: { data: this.data, meta: this.meta } }
+      : name === "GET /data-updates/latest" ? { body: { data: LATEST, meta: this.meta } }
       : name === LIST ? { body: { data: { items: this.shares }, meta: this.meta } }
       : this.decide(name, body!);
     return Response.json(answer.body, { status: answer.status ?? 200 });
@@ -109,6 +111,7 @@ beforeEach(() => {
     configurable: true,
     value: { writeText: async (text: string) => void copied.push(text) },
   });
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
   fake.demo = new Api(true);
   fake.demo.data = demo();
   api = fake.mine = new Api(false);
@@ -119,6 +122,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 const settle = () =>
@@ -167,7 +171,7 @@ describe("how far the data goes", () => {
     }
     expect(text()).toContain("ดึงสำเร็จล่าสุด 31 ธ.ค. 2026");
     expect(text()).toContain("07:12"); // not 07:20 of our own cleanup
-    for (const part of ["ตรวจล่าสุด", "อัปเดตตอนนี้", "ข้อควรรู้", "ลบงานเดโม", "รออนุมัติ", "ค้าง"]) {
+    for (const part of ["ตรวจล่าสุด", "ข้อควรรู้", "ลบงานเดโม", "รออนุมัติ", "ค้าง"]) {
       expect(text()).not.toContain(part);
     }
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);

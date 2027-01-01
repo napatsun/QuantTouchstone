@@ -86,7 +86,12 @@ function DayRow({ row }: { row: Row }) {
 }
 
 /** "How far the data goes", and the table with the amounts under it. */
-export function List(props: { sorted: Sorted; bytes: number | null; time: string | null }) {
+export function List(props: {
+  sorted: Sorted;
+  bytes: number | null;
+  /** Only on a phone: the last fetch, the button next to it, and what is said about it. */
+  foot: ReactNode;
+}) {
   const t = useTranslations("status");
   const [isOpen, setOpen] = useState(false);
   const id = useId();
@@ -103,9 +108,7 @@ export function List(props: { sorted: Sorted; bytes: number | null; time: string
           </ul>
         </section>
       ))}
-      {props.time !== null && (
-        <p className="mt-3 border-t border-line-soft pt-3 text-sm text-muted md:hidden">{props.time}</p>
-      )}
+      {props.foot}
       <button
         type="button"
         aria-expanded={isOpen}

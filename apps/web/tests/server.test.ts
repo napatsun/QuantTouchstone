@@ -70,6 +70,17 @@ describe("GET /api/mode", () => {
 });
 
 describe("the API", () => {
+  it("has its time for a slow POST on this computer, which is never sent twice", async () => {
+    answers["/api/mode"] = () => Response.json({ mode: "local" });
+    answers[DATA] = () => new Promise((resolve) => setTimeout(() => resolve(new Response(null, { status: 202 })), 31_000));
+    const seen = open({ method: "POST" });
+    await after(30);
+    expect(seen).toEqual({});
+    await after(2);
+    expect(seen.status).toBe(202);
+    expect(count(DATA)).toBe(1);
+  });
+
   it("is not asked about its mode while it answers", async () => {
     const seen = open();
     await after(0);

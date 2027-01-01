@@ -1419,6 +1419,107 @@
   "status": {
     "title": "Data status",
     "fetched": "Last successful fetch {time}",
+    "update": {
+      "button": "Update now",
+      "sending": "Sending the request. This can take up to half a minute.",
+      "requested": "Requested at {time}. Waiting for the timer to start.",
+      "running": "Updating. Started at {time}.",
+      "duration": {
+        "minutes": "If this run also reads reports, it can take several minutes. The last time, reading them took about {minutes} min.",
+        "short": "If this run also reads reports, it can take several minutes. The last time, reading them took less than 1 min.",
+        "unknown": "If this run also reads reports, it can take several minutes."
+      },
+      "other_running": "Another run is in progress. This page reloads the data when it ends.",
+      "trouble": "Cannot check the progress. Trying again automatically.",
+      "checking": "It is not certain that the request arrived. Checking now.",
+      "no_look": "Cannot check if an update is possible. {text}",
+      "look_again": "Check again",
+      "command": "Command to run",
+      "command_of": "Command {number}",
+      "blocked": {
+        "timer_not_installed": "Not available yet, because the timer is not fully set up on this computer. Follow the section \"ติดตั้ง\" (install) in docs/runbooks/schedule.md.",
+        "other_database": "Not available, because the API is not connected to the main database that you confirmed. Open the main database, then restart the API.",
+        "timer_too_old": "Not available, because the code of the timer is too old. Run this command in the project folder. If this message stays, check the branch as in docs/runbooks/schedule.md.",
+        "too_soon": "You can press again from {time}. The sources have to publish the newest day first.",
+        "unknown": "Not available, for a reason that this page does not know ({code})."
+      },
+      "said": {
+        "other_ended": "That run has ended. The data has been reloaded.",
+        "lost": "The result of your run was not found. The data has been reloaded. See the dates in the list.",
+        "not_found": "No answer came back, and no new run was found. You can press again.",
+        "not_sent": "The request could not be sent, so no update was started. You can press again.",
+        "not_accepted": "The update was not started. You can press again.",
+        "start_failed": "The timer could not be started, so there is no new run. You can press again. If it still fails, see the log of today in ~/Library/Logs/quanttouchstone/.",
+        "rate_limited": "That was too often, and no update was started. Wait {seconds, plural, one {# second} other {# seconds}} and press again.",
+        "other": "No update was started. {text}"
+      },
+      "results": {
+        "updated": {
+          "title": "Update done.",
+          "text": "See the date of each source in the list."
+        },
+        "complete": {
+          "title": "The data is already complete.",
+          "text": "There was nothing to fetch."
+        },
+        "not_published": {
+          "title": "Fetched, but {count, plural, one {# source has} other {# sources have}} not published the newest day yet.",
+          "title_plain": "Fetched, but some sources have not published the newest day yet.",
+          "text": "This is not an error. You can press again from {time}.",
+          "text_now": "This is not an error. You can press again now."
+        },
+        "incomplete": {
+          "title": "The update is not complete.",
+          "pointer": "See what went wrong in \"Good to know\"."
+        },
+        "busy": {
+          "title": "Not updated.",
+          "text": "Another qts command started first. Wait until it ends and press again."
+        },
+        "docker_off": {
+          "title": "Not updated.",
+          "text": "Docker or the main database is not open. Open it and press again."
+        },
+        "other_database": {
+          "title": "The update stopped.",
+          "text": "Port 5432 is not the main database that you confirmed. Check which container uses it before you press again."
+        },
+        "other_version": {
+          "title": "The update stopped.",
+          "text": "The version of the tables does not match the code of the timer. See docs/runbooks/schedule.md."
+        },
+        "failed": {
+          "title": "The update failed.",
+          "text": "The command could not start or was stopped halfway. See the log of today in ~/Library/Logs/quanttouchstone/."
+        },
+        "not_started": {
+          "title": "This run did not start.",
+          "text": "The timer did not take the request within 2 minutes. You can press again."
+        },
+        "unknown": {
+          "title": "This run has ended.",
+          "text": "This page does not know the result ({code}). See the dates in the list."
+        }
+      },
+      "reports": {
+        "read": "Reports were read.",
+        "partial": "Only some reports were read.",
+        "failed": "Reading reports failed.",
+        "too_soon": "Reports were not read, because there has to be a pause after the last problem.",
+        "not_set_up": "Reports cannot be read, because the timer has no email for the SEC. Set SEC_CONTACT_EMAIL in .env, then run this command.",
+        "unknown": "The result for the reports is one that this page does not know ({code})."
+      },
+      "retry": {
+        "weekly_failed": "Reports can be tried again from {time}. Other sources can be updated before that.",
+        "sec_refused": "The SEC refused the requests for now. Reports can be tried again from {time}. Other sources can be updated before that.",
+        "unknown": "The system asks to wait until {time}, for a reason that this page does not know ({code})."
+      },
+      "unused": {
+        "press": "{count, plural, one {# decision is} other {# decisions are}} not used yet. Press \"Update now\" to use {count, plural, one {it} other {them}}.",
+        "no_use": "{count, plural, one {# decision is} other {# decisions are}} still not used. Pressing again does not help. Wait for the next weekly run, or run these two commands.",
+        "later": "{count, plural, one {# decision is} other {# decisions are}} still not used. This changes once the reports are read completely."
+      }
+    },
     "summary": {
       "nothing_yet": "No data has been fetched yet",
       "no_prices": "Real stock prices are not kept here",
@@ -1580,6 +1681,7 @@
       "error": "Message from the system",
       "running_title": "In progress: {names}",
       "running": "Load this page again to see the result. If it stays like this for long, the run may have been stopped halfway, and the next one starts again",
+      "running_followed": "This page loads the result when the run ends.",
       "and": "{first}, {second}",
       "gap": "{symbol} may miss {count, plural, one {# dividend} other {# dividends}}",
       "gap_about": "From {from} to {to}. The total return of that time may be lower than it really was",
@@ -1628,6 +1730,7 @@
       "approved_title": "Approved",
       "problem_title": "Share counts that wait for approval",
       "title": "{symbol}: share count waits for approval",
+      "locked": "Data is being updated. You can approve or take approval back again when this run ends.",
       "cover": "The new report says {cover} shares on its cover",
       "proposal": "If you approve, {left} shares are left out and {use} are used",
       "proposal_all": "If you approve, all of them are used",
