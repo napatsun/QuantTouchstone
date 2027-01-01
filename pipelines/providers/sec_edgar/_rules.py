@@ -12,6 +12,7 @@ from datetime import date, datetime
 from itertools import combinations
 
 from app.db.approvals import SYSTEM, Approval, Decisions
+from app.db.share_counts import WAITING as WAITING
 
 from pipelines.providers.sec_edgar._cover import CLASSES, Cover
 from pipelines.providers.sec_edgar._facts import (
@@ -31,7 +32,6 @@ type Row = dict[str, str]  # of a file in data/reference
 FAR = 0.10  # from the average of the quarter
 CLOSE = 0.01  # to the average, for a count that nobody has looked at
 MOVED = 0.05  # from the cover of the last approval
-WAITING = "SHARES_WAIT_FOR_APPROVAL"
 ROUNDING = 1e6  # dollars: two lines of one report are rounded to a million at most
 SHORT = (
     *DEBT_SHORT,

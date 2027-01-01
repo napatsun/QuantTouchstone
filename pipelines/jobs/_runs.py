@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date
 
+from app.db.queue import INGEST_LOCK as INGEST_LOCK
 from app.db.write import InvalidValueError
 from psycopg import Error as DatabaseError
 from sqlalchemy import Connection, Engine, text
@@ -13,8 +14,6 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from pipelines.demo import describe
 from pipelines.providers._http import SourceError
-
-INGEST_LOCK = 21_000_003  # held by one ingest at a time
 
 SUCCEEDED, PARTIAL, FAILED = "succeeded", "partial", "failed"
 EXIT_CODES = {SUCCEEDED: 0, FAILED: 1, PARTIAL: 3}  # argparse uses 2

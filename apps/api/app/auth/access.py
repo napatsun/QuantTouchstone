@@ -21,6 +21,7 @@ from app.errors import BAD_REQUEST, UNAUTHENTICATED, ApiError
 from app.limits import (
     CHECKS_DEMO,
     CHECKS_OWNER,
+    DECISIONS_OWNER,
     JOBS_DEMO,
     JOBS_OWNER,
     READ_DEMO,
@@ -107,6 +108,12 @@ def count_check(request: Request, caller: CurrentCaller) -> None:
     _count_work(request, caller, "check", CHECKS_DEMO, CHECKS_OWNER)
 
 
+def count_decision(request: Request, caller: CurrentCaller) -> None:
+    """After OWNER_ONLY."""
+    limiter: Limiter = request.app.state.limiter
+    limiter.use({f"decision {caller.role}": DECISIONS_OWNER})
+
+
 def _count_work(request: Request, caller: Caller, name: str, demo: int, owner: int) -> None:
     may_write(caller)
     limiter: Limiter = request.app.state.limiter
@@ -121,6 +128,7 @@ WITH_SESSION = Depends(need_session)
 WRITES = Depends(may_write)
 CREATES_JOB = Depends(count_job)
 CHECKS_TRADES = Depends(count_check)
+DECIDES = Depends(count_decision)
 
 
 def current_time() -> datetime:

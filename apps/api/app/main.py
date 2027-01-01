@@ -32,6 +32,7 @@ from app.routers import (
     markets,
     montecarlo,
     quant,
+    share_approvals,
     status,
     tradecheck,
 )
@@ -93,7 +94,7 @@ def create_app() -> FastAPI:
     v1 = APIRouter(prefix=PREFIX, responses=EVERYWHERE)
     for part in (
         *(markets, instruments, quant, families, backtests, audits, montecarlo, tradecheck),
-        *(jobs, status),
+        *(jobs, status, share_approvals),
     ):
         v1.include_router(part.router)
     app.include_router(v1)

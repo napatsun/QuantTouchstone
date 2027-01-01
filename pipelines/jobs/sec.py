@@ -1,28 +1,18 @@
 """Company reports of the S&P 500 (spec 03, section 3.6)."""
 
-import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 
 from app.db.approvals import Approval, add
+from app.db.share_counts import MEMBERS, WAITS, WAITS_VALUES
 from app.db.write import upsert
 from sqlalchemy import Connection, text
 
 from pipelines.jobs._runs import FAILED, PARTIAL, JobError, Run, recorded
-from pipelines.providers.sec_edgar import HELD, WAITING, Draft, Result, SecEdgar
+from pipelines.providers.sec_edgar import Draft, Result, SecEdgar
 
 JOB = "sec"
-MEMBERS = """
-    SELECT i.id, i.symbol, i.provider_ids ->> 'sec_edgar' AS cik
-    FROM universe_members m JOIN instruments i ON i.id = m.instrument_id
-    WHERE m.universe_code = 'SP500' AND NOT i.is_demo AND m.valid_from <= :today
-      AND (m.valid_to IS NULL OR m.valid_to >= :today)
-    ORDER BY i.symbol
-"""
-# About `note`, the note of `shares_outstanding`: empty, or still the number of the last approval.
-WAITS = "(note ->> 'empty' = ANY(:held) OR note -> 'warnings' @> CAST(:waiting AS jsonb))"
-WAITS_VALUES = {"held": list(HELD), "waiting": json.dumps([{"code": WAITING}])}
 
 
 @dataclass

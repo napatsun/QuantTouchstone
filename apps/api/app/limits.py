@@ -15,6 +15,7 @@ MINUTE = 60
 READ_DEMO, READ_DEMO_ALL, READ_OWNER = 60, 300, 300
 JOBS_DEMO, JOBS_OWNER = 5, 30
 CHECKS_DEMO, CHECKS_OWNER = 5, 30  # of Trade Check
+DECISIONS_OWNER = 30  # about share counts
 
 
 class Limiter:

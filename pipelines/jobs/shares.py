@@ -1,4 +1,4 @@
-"""`qts shares`: what the owner decides about share counts, until the web has a button for it.
+"""`qts shares`: what the owner decides about share counts. The web can approve what is proposed.
 
 A decision is only a new row in `share_approvals`. The values change with the next
 `qts ingest sec` and `qts valuations`. Everything shown here is from reports of the SEC.
@@ -6,28 +6,19 @@ A decision is only a new row in `share_approvals`. The values change with the ne
 
 import argparse
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from typing import Any
 
-from app.db.approvals import OWNER, SYSTEM, Approval, add, read, revoke
-from sqlalchemy import Connection, text
+from app.db.approvals import SYSTEM, add, read, revoke
+from app.db.share_counts import fits, to_approval, waiting
+from sqlalchemy import Connection
 
 from pipelines.jobs._runs import JobError
-from pipelines.jobs.sec import WAITS, WAITS_VALUES
 
 NEXT = "the values change with: qts ingest sec, then qts valuations"
 
 type Say = Callable[[str], None]
-
-NEWEST = f"""
-    SELECT i.symbol, f.accession, f.shares_as_of, f.filed_at, n.note
-    FROM instruments i CROSS JOIN LATERAL (
-      SELECT * FROM fundamentals WHERE instrument_id = i.id AND source = 'sec_edgar'
-      ORDER BY as_of DESC LIMIT 1) f
-    CROSS JOIN LATERAL (SELECT f.notes -> 'shares_outstanding' AS note) n
-    WHERE NOT i.is_demo AND {WAITS} ORDER BY i.symbol
-"""  # noqa: S608 - a constant
 
 
 @dataclass(frozen=True)
@@ -56,7 +47,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 def show_all(connection: Connection, say: Say) -> None:
-    decisions, waiting = read(connection), _waiting(connection)
+    decisions, held = read(connection), _waiting(connection)
     say(f"approved ({len(decisions.valid)}):")
     for one in sorted(decisions.valid, key=lambda one: (one.symbol, one.decided_at)):
         who = "automatically" if one.decided_by == SYSTEM else "by you"
@@ -66,7 +57,7 @@ def show_all(connection: Connection, say: Say) -> None:
         )
     if decisions.blocked:
         say(f"never automatically until you approve one: {' '.join(sorted(decisions.blocked))}")
-    say(f"waiting ({len(waiting)}): {' '.join(waiting) or 'none'}")
+    say(f"waiting ({len(held)}): {' '.join(held) or 'none'}")
 
 
 def approve(
@@ -91,22 +82,14 @@ def approve(
         raise JobError("nothing is proposed: read the report, then use --use N --reason TEXT")
     if choice.use is not None and not (choice.reason or "").strip():
         raise JobError("--use needs --reason")
-    if not 0 < use <= cover:
+    if not fits(use, cover):
         raise JobError("the shares must be more than 0 and not more than the cover")
     if choice.unvested is not None and not 0 < choice.unvested <= use:
         raise JobError("the unvested shares must be a part of the shares")
     if choice.other_day and use == cover:
         raise JobError("--other-day is about shares that are left out, and none are")
-    one = Approval(
-        symbol=choice.symbol,
-        accession=row.accession,
-        cover_shares=cover,
-        cover_as_of=date.fromisoformat(note["cover_as_of"]),
-        use_shares=use,
-        method=(choice.reason or note["method"]).strip(),
-        url=note["url"],
-        decided_by=OWNER,
-        decided_at=now,
+    one = replace(
+        to_approval(row, use, now, choice.reason),
         ratios="after_merger" if choice.after_merger else "ok",
         unvested_shares=choice.unvested,
         other_day=choice.other_day,
@@ -150,7 +133,7 @@ def take_back(
 
 
 def _waiting(connection: Connection) -> dict[str, Any]:
-    return {row.symbol: row for row in connection.execute(text(NEWEST), WAITS_VALUES)}
+    return {row.symbol: row for row in waiting(connection)}
 
 
 def _number(value: float | None) -> str:
