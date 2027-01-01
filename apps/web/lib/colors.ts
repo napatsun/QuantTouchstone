@@ -1,5 +1,7 @@
 /** The colors for color blindness (spec 09, section 2). Kept as `colors` in localStorage. */
 
+import { inBrowser } from "./browser-storage";
+
 const NAME = "colors";
 const OTHER = "blue-orange";
 export type Colors = "normal" | typeof OTHER;
@@ -32,7 +34,7 @@ export const colors = {
   /** For a page that the browser builds itself, like our 404: there the script does not run. */
   restore(): void {
     try {
-      show(localStorage.getItem(NAME) === OTHER ? OTHER : "normal");
+      show(inBrowser.getItem(NAME) === OTHER ? OTHER : "normal");
     } catch {
       // The normal colors are already there.
     }
@@ -41,9 +43,9 @@ export const colors = {
   choose(next: Colors): void {
     try {
       if (next === OTHER) {
-        localStorage.setItem(NAME, OTHER);
+        inBrowser.setItem(NAME, OTHER);
       } else {
-        localStorage.removeItem(NAME);
+        inBrowser.removeItem(NAME);
       }
     } catch {
       // It lasts until the page is closed.

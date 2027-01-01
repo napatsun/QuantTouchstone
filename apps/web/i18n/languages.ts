@@ -1,3 +1,5 @@
+import { writeCookie } from "../lib/browser-storage";
+
 export const LANGUAGES = ["th", "en"] as const;
 export type Language = (typeof LANGUAGES)[number];
 
@@ -34,7 +36,7 @@ export const inLanguage = (language: Language, path: string): string =>
 
 function remember(language: Language): void {
   const secure = location.protocol === "https:" ? "; Secure" : "";
-  document.cookie = `${COOKIE}=${language}; Path=/; Max-Age=${YEAR}; SameSite=Lax${secure}`;
+  writeCookie(COOKIE, `${language}; Path=/; Max-Age=${YEAR}; SameSite=Lax${secure}`);
 }
 const here = (language: Language): string =>
   inLanguage(language, withoutLanguage(location.pathname)) + location.search + location.hash;

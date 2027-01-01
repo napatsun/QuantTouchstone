@@ -15,6 +15,7 @@ import { AGAIN_MS, asProblem, followJob, type Unfinished, wait, waitOf } from ".
 import { Problem } from "../api/problem";
 import type { components } from "../api/schema";
 import { cache } from "../api/use-answer";
+import { inTab } from "../browser-storage";
 import { session } from "../login/session";
 import { onSignOut } from "../login/signed-out";
 import {
@@ -85,7 +86,7 @@ const PLACE = "simulation-job";
 const ID = /^[0-9a-f-]{36}$/;
 function remembered(view: Choice): string | null {
   try {
-    const id = sessionStorage.getItem(`${PLACE}:${view}`);
+    const id = inTab.getItem(`${PLACE}:${view}`);
     return id !== null && ID.test(id) ? id : null;
   } catch {
     return null;
@@ -94,9 +95,9 @@ function remembered(view: Choice): string | null {
 function remember(view: Choice, id: string | null): void {
   try {
     if (id === null) {
-      sessionStorage.removeItem(`${PLACE}:${view}`);
+      inTab.removeItem(`${PLACE}:${view}`);
     } else {
-      sessionStorage.setItem(`${PLACE}:${view}`, id);
+      inTab.setItem(`${PLACE}:${view}`, id);
     }
   } catch {
     // Then the result is gone with the page.

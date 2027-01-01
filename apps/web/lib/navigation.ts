@@ -6,7 +6,7 @@ export type Page = {
   name: PageName;
   path: string;
   isReady: boolean;
-  /** It shows what the visitor brought, like a file of their own trades, and nothing simulated. */
+  /** It has no simulated data: only what the visitor brought, like a file of their own trades, or text. */
   hidesDemoStrip?: true;
   /** It shows its own steps where the tabs of the group would be. */
   hasSteps?: true;
@@ -44,7 +44,7 @@ export const GROUPS: Group[] = [
 export const FOOTER: Page[] = [
   { name: "status", path: "/status", isReady: true },
   { name: "settings", path: "/settings", isReady: true },
-  { name: "privacy", path: "/privacy", isReady: false },
+  { name: "privacy", path: "/privacy", isReady: true, hidesDemoStrip: true },
 ];
 
 export const readyPages = (pages: Page[]): Page[] => pages.filter(({ isReady }) => isReady);
@@ -56,7 +56,9 @@ export const isUnder = (path: string, page: string): boolean =>
   path === page || path.startsWith(`${page}/`);
 
 export const hidesDemoStrip = (path: string, groups = GROUPS): boolean =>
-  groups.some(({ pages }) => pages.some((page) => page.hidesDemoStrip && isUnder(path, page.path)));
+  [...groups.flatMap(({ pages }) => pages), ...FOOTER].some(
+    (page) => page.hidesDemoStrip && isUnder(path, page.path),
+  );
 
 export const hasSteps = (path: string): boolean =>
   GROUPS.some(({ pages }) => pages.some((page) => page.hasSteps && isUnder(path, page.path)));

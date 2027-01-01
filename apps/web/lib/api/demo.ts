@@ -1,5 +1,7 @@
 /** The `X-Demo-Session` of this browser (spec 05, section 1; spec 11, section 6). */
 
+import { inBrowser } from "../browser-storage";
+
 const NAME = "X-Demo-Session";
 const DAY = 24 * 60 * 60 * 1000; // as long as the API keeps the work of a demo
 const FORM = /^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}) (\d+)$/;
@@ -8,7 +10,7 @@ let memory = ""; // for a browser that stores nothing
 
 function read(): string {
   try {
-    return localStorage.getItem(NAME) ?? memory;
+    return inBrowser.getItem(NAME) ?? memory;
   } catch {
     return memory;
   }
@@ -18,7 +20,7 @@ function read(): string {
 export function keepDemoSession(id: string): void {
   memory = `${id} ${Date.now() + DAY}`;
   try {
-    localStorage.setItem(NAME, memory);
+    inBrowser.setItem(NAME, memory);
   } catch {
     // It lasts until the page is closed.
   }
