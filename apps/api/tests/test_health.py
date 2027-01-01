@@ -41,7 +41,3 @@ def test_readyz_fails_when_the_database_url_is_missing(
 ) -> None:
     monkeypatch.delenv("DATABASE_URL")
     assert client.get("/readyz").status_code == 503
-
-
-def test_trial_fails() -> None:
-    raise AssertionError("CI trial: fails on purpose")

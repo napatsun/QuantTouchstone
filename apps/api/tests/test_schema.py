@@ -171,7 +171,3 @@ def test_rates_can_be_zero_or_negative(database: Engine) -> None:
 def _count(connection: Connection, table: str) -> int:
     count: int = connection.exec_driver_sql(f"SELECT count(*) FROM {table}").scalar_one()
     return count
-
-
-def test_trial_fails() -> None:
-    raise AssertionError("CI trial: fails on purpose")

@@ -203,7 +203,3 @@ def test_every_code_has_a_text_in_the_web(language: str) -> None:
     messages = json.loads((root / f"apps/web/messages/{language}.json").read_text("utf-8"))
     assert messages["errors"].keys() == {code.lower() for code in STATUS}
     assert all(text.strip() for text in messages["errors"].values())
-
-
-def test_trial_fails() -> None:
-    raise AssertionError("CI trial: fails on purpose")

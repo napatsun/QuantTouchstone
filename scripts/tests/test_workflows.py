@@ -15,7 +15,3 @@ def test_the_files_are_found() -> None:
 def test_no_workflow_names_a_key_of_market_data(file: Path) -> None:
     text = file.read_text(encoding="utf-8").upper()
     assert "ALPACA_" not in text and "FINNHUB_" not in text
-
-
-def test_trial_fails() -> None:
-    raise AssertionError("CI trial: fails on purpose")
