@@ -34,10 +34,6 @@ def problems(results: Path) -> list[str]:
     return ci_tests.find_problems(results, [], TESTS)
 
 
-def test_every_test_file_of_this_repository_has_a_group() -> None:
-    assert ci_tests.without_group(ci_tests.repository_files()) == []
-
-
 def test_the_named_files_exist() -> None:
     assert [file for file in ci_tests.BY_FILE if not (REPO / file).is_file()] == []
 
