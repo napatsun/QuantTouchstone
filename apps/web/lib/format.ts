@@ -65,6 +65,10 @@ export const formatShare = (share: number, digits = 1): string => formatNumber(s
 
 export const formatCount = (count: number): string => formatNumber(count, 0);
 
+/** 1,234,567 with every digit that the number has: nothing is rounded before somebody approves it. */
+export const formatExact = (value: number): string =>
+  formatNumber(value, 0, { maximumFractionDigits: 20 });
+
 /** As short as it is exact: 2, 2.5 or 0.1. */
 export const formatPlain = (value: number): string => String(value).replace("-", "−");
 
