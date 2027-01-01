@@ -5,16 +5,19 @@ import re
 import signal
 import subprocess
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager, suppress
+from contextlib import AbstractContextManager, contextmanager, nullcontext, suppress
+from dataclasses import replace
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from app.db import updates
 from sqlalchemy import Connection, create_engine
 
 from pipelines.jobs.sec import count_waiting
 from pipelines.schedule import tick as ticking
 from pipelines.schedule.database import check_container, docker, load_main
 from pipelines.schedule.place import Place, ScheduleError, read_json, write_json
+from pipelines.schedule.press import press
 
 LIMITS = {"daily": 32 * 60, "weekly": 92 * 60}
 """Seconds. The steps have their own limits, this is for a process that hangs."""
@@ -171,18 +174,74 @@ def run_once(place: Place, now: Callable[[], datetime] = local_now) -> int:
     with place.lock() as free:
         if not free:
             return 0
-        log.delete_old()
-        try:
-            state = ticking.State.load(read_json(place.state))
-        except ScheduleError:
-            state = ticking.State()  # it only costs one more run
-        try:
-            world = make_world(place, log, now)
+        with Desk(place, now, log) as desk:
+            log.delete_old()
             try:
-                ticking.tick(world, state)
-            finally:
-                write_json(place.state, state.save())
-        except ScheduleError as error:
-            log(f"stopped: {error}")
-            return 1
+                state = ticking.State.load(read_json(place.state))
+            except ScheduleError:
+                state = ticking.State()  # it only costs one more run
+            asked = desk.take()
+            try:
+                world = make_world(place, log, now)
+                try:
+                    if not asked:
+                        ticking.tick(world, state)
+                        asked = desk.take()
+                    while asked:  # also for one that came during the run
+                        desk.finish(press(world, state, asked))
+                        asked = desk.take()
+                finally:
+                    write_json(place.state, state.save())
+            except ScheduleError as error:
+                log(f"stopped: {error}")
+                return 1
     return 0
+
+
+class Desk:
+    """Takes the requests of the web and answers each of them, whatever happens (section 5.2).
+
+    A problem with one of these files never stops a run of the timer.
+    """
+
+    def __init__(
+        self, place: Place, now: Callable[[], datetime], log: Callable[[str], None]
+    ) -> None:
+        self.paths, self.now, self.log = place.updates, now, log
+        self.since = now()
+        self.open: updates.Answer | None = None
+        self.lock: AbstractContextManager[None] = nullcontext()
+
+    def __enter__(self) -> Desk:
+        lock = updates.round_lock(self.paths)
+        with suppress(OSError):
+            lock.__enter__()
+            self.lock = lock
+            updates.close_old(self.paths, self.since)
+        return self
+
+    def __exit__(self, *error: object) -> None:
+        try:
+            if self.open:  # stopped in the middle
+                self.finish(
+                    replace(
+                        self.open,
+                        state=updates.FINISHED,
+                        result=updates.FAILED,
+                        finished_at=self.now(),
+                    )
+                )
+        finally:
+            self.lock.__exit__(None, None, None)
+
+    def take(self) -> updates.Answer | None:
+        with suppress(OSError):
+            self.open = updates.take(self.paths, self.now(), self.since)
+            return self.open
+        return None
+
+    def finish(self, answer: updates.Answer) -> None:
+        self.open = None
+        self.log(f"update now: {answer.result}")
+        with suppress(OSError):
+            updates.write_answer(self.paths, answer)

@@ -103,7 +103,7 @@ def tick(world: World, state: State) -> str:
     if state.done == expected and not _weekly_due(state, slot):
         return "done"
 
-    if problem := _check(world):
+    if problem := check_database(world):
         return _stop(world, state, problem, now, say=new_slot)
     try:
         with world.connect() as connection:
@@ -122,7 +122,7 @@ def tick(world: World, state: State) -> str:
         state.done = {}  # new reports change the ratios, so daily has to run after it
         codes["weekly"] = world.run("weekly")
         # That can take more than an hour, and another database can have the port by now.
-        if problem := _check(world):
+        if problem := check_database(world):
             return _stop(world, state, problem, now, say=True)
     if weekly or not (done or waits):
         codes["daily"] = world.run("daily")
@@ -137,7 +137,7 @@ def tick(world: World, state: State) -> str:
         return OFF
     done = _note_done(world, state, facts, morning, expected)
     if codes:
-        cause = _cause(facts, codes)
+        cause = cause_of(facts, codes)
         state.hold = not done and cause == state.cause
         state.cause = None if done else cause
     statuses = _statuses(before, facts, codes, world.now(), world.with_sec)
@@ -145,7 +145,7 @@ def tick(world: World, state: State) -> str:
     return "ran" if codes else "done" if done else "waits"
 
 
-def _check(world: World) -> str | None:
+def check_database(world: World) -> str | None:
     """OFF, OTHER or SCHEMA, or None if the jobs may write now."""
     if problem := world.check_container():
         return problem
@@ -214,7 +214,7 @@ def _statuses(
     return found
 
 
-def _cause(facts: Facts, codes: dict[str, int]) -> str:
+def cause_of(facts: Facts, codes: dict[str, int]) -> str:
     """The same for the same problem. Counts are left out: they can change every time."""
     parts = [f"{name} {code}" for name, code in sorted(codes.items()) if name == "daily"]
     parts += [

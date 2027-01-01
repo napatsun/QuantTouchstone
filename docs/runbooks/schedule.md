@@ -70,6 +70,54 @@ uv run qts schedule update
 - เปลี่ยน branch ด้วย `--branch main` หรือ `--branch sprint5-staging` ระบบจำไว้ให้
 - ถ้าเตือนว่ามี migration ใหม่ ตัวตั้งเวลาจะหยุดจนกว่าจะรันคำสั่งที่พิมพ์ให้ใน checkout ที่อยู่บน branch เดียวกัน
 
+### อัปเดตตอนนี้ผ่าน API
+กติกาอยู่ใน [spec 10 ข้อ 5.2](../specs/10-alerts-jobs.md) ไม่ต้องติดตั้งตัวตั้งเวลาใหม่ แต่โค้ดของมันต้องรู้จักคำขอ
+
+**ลองครั้งแรก** เปิด Docker และฐานหลักไว้
+
+1. อัปเดตโค้ดของตัวตั้งเวลาเป็น branch ที่ merge แล้ว
+
+   ```bash
+   uv run qts schedule update --branch sprint5-staging
+   ```
+
+2. ดึง branch เดียวกันใน checkout หลัก ปิด `make dev` แล้วเปิดใหม่
+3. เปิดเว็บและล็อกอินเป็น owner เปิด Console ของเบราว์เซอร์ที่หน้าเว็บ แล้ววาง token จะอยู่ในหน้านั้นเท่านั้น ไม่ถูกพิมพ์
+
+   ```js
+   const api = "http://127.0.0.1:8000/api/v1/data-updates";
+   const call = async (path = "", method = "GET") => {
+     const { token } = await (await fetch("/api/token")).json();
+     const answer = await fetch(api + path, { method, headers: { Authorization: `Bearer ${token}` } });
+     return [answer.status, JSON.stringify(await answer.json(), null, 1)];
+   };
+   ```
+
+4. ดูว่ากดได้ไหม `blocked_by` ต้องเป็น `null`
+
+   ```js
+   console.log(...(await call("/latest")));
+   ```
+
+5. กดจริง ต้องได้ `202` แล้วรันข้อ 4 ซ้ำเพื่อดู `state` เปลี่ยนเป็น `running` และ `finished`
+
+   ```js
+   console.log(...(await call("", "POST")));
+   ```
+
+6. กดซ้ำทันทีระหว่างที่ยังรัน ต้องได้ `409` กับ `update_running` หรือ `202` กับ `is_new: false` และรอบเดิมต้องไม่ถูกตัด
+7. กดอีกครั้งหลังจบ ต้องได้ `complete` ถ้าข้อมูลครบ หรือ `409` กับ `too_soon` ถ้าครั้งก่อนได้ `not_published`
+
+ผลที่ส่งต่อให้คนอื่นดูได้คือสถานะ เวลา และจำนวนในคำตอบ ห้ามแคปหน้าจอที่เห็น token
+
+| ผล | ทำอะไร |
+|---|---|
+| `timer_too_old` | ทำข้อ 1 |
+| `timer_not_installed` | ติดตั้งตามหัวข้อข้างบน |
+| `other_database` | API หรือพอร์ต 5432 ไม่ใช่ฐานหลัก ดูตารางข้างล่าง |
+| `start_failed` หรือ `not_started` | ดูว่างานยังอยู่ใน launchd ด้วย `uv run --env-file .env qts status` แล้วดู log ของวันนั้น |
+| `failed` หรือ `incomplete` | ดู log ของวันนั้น |
+
 ### เมื่อได้รับแจ้งเตือน
 
 | ข้อความ | ทำอะไร |

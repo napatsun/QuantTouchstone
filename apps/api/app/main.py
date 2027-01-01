@@ -35,6 +35,7 @@ from app.routers import (
     share_approvals,
     status,
     tradecheck,
+    updates,
 )
 from app.schemas import errors
 from app.services.audits import load_audit
@@ -94,7 +95,7 @@ def create_app() -> FastAPI:
     v1 = APIRouter(prefix=PREFIX, responses=EVERYWHERE)
     for part in (
         *(markets, instruments, quant, families, backtests, audits, montecarlo, tradecheck),
-        *(jobs, status, share_approvals),
+        *(jobs, status, share_approvals, updates),
     ):
         v1.include_router(part.router)
     app.include_router(v1)

@@ -27,6 +27,7 @@ from app.limits import (
     READ_DEMO,
     READ_DEMO_ALL,
     READ_OWNER,
+    UPDATES_OWNER,
     Limiter,
 )
 
@@ -114,6 +115,12 @@ def count_decision(request: Request, caller: CurrentCaller) -> None:
     limiter.use({f"decision {caller.role}": DECISIONS_OWNER})
 
 
+def count_update(request: Request, caller: CurrentCaller) -> None:
+    """After OWNER_ONLY."""
+    limiter: Limiter = request.app.state.limiter
+    limiter.use({f"update {caller.role}": UPDATES_OWNER})
+
+
 def _count_work(request: Request, caller: Caller, name: str, demo: int, owner: int) -> None:
     may_write(caller)
     limiter: Limiter = request.app.state.limiter
@@ -129,6 +136,7 @@ WRITES = Depends(may_write)
 CREATES_JOB = Depends(count_job)
 CHECKS_TRADES = Depends(count_check)
 DECIDES = Depends(count_decision)
+UPDATES = Depends(count_update)
 
 
 def current_time() -> datetime:

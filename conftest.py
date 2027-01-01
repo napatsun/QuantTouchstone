@@ -10,6 +10,7 @@ import subprocess
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 import pytest
 from sqlalchemy import Engine, create_engine, make_url, text
@@ -26,6 +27,26 @@ def server_url() -> str:
     if not url:
         pytest.fail("TEST_DATABASE_URL is not set: use `make test`, which starts a Postgres")
     return url
+
+
+class _NoLaunchctl(subprocess.Popen[Any]):
+    """A test that starts the real launchctl fails, whatever it has set up."""
+
+    def __init__(self, args: Any, *rest: Any, **named: Any) -> None:
+        words = [args] if isinstance(args, str | bytes | os.PathLike) else list(args)
+        program = named.get("executable") or words[0]
+        if any("launchctl" in os.fsdecode(one) for one in (program, *words[:1])):
+            pytest.fail("a test tried to start the real launchctl")
+        super().__init__(args, *rest, **named)
+
+
+@pytest.fixture(autouse=True)
+def nothing_of_the_owner(
+    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    """No test reaches launchd, or the timer and the keys in the home folder."""
+    monkeypatch.setattr(subprocess, "Popen", _NoLaunchctl)
+    monkeypatch.setenv("HOME", str(tmp_path_factory.mktemp("home")))
 
 
 @contextmanager

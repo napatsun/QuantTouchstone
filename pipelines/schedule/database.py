@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from alembic.script import ScriptDirectory
+from app.db import updates
 from sqlalchemy import Connection, make_url, text
 from sqlalchemy.exc import ArgumentError
 
@@ -113,11 +114,9 @@ def local_address(url: str) -> str:
 
 def identity(connection: Connection) -> tuple[str, str]:
     """The name of the database and the identifier of its server."""
-    row = connection.execute(
-        text("SELECT current_database(), system_identifier::text FROM pg_control_system()")
-    ).one()
+    found = updates.identity(connection)
     connection.commit()
-    return row[0], row[1]
+    return found
 
 
 def check_content(connection: Connection, main: Main) -> str | None:

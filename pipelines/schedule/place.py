@@ -9,7 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-LABEL = "local.quanttouchstone.schedule"
+from app.db.updates import LABEL as LABEL
+from app.db.updates import Paths
 
 
 class ScheduleError(Exception):
@@ -55,7 +56,12 @@ class Place:
 
     @property
     def plist(self) -> Path:
-        return self.agents / f"{LABEL}.plist"
+        return self.updates.plist
+
+    @property
+    def updates(self) -> Paths:
+        """What the API and the timer say to each other."""
+        return Paths(self.root, self.agents)
 
     @contextmanager
     def lock(self) -> Iterator[bool]:

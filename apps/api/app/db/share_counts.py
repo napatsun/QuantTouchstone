@@ -95,6 +95,51 @@ def waiting(connection: Connection) -> list[Any]:
     return list(connection.execute(text(f"{NEWEST} AND {WAITS} ORDER BY i.symbol"), WAITS_VALUES))
 
 
+@dataclass(frozen=True)
+class Unused:
+    """Decisions of the owner that no number uses yet."""
+
+    count: int
+    is_new: bool
+    """One of them was made after the last time that the reports were read, also in part. If not,
+    to read them again right away would change nothing that the last time could not."""
+
+
+LAST_READ = """
+    SELECT max(started_at) FILTER (WHERE status = 'succeeded') AS complete, max(started_at) AS any
+    FROM ingest_runs WHERE job = 'sec' AND provider = 'sec_edgar' AND NOT is_demo
+      AND status IN ('succeeded', 'partial')
+"""
+
+
+def unused(connection: Connection, today: date) -> Unused:
+    """Only of members of today: nobody reads the reports of the others again.
+
+    An approval is used when its count does not wait any more. What is taken back is used after the
+    next complete read, or before that when the stored report has no number left to take away.
+    """
+    ids, decisions = _members(connection, today), read(connection)
+    read_at = connection.execute(text(LAST_READ)).one()
+    used_next = (
+        _approval_of(decisions, row.symbol, row.accession, row.note["cover"])
+        for row in waiting(connection)
+        if row.id in ids
+    )
+    times = [one.decided_at for one in used_next if one]
+    newest = {(one.symbol, one.accession): (what, one) for what, one in decisions.history}
+    back = [one for what, one in newest.values() if what == REVOKED and one.decided_by == OWNER]
+    members = set(ids.values())
+    rows = connection.execute(text(NEWEST), WAITS_VALUES).all() if back else []
+    empty = {row.symbol for row in rows if row.note and row.note.get("empty") in HELD}
+    times += [
+        one.decided_at
+        for one in back
+        if one.symbol in members - empty
+        and (read_at.complete is None or one.decided_at > read_at.complete)
+    ]
+    return Unused(len(times), any(read_at.any is None or at > read_at.any for at in times))
+
+
 def fits(use: float, cover: float) -> bool:
     return 0 < use <= cover
 

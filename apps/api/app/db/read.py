@@ -15,8 +15,9 @@ from uuid import UUID
 
 from sqlalchemy import Connection, text
 
+from app.db import updates
 from app.db.rights import FORBIDDEN_FAMILIES, RULES, is_hosted
-from app.db.share_counts import Pending, pending
+from app.db.share_counts import Pending, pending, unused
 from app.db.trials import DatabaseLedger
 
 type Row = dict[str, Any]
@@ -162,6 +163,27 @@ class Reader:
         if self.is_demo:
             raise ValueError("the demo has no share counts that wait")
         return pending(self._connection, today)
+
+    def identity(self) -> tuple[str, str]:
+        """Which database this is, as the timer knows it."""
+        self._only_owner()
+        return updates.identity(self._connection)
+
+    def is_ingesting(self) -> bool:
+        self._only_owner()
+        return updates.is_ingesting(self._connection)
+
+    def report_seconds(self) -> float | None:
+        self._only_owner()
+        return updates.report_seconds(self._connection)
+
+    def unused_decisions(self, today: date) -> int:
+        self._only_owner()
+        return unused(self._connection, today).count
+
+    def _only_owner(self) -> None:
+        if self.is_demo:
+            raise ValueError("the demo knows nothing about the timer")
 
     def database_bytes(self) -> int | None:
         """Only for the owner."""
