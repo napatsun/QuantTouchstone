@@ -569,7 +569,7 @@ def _trial(name: str, work: Callable[[str], bool]) -> int:
 
 
 def rates(connection: Connection) -> int:
-    return _step("rates", lambda: ingest_rates(connection, make_get(), _today()))
+    return _step("rates", lambda: ingest_rates(connection, make_get(), _now()))
 
 
 def ecb(connection: Connection) -> int:

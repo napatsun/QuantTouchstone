@@ -1,7 +1,8 @@
 """UST13W and USDTHB from public offices (spec 03, section 3.2)."""
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
+from app.db.days import last_treasury_day
 from app.db.write import merge, stage, upsert
 from sqlalchemy import Connection, text
 
@@ -12,8 +13,12 @@ from pipelines.providers._http import Get, SourceError
 OVERLAP = timedelta(days=7)
 
 
-def ingest_rates(connection: Connection, get: Get, today: date) -> Run:
-    """All years on the first run, then the years since a week before the last day."""
+def ingest_rates(connection: Connection, get: Get, now: datetime) -> Run:
+    """All years on the first run, then the years since a week before the last day.
+
+    The file of a new year is asked for from its first day in UTC, but it may come later.
+    """
+    newest = now.astimezone(UTC).year
     with recorded(connection, "rates", us_treasury.NAME) as run:
         last = connection.execute(
             text("SELECT max(date) FROM rates_daily WHERE series = :series"),
@@ -21,10 +26,12 @@ def ingest_rates(connection: Connection, get: Get, today: date) -> Run:
         ).scalar_one()
         first = (last - OVERLAP).year if last else us_treasury.FIRST_YEAR
         found: dict[date, float] = {}
-        for year in range(first, today.year + 1):  # the oldest first: the next run goes on
+        for year in range(first, newest + 1):  # the oldest first: the next run goes on
             try:
                 found |= us_treasury.read_year(get, year)
             except SourceError as error:
+                if error.status == 404 and year == newest and _may_be_missing(year, found, now):
+                    break
                 run.status = PARTIAL if found else FAILED
                 run.error = f"{year}: {error}"
                 break
@@ -36,6 +43,11 @@ def ingest_rates(connection: Connection, get: Get, today: date) -> Run:
         if not found and not run.error:
             run.status, run.error = FAILED, "the source has no days"
     return run
+
+
+def _may_be_missing(year: int, found: dict[date, float], now: datetime) -> bool:
+    """No day of this year is expected yet, and this run has read days of the year before."""
+    return last_treasury_day(now).year < year and any(day.year == year - 1 for day in found)
 
 
 def ingest_fx(connection: Connection, get: Get, source: str) -> Run:

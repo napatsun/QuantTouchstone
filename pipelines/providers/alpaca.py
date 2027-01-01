@@ -246,8 +246,9 @@ class Alpaca:
             if response.status_code != 429 or wait is None:
                 break
             self.sleep(wait)
-        text = f"status {response.status_code}"
-        raise StoppedError(text) if response.status_code in (401, 403, 429) else SourceError(text)
+        status = response.status_code
+        kind = StoppedError if status in (401, 403, 429) else SourceError
+        raise kind(f"status {status}", status)
 
 
 class _expected:

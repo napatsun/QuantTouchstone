@@ -159,12 +159,12 @@ def test_rates_start_with_all_years_and_go_on_from_the_last_day(database: Engine
         return treasury((f"{year}-01-03", "4.2"), (f"{year}-12-20", "4.0"))
 
     with one_at_a_time(database) as connection:
-        run = ingest_rates(connection, get, TODAY)
+        run = ingest_rates(connection, get, NOW)
         assert (run.status, run.received, run.data_through) == ("succeeded", 50, date(2026, 12, 20))
         assert asked == [str(year) for year in range(2002, 2027)]
         asked.clear()
         before = query(database, "SELECT * FROM rates_daily ORDER BY date")
-        ingest_rates(connection, get, TODAY)
+        ingest_rates(connection, get, NOW)
     assert asked == ["2026"]
     assert query(database, "SELECT * FROM rates_daily ORDER BY date") == before
     assert set(scalars(database, "SELECT series || ' ' || source FROM rates_daily")) == {
@@ -179,9 +179,9 @@ def test_rates_that_stop_halfway_are_partial_and_go_on(database: Engine) -> None
         return treasury((f"{url[-4:]}-06-01", "1"))
 
     with one_at_a_time(database) as connection:
-        run = ingest_rates(connection, get, TODAY)
+        run = ingest_rates(connection, get, NOW)
         assert (run.status, run.received, run.error) == ("partial", 8, "2010: status 429")
-        ingest_rates(connection, lambda u: treasury((f"{u[-4:]}-06-01", "1")), TODAY)
+        ingest_rates(connection, lambda u: treasury((f"{u[-4:]}-06-01", "1")), NOW)
     assert scalars(database, "SELECT count(*) FROM rates_daily") == [25]
     assert [run[2] for run in runs(database)] == ["partial", "succeeded"]
 
@@ -212,10 +212,10 @@ def test_a_source_that_fails_keeps_the_old_days(database: Engine) -> None:
 
     with one_at_a_time(database) as connection:
         ingest_fx(connection, lambda _: ecb(("2026-01-05", "1", "32")), usdthb.ECB)
-        ingest_rates(connection, lambda _: treasury(("2026-01-05", "4")), TODAY)
+        ingest_rates(connection, lambda _: treasury(("2026-01-05", "4")), NOW)
         with pytest.raises(SourceError):
             ingest_fx(connection, broken, usdthb.ECB)
-        assert ingest_rates(connection, broken, TODAY).status == "failed"
+        assert ingest_rates(connection, broken, NOW).status == "failed"
     assert scalars(database, "SELECT rate FROM fx_daily") == [32]
     assert scalars(database, "SELECT value FROM rates_daily") == [0.04]
     assert [run[2] for run in runs(database)] == ["succeeded", "succeeded", "failed", "failed"]
