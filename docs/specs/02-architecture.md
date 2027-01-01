@@ -184,7 +184,7 @@ quanttouchstone/
 | Hosted (เฟส D) | Neon | จำลองและแหล่งราชการเท่านั้น ทุกบทบาทรวม owner |
 
 คำสั่งเดียวเริ่มระบบ local: `make dev` ทำตามลำดับ
-1. สร้าง `.env` ถ้ายังไม่มี (ข้อ 9) และหยุดถ้า `DATABASE_URL` ไม่ได้ชี้มาที่เครื่องนี้ (`127.0.0.1`, `localhost` หรือ `::1`) เพราะขั้น 3 และ 4 เขียนฐานข้อมูล ข้อความต้องไม่พิมพ์ URL
+1. สร้าง `.env` ถ้ายังไม่มี (ข้อ 9) และหยุดถ้า `DATABASE_URL` ไม่ได้ชี้มาที่เครื่องนี้ (`127.0.0.1`, `localhost` หรือ `::1`) เพราะขั้น 3 และ 4 เขียนฐานข้อมูล ข้อความต้องไม่พิมพ์ URL หยุดด้วยถ้ามี key ของ Alpaca หรือ Finnhub นอก `local` (ข้อ 9)
 2. เริ่ม Postgres และรอจนพร้อม
 3. รัน migration
 4. รัน `qts demo build --seed 42 --if-needed` ข้ามเฉพาะเมื่อเดโมในฐานข้อมูลครบและสร้างด้วยโค้ดกับ seed ชุดปัจจุบัน (03 ข้อ 10)
@@ -194,33 +194,41 @@ quanttouchstone/
 
 ## 9. ตัวแปรสภาพแวดล้อม
 
-| ชื่อ | ใช้ที่ | ความหมาย |
-|---|---|---|
-| `RUN_MODE` | web, api | `local` หรือ `hosted` |
-| `DATABASE_URL` | api, actions | Postgres ใช้รูปแบบ `postgresql+psycopg://` |
-| `API_JWT_SECRET` | web, api | สุ่มอย่างน้อย 32 ไบต์ |
-| `AUTH_SECRET`, `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET` | web | Auth.js วิธีสร้างสองตัวหลังอยู่ใน README |
-| `OWNER_GITHUB_ID` | web, api | เลข ID ไม่ใช่ชื่อผู้ใช้ ว่างได้และไม่มีใครเป็น owner ถ้ามีค่าแต่ไม่ใช่ตัวเลข ASCII ล้วน เว็บและ API ไม่เริ่ม ข้อความบอกแค่ชื่อตัวแปร |
-| `WEB_ORIGIN` | web, api | ที่อยู่ของเว็บ ไม่มี path และไม่มี `/` ท้าย **api:** CORS อนุญาตที่อยู่นี้ที่เดียว (GET, POST, PUT, DELETE) ว่างแล้วไม่อนุญาตใคร มี `*` แล้ว API ไม่เริ่ม **web:** ที่อยู่ที่ GitHub ส่งกลับมา ใน `local` ว่างแล้วล็อกอินไม่ได้แต่เดโมใช้ได้ ใน `hosted` ต้องเป็น `https` ผิดรูปแบบแล้วเว็บไม่เริ่ม |
-| `NEXT_PUBLIC_API_URL` | web | ที่อยู่ API |
-| `ALPACA_API_KEY_ID`, `ALPACA_API_SECRET_KEY` | api, CLI เฉพาะ `local` | ราคาและปันผล ใช้ key ของบัญชี paper อ่านข้อมูลอย่างเดียว |
-| `FINNHUB_API_KEY` | api, CLI เฉพาะ `local` | quote, ข่าว และวันประกาศงบของหุ้นสหรัฐ |
-| `SEC_CONTACT_EMAIL` | CLI, actions | SEC ขออีเมลติดต่อใน User-Agent ส่งให้ `sec.gov` เท่านั้น ห้ามพิมพ์ใน log ว่างแล้วข้ามการดึงงบ |
-| `RESEND_API_KEY`, `ALERT_EMAIL_TO` | api, CLI | อีเมล ผู้รับมีได้ที่อยู่เดียว |
-| `ALERT_EMAIL_DETAIL` | api, CLI | `count` (เริ่มต้น) ส่งแค่จำนวน หรือ `full` ส่งรายละเอียดของแจ้งเตือนจาก Alpaca ค่าว่างหรือไม่รู้จักถือเป็น `count` (10 ข้อ 4) |
-| `DISCORD_WEBHOOK_URL` | api, CLI, actions | Discord ไม่มีข้อมูลหุ้นจริง |
-| `SETSMART_API_KEY` | CLI | พัก ว่างไว้ |
-| `RF_THB_ANNUAL` | api, CLI, actions | อัตราปลอดความเสี่ยงของ THB ต่อปีที่เจ้าของกรอกเอง เช่น `0.015` อยู่ระหว่าง −0.05 ถึง 0.25 ไม่เช่นนั้น API ไม่เริ่ม ว่างได้ ไม่มีค่าตั้งต้น (06 ข้อ 3) |
-| `LLM_PROVIDER` | api, CLI | `gemini`, `openrouter` หรือ `custom` (08 ข้อ 2) |
-| `LLM_BASE_URL`, `LLM_MODEL` | api, CLI | ว่างแล้วใช้ค่าสำเร็จรูปของ `LLM_PROVIDER` ที่อยู่ต้องเป็น `https` |
-| `LLM_API_KEY` | api, CLI | key ของเจ้าของ ห้ามขึ้นต้นด้วย `NEXT_PUBLIC_` และห้ามใส่ใน Vercel |
-| `AI_ENABLED`, `AI_VISITOR_ENABLED` | api, CLI | สวิตช์ปิด AI ทั้งหมด / เฉพาะผู้เยี่ยมชม ตัวหลังเริ่มต้นเป็น `false` และมีเงื่อนไขก่อนเปิด (08 ข้อ 4) |
-| `AI_REAL_DATA_ENABLED` | api, CLI | สวิตช์หลักให้ AI อ่านข้อมูลจริงจากแหล่งใน allowlist เริ่มต้น `false` ค่าว่างหรือค่าที่ไม่รู้จักถือเป็น `false` ไม่ทำให้ส่งข้อมูล Alpaca หรือ Finnhub ได้ (08 ข้อ 5) |
-| `VISITOR_TICKET_SECRET` | web, api | ลงลายเซ็นใบผ่านผู้เยี่ยมชม คนละค่ากับ `API_JWT_SECRET` |
-| `VISITOR_HASH_SECRET` | web | ใช้แปลง IP เป็นรหัส |
-| `BACKUP_PASSPHRASE` | CLI เฉพาะ `local` | เข้ารหัสไฟล์สำรอง |
+"ใช้แล้วตอนนี้" คือโค้ดอ่านจริงแล้ว ส่วน "จะใช้เมื่อทำงานนั้น" คือแผน เลขในวงเล็บเป็นงานใน 13 โค้ดที่เริ่มอ่านตัวแปรต้องย้ายชื่อมาคอลัมน์แรกใน PR เดียวกัน
+
+| ชื่อ | ใช้แล้วตอนนี้ | จะใช้เมื่อทำงานนั้น | ความหมาย |
+|---|---|---|---|
+| `RUN_MODE` | web, api, CLI | – | `local` หรือ `hosted` |
+| `DATABASE_URL` | api, CLI | actions: งานตามเวลา (D.2) | Postgres ใช้รูปแบบ `postgresql+psycopg://` |
+| `API_JWT_SECRET` | web, api | – | สุ่มอย่างน้อย 32 ไบต์ |
+| `AUTH_SECRET`, `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET` | web | – | Auth.js วิธีสร้างสองตัวหลังอยู่ใน README |
+| `OWNER_GITHUB_ID` | web, api | – | เลข ID ไม่ใช่ชื่อผู้ใช้ ว่างได้และไม่มีใครเป็น owner ถ้ามีค่าแต่ไม่ใช่ตัวเลข ASCII ล้วน เว็บและ API ไม่เริ่ม ข้อความบอกแค่ชื่อตัวแปร |
+| `WEB_ORIGIN` | web, api | – | ที่อยู่ของเว็บ ไม่มี path และไม่มี `/` ท้าย **api:** CORS อนุญาตที่อยู่นี้ที่เดียว (GET, POST, PUT, DELETE) ว่างแล้วไม่อนุญาตใคร มี `*` แล้ว API ไม่เริ่ม **web:** ที่อยู่ที่ GitHub ส่งกลับมา ใน `local` ว่างแล้วล็อกอินไม่ได้แต่เดโมใช้ได้ ใน `hosted` ต้องเป็น `https` ผิดรูปแบบแล้วเว็บไม่เริ่ม |
+| `NEXT_PUBLIC_API_URL` | web | – | ที่อยู่ API |
+| `ALPACA_API_KEY_ID`, `ALPACA_API_SECRET_KEY` | CLI เฉพาะ `local` | api เฉพาะ `local`: เผื่อไว้ ยังไม่ได้กำหนดงาน | ราคาและปันผล ใช้ key ของบัญชี paper อ่านข้อมูลอย่างเดียว |
+| `FINNHUB_API_KEY` | – | api, CLI เฉพาะ `local`: ปฏิทินงบ (3.2), ราคาสด (3.4) และข่าว (4.5) | quote, ข่าว และวันประกาศงบของหุ้นสหรัฐ |
+| `SEC_CONTACT_EMAIL` | CLI | actions: งานตามเวลา (D.2) | SEC ขออีเมลติดต่อใน User-Agent ส่งให้ `sec.gov` เท่านั้น ห้ามพิมพ์ใน log ว่างแล้วข้ามการดึงงบ |
+| `RESEND_API_KEY`, `ALERT_EMAIL_TO` | – | api, CLI: แจ้งเตือน (3.5) | อีเมล ผู้รับมีได้ที่อยู่เดียว |
+| `ALERT_EMAIL_DETAIL` | – | api, CLI: แจ้งเตือน (3.5) | `count` (เริ่มต้น) ส่งแค่จำนวน หรือ `full` ส่งรายละเอียดของแจ้งเตือนจาก Alpaca ค่าว่างหรือไม่รู้จักถือเป็น `count` (10 ข้อ 4) |
+| `DISCORD_WEBHOOK_URL` | – | api, CLI: แจ้งเตือน (3.5) และ actions: งานตามเวลา (D.2) | Discord ไม่มีข้อมูลหุ้นจริง |
+| `SETSMART_API_KEY` | – | CLI: SET50 (เฟส 5) | พัก ว่างไว้ |
+| `RF_THB_ANNUAL` | api, CLI | actions: งานตามเวลา (D.2) | อัตราปลอดความเสี่ยงของ THB ต่อปีที่เจ้าของกรอกเอง เช่น `0.015` อยู่ระหว่าง −0.05 ถึง 0.25 ไม่เช่นนั้น API ไม่เริ่ม ว่างได้ ไม่มีค่าตั้งต้น (06 ข้อ 3) |
+| `LLM_PROVIDER` | – | api, CLI: AI (4.1) | `gemini`, `openrouter` หรือ `custom` (08 ข้อ 2) |
+| `LLM_BASE_URL`, `LLM_MODEL` | – | api, CLI: AI (4.1) | ว่างแล้วใช้ค่าสำเร็จรูปของ `LLM_PROVIDER` ที่อยู่ต้องเป็น `https` |
+| `LLM_API_KEY` | – | api, CLI: AI (4.1) | key ของเจ้าของ ห้ามขึ้นต้นด้วย `NEXT_PUBLIC_` และห้ามใส่ใน Vercel |
+| `AI_ENABLED`, `AI_VISITOR_ENABLED` | – | api, CLI: AI (4.1) และผู้เยี่ยมชม (D.5) | สวิตช์ปิด AI ทั้งหมด / เฉพาะผู้เยี่ยมชม ตัวหลังเริ่มต้นเป็น `false` และมีเงื่อนไขก่อนเปิด (08 ข้อ 4) |
+| `AI_REAL_DATA_ENABLED` | – | api, CLI: AI (4.0–4.2) | สวิตช์หลักให้ AI อ่านข้อมูลจริงจากแหล่งใน allowlist เริ่มต้น `false` ค่าว่างหรือค่าที่ไม่รู้จักถือเป็น `false` ไม่ทำให้ส่งข้อมูล Alpaca หรือ Finnhub ได้ (08 ข้อ 5) |
+| `VISITOR_TICKET_SECRET` | web, api | web, api: ออกและตรวจใบผ่าน (D.3) | ลงลายเซ็นใบผ่านผู้เยี่ยมชม คนละค่ากับ `API_JWT_SECRET` ตอนนี้ตรวจแค่ความยาวตอนเริ่มใน `hosted` |
+| `VISITOR_HASH_SECRET` | web | web: นับโควตารายวัน (D.3) | ใช้แปลง IP เป็นรหัส ตอนนี้ตรวจแค่ความยาวตอนเริ่มใน `hosted` |
+| `BACKUP_PASSPHRASE` | – | CLI เฉพาะ `local`: `qts backup` (10 ข้อ 8) | เข้ารหัสไฟล์สำรอง |
 
 ตอนรันบนเครื่องเก็บใน `.env` ที่ `.gitignore` กันไว้ และมี `.env.example` ที่ไม่มีค่าจริง
+
+**`make dev` ส่งให้แต่ละ process เท่าที่ใช้**
+- API, migration และ `qts demo build` ได้เฉพาะตัวแปรที่มี `api` ใน "ใช้แล้วตอนนี้" ส่วนเว็บได้เฉพาะที่มี `web` ตัวแปรเหล่านี้มาจาก `.env` เท่านั้น
+- จาก shell ส่งให้แค่ที่โปรแกรมต้องใช้เพื่อทำงาน: `PATH`, `HOME`, `USER`, `TMPDIR`, `TERM`, `LANG`, `LC_ALL` และ `LC_CTYPE` จึงไม่มี key ที่ export ไว้ และไม่มีตัวแปรที่ library อ่านเอง เช่น `PGHOSTADDR` ส่วนคำสั่ง docker ได้ shell ทั้งหมด เพราะอาจต้องใช้ `DOCKER_HOST` หรือ `DOCKER_CONTEXT`
+- ตัวแปรของ API ที่มีใน shell แต่ไม่มีหรือว่างใน `.env`: เตือนหนึ่งบรรทัดว่าไม่ถูกใช้และให้ย้ายไป `.env` บอกแค่ชื่อ
+- รายชื่ออยู่ใน `API_VARIABLES` และ `WEB_VARIABLES` ของ `scripts/dev.py` เทสต์ล้มเมื่อไม่ตรงกับตารางนี้ หรือเมื่อโค้ดของ API อ่านตัวแปรที่ไม่อยู่ในรายชื่อ
 
 **secret ตอนรันครั้งแรก**
 - `make dev` สร้าง `.env` จาก `.env.example` ถ้ายังไม่มี แล้วสุ่มค่าอย่างน้อย 32 ไบต์ใส่ `API_JWT_SECRET` และ `AUTH_SECRET` ที่ว่างอยู่ ห้ามเขียนทับค่าที่มีแล้ว และห้ามพิมพ์ค่าออกจอ
@@ -231,6 +239,8 @@ quanttouchstone/
 - รหัสผ่าน Postgres ใน Docker เป็นค่าสำหรับพัฒนาได้ เพราะ port ผูกกับ `127.0.0.1`
 
 **กันข้อมูลจริงขึ้น `hosted`:** ถ้า `RUN_MODE=hosted` แล้วพบ `ALPACA_*` หรือ `FINNHUB_API_KEY` ให้ API, เว็บ, `qts` ทุกคำสั่ง และงานบน Actions ไม่เริ่ม ตรวจแค่ว่ามีค่าไหม ข้อความบอกชื่อตัวแปรและห้ามพิมพ์ค่า `qts` ใช้กฎนี้กับทุก `RUN_MODE` ที่ไม่ใช่ `local` และห้ามใส่ key ของสองเจ้านี้ใน secret ของ Render, Vercel หรือ Actions
+
+API และเว็บที่เริ่มด้วย `make dev` ไม่เห็น key จึงตรวจเองไม่ได้ `make dev` ตรวจแทนก่อนกรอง ทั้งใน `.env` และ shell ด้วยกฎเดียวกับ `qts` และหยุดก่อนเริ่ม Postgres ชื่อที่ค่าว่างไม่นับว่ามี key ถ้า `RUN_MODE` ใน shell ไม่ใช่ `local` แต่ใน `.env` ไม่มีหรือว่าง ก็หยุดเช่นกัน ไม่เช่นนั้นจะเปิดเป็น `local` โดยไม่มีใครรู้
 
 `data/private/` ต้องอยู่ใน `.gitignore` ก่อนเขียนไฟล์แรก และคำสั่งที่เขียนลงโฟลเดอร์นี้ต้องตรวจด้วย `git check-ignore` ถ้าไม่ถูกกันให้หยุด
 
