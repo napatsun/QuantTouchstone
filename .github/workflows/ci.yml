@@ -37,9 +37,14 @@ jobs:
           cache: pnpm
       - run: make lint
 
+  # The Python tests in groups: see scripts/ci_tests.py. A new folder of tests needs a group there.
   test:
+    strategy:
+      fail-fast: false # show the failures of every group
+      matrix:
+        group: [api-1, api-2, api-3, core, pipelines-1, pipelines-2]
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:19.0 # the same as compose.yaml, checked below
@@ -65,11 +70,51 @@ jobs:
           echo "compose.yaml: $expected, this job: $actual"
           test "$expected" = "$actual"
       - *setup-uv
-      - *setup-pnpm
-      - *setup-node
-      - run: make test
+      - &install-python
+        run: uv sync --locked --all-packages
+      - run: uv run --no-sync python scripts/ci_tests.py run ${{ matrix.group }}
         env:
           TEST_DATABASE_URL: postgresql+psycopg://quanttouchstone:quanttouchstone@127.0.0.1:5432/quanttouchstone_test
+      # Hidden files are never uploaded, so the coverage file has a name without a dot.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tests-${{ matrix.group }}
+          path: test-results/tests-${{ matrix.group }}/
+          if-no-files-found: error
+          overwrite: true # a second attempt replaces the files of the first
+          retention-days: 1
+
+  # Skipped when a group failed, and `ci-ok` does not accept that.
+  coverage:
+    needs: test
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *setup-uv
+      - *install-python
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: tests-*
+          path: test-results
+      - name: Every test ran once and no coverage is missing
+        run: uv run --no-sync python scripts/ci_tests.py check
+      - run: make coverage-limits
+
+  web:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *setup-uv
+      - *setup-pnpm
+      - *setup-node
+      - *install-python # one test compares the login of the web with the API
+      - run: pnpm install --frozen-lockfile
+      - name: pnpm --dir apps/web run test
+        run: |
+          pnpm --dir apps/web run test
+          printf '| Group | Time |\n|---|---|\n| web | %s s |\n' "$SECONDS" >> "$GITHUB_STEP_SUMMARY"
 
   build:
     runs-on: ubuntu-26.04
@@ -84,7 +129,7 @@ jobs:
   # The only check that the branch ruleset needs to require. List every other job in `needs`.
   ci-ok:
     name: ci-ok
-    needs: [lint, test, build]
+    needs: [lint, test, coverage, web, build]
     if: always() # without this the job is skipped after a failure, and GitHub accepts a skipped check
     runs-on: ubuntu-26.04
     timeout-minutes: 2
