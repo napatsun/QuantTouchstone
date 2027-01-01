@@ -628,6 +628,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/data-updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Update Now
+         * @description Start the timer of this Mac now. The answer says that it was asked, not that it is done.
+         *
+         *     A body is not read, so nothing that is sent can change what is started.
+         */
+        post: operations["update_now_api_v1_data_updates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/data-updates/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Latest Update
+         * @description If the owner can ask for an update, and how the last one went.
+         */
+        get: operations["get_latest_update_api_v1_data_updates_latest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -879,6 +921,8 @@ export interface components {
             /** Quality Flag */
             quality_flag: number;
         };
+        /** @enum {string} */
+        Blocked: "not_supported" | "timer_not_installed" | "other_database" | "timer_too_old" | "update_running";
         /** BootstrapRequest */
         BootstrapRequest: {
             /**
@@ -1319,6 +1363,16 @@ export interface components {
         /** Envelope[TradeCheck] */
         Envelope_TradeCheck_: {
             data: components["schemas"]["TradeCheck"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[UpdateAsked] */
+        Envelope_UpdateAsked_: {
+            data: components["schemas"]["UpdateAsked"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[UpdateStatus] */
+        Envelope_UpdateStatus_: {
+            data: components["schemas"]["UpdateStatus"];
             meta: components["schemas"]["Meta"];
         };
         /**
@@ -2718,6 +2772,84 @@ export interface components {
             name_en: string;
             /** Name Th */
             name_th: string;
+        };
+        /** Update */
+        Update: {
+            /** Id */
+            id: string;
+            /**
+             * State
+             * @description not_started: the timer did not take it in 2 minutes and will not do it
+             * @enum {string}
+             */
+            state: "requested" | "running" | "finished" | "not_started";
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /** Started At */
+            started_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Result
+             * @description complete: nothing was missing. not_published: every source was read, and some do not have the newest day yet. incomplete: a source failed, or a decision is not used
+             */
+            result: ("updated" | "complete" | "not_published" | "incomplete" | "busy" | "docker_off" | "other_database" | "other_version" | "failed") | null;
+            /**
+             * Reports
+             * @description The reports of the SEC. not_set_up: the timer has no contact email
+             */
+            reports: ("not_needed" | "read" | "partial" | "failed" | "too_soon" | "not_set_up") | null;
+            /**
+             * Unused Decisions
+             * @description After this update
+             */
+            unused_decisions: number | null;
+            /**
+             * Missing Sources
+             * @description Daily sources without the newest day
+             */
+            missing_sources: number | null;
+            /** Retry At */
+            retry_at: string | null;
+            /**
+             * Retry Reason
+             * @description not_published: no update before `retry_at`. The others are only about the reports: an update before it reads everything else
+             */
+            retry_reason: ("not_published" | "weekly_failed" | "sec_refused") | null;
+        };
+        /** UpdateAsked */
+        UpdateAsked: {
+            /** Id */
+            id: string;
+            /**
+             * Is New
+             * @description False: an earlier request still waits, and this is its id
+             */
+            is_new: boolean;
+        };
+        /** UpdateStatus */
+        UpdateStatus: {
+            /** @description Why an update cannot be started now */
+            blocked_by: components["schemas"]["Blocked"] | null;
+            /**
+             * Retry At
+             * @description Before this an update is refused
+             */
+            retry_at: string | null;
+            /**
+             * Unused Decisions
+             * @description Decisions about share counts that no number uses yet, of current members
+             */
+            unused_decisions: number | null;
+            /**
+             * Report Seconds
+             * @description How long the last complete read of the reports took. During an update no share count can be approved
+             */
+            report_seconds: number | null;
+            update: components["schemas"]["Update"] | null;
         };
         /**
          * Valuation
@@ -6297,6 +6429,187 @@ export interface operations {
             };
             /** @description CONFLICT */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description VALIDATION */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description DATABASE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    update_now_api_v1_data_updates_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A random UUID of the browser. Only counted, never logged. */
+                "x-demo-session"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_UpdateAsked_"];
+                };
+            };
+            /** @description BAD_REQUEST */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description OWNER_ONLY */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description VALIDATION */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description DATABASE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    get_latest_update_api_v1_data_updates_latest_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A random UUID of the browser. Only counted, never logged. */
+                "x-demo-session"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_UpdateStatus_"];
+                };
+            };
+            /** @description BAD_REQUEST */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description OWNER_ONLY */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

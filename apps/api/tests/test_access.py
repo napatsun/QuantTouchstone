@@ -114,6 +114,9 @@ HIDE = f"POST {V1}/families/{{family_id}}/hide"
 # ZQA does not wait, so the first is a conflict. More is in test_share_approvals.py.
 SHARES = {"symbol": "ZQA", "accession": "0-26-1"}
 FOR_THE_OWNER: dict[str, Body | None] = {
+    # No timer is installed for a test, so the first is a conflict. More is in test_updates.py.
+    f"POST {V1}/data-updates": None,
+    f"GET {V1}/data-updates/latest": None,
     HIDE: None,
     f"GET {V1}/share-approvals": None,
     f"POST {V1}/share-approvals": lambda ids: {**SHARES, "cover_shares": 2, "use_shares": 1},
