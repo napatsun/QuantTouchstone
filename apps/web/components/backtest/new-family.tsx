@@ -8,7 +8,7 @@ import type { Choice } from "../../lib/api/choice";
 import type { Problem } from "../../lib/api/problem";
 import { cache } from "../../lib/api/use-answer";
 import { type Family, MAX_EXTERNAL, toNumber } from "../../lib/backtest/form";
-import { asProblem } from "../../lib/backtest/job";
+import { asProblem } from "../../lib/api/jobs";
 import { useProblemText } from "../states";
 import { FIELD, Labelled, LINK, RUN, SMALL, TextField } from "./parts";
 

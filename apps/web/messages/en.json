@@ -133,9 +133,6 @@
       "lab": "This page will try a strategy on past data and check whether the result is skill or luck.",
       "portfolio": "This page will help with the weights and the risk of a portfolio.",
       "assistant": "This page will answer questions and show where each number comes from."
-    },
-    "pages": {
-      "monte_carlo": "This page will simulate the range of possible prices and the chance to reach a target."
     }
   },
   "not_found": {
@@ -1275,6 +1272,148 @@
         "band_about": "The luck band uses the daily results of this file without their mean, so it cannot show large losses that have not happened yet.",
         "answers": "Concentration, costs and drawdown"
       }
+    }
+  },
+  "simulation": {
+    "title": "Price simulation",
+    "lead": {
+      "plain": "Simulated from assumptions, not a forecast.",
+      "rounds": "Simulated {rounds, number} times from assumptions, not a forecast."
+    },
+    "fields": {
+      "target": "Target price",
+      "no_target": "None",
+      "horizon": "Days ahead",
+      "days": "{days, number} days",
+      "model": "Method",
+      "shape": "Show as",
+      "example": "An example, about 15% above the last close. Change or delete it.",
+      "add": "Enter a target to see the chance.",
+      "first": "Choose an asset first."
+    },
+    "issues": {
+      "number": "Enter a number.",
+      "positive": "It must be above 0.",
+      "same_as_the_price_now": "This is the last close already. Enter another price."
+    },
+    "models": {
+      "gbm": "GBM",
+      "bootstrap": "Past returns"
+    },
+    "shapes": {
+      "bands": "Bands",
+      "bands_about": "50% and 90% of the simulations",
+      "lines": "All lines",
+      "lines_about": "Each simulated line",
+      "table": "Table",
+      "table_about": "Numbers by day"
+    },
+    "start": "Choose an asset to start.",
+    "chance": {
+      "touch": "to touch {target} on at least one day",
+      "touch_brief": "to touch {target}",
+      "touch_short": "to touch {target} on the way",
+      "above": "to close above {target} on the last day",
+      "above_short": "Above {target} on the last day: {chance}",
+      "less": "Less than {value}",
+      "more": "More than {value}",
+      "never": "It never happened in {rounds, number} rounds.",
+      "always": "It happened in all {rounds, number} rounds.",
+      "none": "No target price yet"
+    },
+    "assumptions": {
+      "title": "Assumptions",
+      "rounds": "Rounds",
+      "mu": "Expected return",
+      "volatility": "Volatility",
+      "a_year": "{share} a year",
+      "measured": "Measured over",
+      "last_days": "The last {days, number} days",
+      "since": "Data since",
+      "start": "Start price",
+      "kurtosis": "Kurtosis",
+      "no_kurtosis": "The kurtosis cannot be calculated.",
+      "seed": "Seed"
+    },
+    "tails": {
+      "thin": "GBM uses a kurtosis of 3. The real one is lower, so there were fewer wild days than GBM expects.",
+      "alike": "The kurtosis is close to the 3 that GBM uses.",
+      "fat": "GBM uses a kurtosis of 3, so it slightly underestimates days with a big fall.",
+      "very_fat": "GBM uses a kurtosis of 3, so it underestimates days with a big fall.",
+      "unknown": "The kurtosis cannot be calculated, so nobody can say whether GBM underestimates days with a big fall.",
+      "bootstrap": "Short pieces of the real past are drawn at random, so a day can fall as hard as one did before, but not harder."
+    },
+    "chart": {
+      "about": "The past price of {symbol} and {days, number} simulated days",
+      "about_lines": "Simulated lines of {symbol}. Left and right change the day, up and down change the line.",
+      "high90": "Upper 90%",
+      "high50": "Upper 50%",
+      "median": "Median",
+      "low50": "Lower 50%",
+      "low90": "Lower 90%",
+      "low5": "Low 5%",
+      "high95": "High 95%",
+      "target": "Target {target}",
+      "target_above": "↑ Target {target}, above the chart",
+      "target_below": "↓ Target {target}, below the chart",
+      "ahead": "In {days, number} days",
+      "day": "Day {day, number}",
+      "close": "Close",
+      "range": "{low} to {high}",
+      "share50": "50% of them",
+      "share90": "90% of them",
+      "short": "50%",
+      "short90": "90% of the simulations",
+      "line": "Line {number, number}",
+      "end": "Last day",
+      "touched": "Touches the target",
+      "not_touched": "Does not touch it",
+      "axis": "On this axis, the same change in % always has the same height.",
+      "lines_target": "Colored lines touch {target}, grey ones do not. These are {count, number} of {rounds, number} lines. Point at one to read it.",
+      "lines_plain": "These are {count, number} of {rounds, number} lines. Point at one to read it. Enter a target to color the lines that touch it.",
+      "thinned": "The chart leaves out some days, so a colored line may not look as if it touches.",
+      "outside": "{count, plural, one {# line leaves} other {# lines leave}} the chart.",
+      "no_past": "Past prices are left out, because those on record do not match the start price of this result.",
+      "past_failed": "The past prices could not be loaded.",
+      "retry": "Try again"
+    },
+    "table": {
+      "day": "Day",
+      "caption": "Simulated prices by day",
+      "open": "See the table"
+    },
+    "which": {
+      "target": "{symbol}, target {target}, {days, number} days",
+      "plain": "{symbol}, no target, {days, number} days"
+    },
+    "work": {
+      "waiting": "Simulating",
+      "sending": "Sending the request",
+      "queued": "Waiting in the queue. It starts by itself.",
+      "running": "Simulating {percent}",
+      "resuming": "Opening the latest result",
+      "trouble": "The status is not known right now. This asks again by itself, and the job goes on.",
+      "old": "What you see is for {which}.",
+      "old_chart": "The chart is for {which}.",
+      "again": "Simulate again",
+      "again_in": "Simulate again in {seconds, number} s",
+      "rate_limited": "Too many simulations. Wait until the time is over, then simulate again.",
+      "unsure": "The request may not have arrived, so it was not sent again. You can simulate again. It does not count as a variant you tried.",
+      "interrupted": "The job was cut off because the server stopped.",
+      "cancelled": "This job was cancelled.",
+      "gone": "This result is not there any more. It may have expired.",
+      "purged": "This result was deleted together with its prices.",
+      "no_price": "This asset has no prices yet. Choose another.",
+      "failed": "The simulation failed: {text}",
+      "refused": "It was not simulated: {text}",
+      "too_short": "There are {days, number} days of data, and it takes at least {required, number}. Choose another asset.",
+      "no_rate": "An asset in {currency} needs a risk-free rate. Set RF_{currency}_ANNUAL in the .env file and restart the API.",
+      "newer": "This result uses data up to {from}. There is new data up to {to}."
+    },
+    "paths": {
+      "NOT_KEPT": "The lines of this result are not kept any more, because there are newer simulations. Simulate again to see them.",
+      "NOT_RECORDED": "This result is older than the recording of lines. Simulate again to see them.",
+      "PURGED": "The lines of this result were deleted together with its prices. Simulate again to see them."
     }
   }
 }

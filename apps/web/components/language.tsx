@@ -4,19 +4,30 @@ import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 
-import { chooseLanguage, LANGUAGES, type Language, moveToLanguage } from "../i18n/languages";
+import {
+  chooseLanguage,
+  LANGUAGES,
+  type Language,
+  moveToLanguage,
+  withoutLanguage,
+} from "../i18n/languages";
 import { willMove } from "../lib/check/history";
 import { work } from "../lib/check/store";
+import { keepsMemory } from "../lib/navigation";
 import { ChoiceMenu } from "./menu";
 
 /** Each language in its own words. */
 export const NAMES: Record<Language, string> = { th: "ไทย", en: "English" };
 
-/** A file on /check would be gone with a new page. Without one, a new page is the safe way. */
+/**
+ * A file on /check or the results of a simulation would be gone with a new page. Without them, a new
+ * page is the safe way.
+ */
 export function useChooseLanguage(): (language: Language) => void {
   const router = useRouter();
   return (language) => {
-    if (work.now().file === null) {
+    const isKept = keepsMemory(withoutLanguage(location.pathname));
+    if (work.now().file === null && !isKept) {
       chooseLanguage(language);
     } else {
       willMove();

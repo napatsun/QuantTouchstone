@@ -26,7 +26,8 @@ import {
   type Strategy,
   withAsset,
 } from "../../lib/backtest/form";
-import { createTracker, isBusy, runsKey, type Tracker, waitOf } from "../../lib/backtest/job";
+import { waitOf } from "../../lib/api/jobs";
+import { createTracker, isBusy, runsKey, type Tracker } from "../../lib/backtest/job";
 import { formatCount, formatDate, formatPlain } from "../../lib/format";
 import { Answer, Bone } from "../states";
 import { OwnerBadge } from "../strip";
