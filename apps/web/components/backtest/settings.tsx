@@ -17,7 +17,8 @@ import {
   type Strategy,
   toNumber,
 } from "../../lib/backtest/form";
-import { asProblem, refresh } from "../../lib/backtest/job";
+import { asProblem } from "../../lib/api/jobs";
+import { refresh } from "../../lib/backtest/job";
 import { formatDate, formatDateTime, formatPlain } from "../../lib/format";
 import { useProblemText } from "../states";
 import { HINT, LINK, SMALL, TextField, useIssueText } from "./parts";

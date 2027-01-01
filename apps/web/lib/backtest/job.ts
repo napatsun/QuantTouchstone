@@ -10,17 +10,15 @@
 import { session } from "../login/session";
 import { api, unwrap } from "../api/client";
 import type { Choice } from "../api/choice";
-import { Problem } from "../api/problem";
+import { AGAIN_MS, asProblem, type Finished, followJob, POLL_MS, wait, waitOf } from "../api/jobs";
+import type { Problem } from "../api/problem";
 import { cache } from "../api/use-answer";
 import { type Body, bodyOfRun, type Run } from "./form";
 
-/** The demo may ask 60 times a minute, and the rest of the page asks too. This is 20 at most. */
-export const POLL_MS = [1000, 2000, 3000];
-export const AGAIN_MS = 5000;
 /** After this long, an old job of somebody else does not keep the button closed any more. */
 export const UNSURE_MS = 10 * 60_000;
 
-type Ended = "succeeded" | "failed" | "interrupted" | "cancelled" | "gone";
+type Ended = Finished | "gone";
 /** What is going on, or what was the last thing to happen. */
 type Stage = {
   kind: "backtest" | "audit";
@@ -108,26 +106,6 @@ session.subscribe(() => {
   }
 });
 
-export const asProblem = (error: unknown): Problem =>
-  error instanceof Problem ? error : new Problem("answer", 500);
-
-/** How long the API says to wait. */
-export function waitOf({ code, details }: Problem): number | null {
-  const seconds = details.retry_after_seconds;
-  return code === "RATE_LIMITED" && typeof seconds === "number" ? seconds * 1000 : null;
-}
-
-const wait = (ms: number, signal: AbortSignal) =>
-  new Promise<void>((resolve) => {
-    const timer = setTimeout(done, ms);
-    function done() {
-      clearTimeout(timer);
-      signal.removeEventListener("abort", done);
-      resolve();
-    }
-    signal.addEventListener("abort", done);
-  });
-
 export const runsKey = (family: string) => ["runs", family] as const;
 
 /** After a run or a change of the family. The count of the preview is not true any more. */
@@ -191,44 +169,24 @@ export function createTracker(view: Choice, place = "backtest-job") {
 
   async function watch(stage: Stage, id: string): Promise<void> {
     const { signal } = stopping;
-    for (let turn = 0; !signal.aborted; turn++) {
-      let pause = POLL_MS[Math.min(turn, POLL_MS.length - 1)] ?? AGAIN_MS;
-      try {
-        const path = { job_id: id };
-        const { data } = await unwrap(api[view].GET("/api/v1/jobs/{job_id}", { params: { path }, signal }));
-        if (signal.aborted) {
-          return;
-        }
-        const { status, error_code, resource_id } = data;
-        if (status !== "queued" && status !== "running") {
-          await over(stage, { status, error_code, resource_id });
-          return;
-        }
+    const ended = await followJob(view, id, signal, {
+      onStatus(now) {
         if (job.state === "watching") {
-          show({
-            ...job,
-            status,
-            progress: data.progress,
-            trouble: null,
-          });
+          show({ ...job, ...now, trouble: null });
         }
-      } catch (error) {
-        const problem = asProblem(error);
-        if (signal.aborted || problem.status === 401) {
-          return; // the page itself says that the login is over
-        }
-        if (problem.status === 404) {
-          remember(key, null);
-          end(stage, "gone");
-          void refresh(view, stage.family);
-          return;
-        }
+      },
+      onTrouble(trouble) {
         if (job.state === "watching") {
-          show({ ...job, trouble: problem });
+          show({ ...job, trouble });
         }
-        pause = waitOf(problem) ?? AGAIN_MS;
-      }
-      await wait(pause, signal);
+      },
+    });
+    if (ended === "gone") {
+      remember(key, null);
+      end(stage, "gone");
+      void refresh(view, stage.family);
+    } else if (ended !== null) {
+      await over(stage, ended);
     }
   }
 

@@ -7,15 +7,12 @@ import { MessagePage } from "./message-page";
 
 type Props = { params: Promise<{ locale: string }> };
 
-/** Pages with a text of their own, because that of their group is about another page. */
-type OwnText = "monte_carlo";
-
 /** For a page that does not exist yet. The issue of the real page replaces the file that uses this. */
-export function soonPage(group: Exclude<GroupName, "tools">, page?: OwnText) {
+export function soonPage(group: Exclude<GroupName, "tools">) {
   async function generateMetadata({ params }: Props): Promise<Metadata> {
     const locale = (await params).locale as Language;
     const t = await getTranslations({ locale, namespace: "shell" });
-    return { title: page ? t(`pages.${page}`) : t(`groups.${group}`) };
+    return { title: t(`groups.${group}`) };
   }
 
   async function Page({ params }: Props) {
@@ -23,8 +20,8 @@ export function soonPage(group: Exclude<GroupName, "tools">, page?: OwnText) {
     const [t, name] = [await getTranslations("soon"), await getTranslations("shell")];
     return (
       <MessagePage
-        title={t("title", { name: page ? name(`pages.${page}`) : name(`groups.${group}`) })}
-        text={page ? t(`pages.${page}`) : t(`groups.${group}`)}
+        title={t("title", { name: name(`groups.${group}`) })}
+        text={t(`groups.${group}`)}
       />
     );
   }

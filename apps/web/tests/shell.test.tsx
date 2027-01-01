@@ -194,8 +194,12 @@ describe("the navigation", () => {
     at.path = "/th/lab/audit/7";
     show(<Tabs />);
     const links = screen.getAllByRole("link");
-    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/th/lab/backtest", "/th/lab/audit"]);
-    expect(links.map((link) => link.getAttribute("aria-current"))).toEqual([null, "page"]);
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/th/lab/backtest",
+      "/th/lab/audit",
+      "/th/lab/monte-carlo",
+    ]);
+    expect(links.map((link) => link.getAttribute("aria-current"))).toEqual([null, "page", null]);
   });
 
   it("brings the tab of the page into sight, and moves only the list", () => {
