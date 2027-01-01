@@ -15,7 +15,7 @@ import { ThemeMenu } from "./theme";
 const WIDTH = "mx-auto max-w-[1408px] px-6 tool:md:max-w-[1440px] tool:md:px-7";
 
 /** What is around every page (spec 09, section 4). */
-export function Shell({ children }: { children: ReactNode }) {
+export function Shell({ children, footer = FOOTER }: { children: ReactNode; footer?: typeof FOOTER }) {
   const t = useTranslations("shell");
   const language = useLocale();
   return (
@@ -57,11 +57,17 @@ export function Shell({ children }: { children: ReactNode }) {
         className={`${WIDTH} flex w-full flex-wrap justify-between gap-x-6 gap-y-1 py-6 text-sm text-muted tool:md:pt-6.5 tool:md:pb-5.5`}
       >
         <p>{t("disclaimer")}</p>
-        {readyPages(FOOTER).map(({ name, path }) => (
-          <Link key={name} href={inLanguage(language, path)} className="relative after:absolute after:-inset-x-3 after:-inset-y-3 hover:text-link">
-            {t(`pages.${name}`)}
-          </Link>
-        ))}
+        <nav aria-label={t("footer")} className="flex flex-wrap gap-x-6 gap-y-5">
+          {readyPages(footer).map(({ name, path }) => (
+            <Link
+              key={name}
+              href={inLanguage(language, path)}
+              className="relative whitespace-nowrap after:absolute after:-inset-x-3 after:-inset-y-3 hover:text-link"
+            >
+              {t(`pages.${name}`)}
+            </Link>
+          ))}
+        </nav>
       </footer>
       <MainMenu place="bottom" />
     </Frame>
