@@ -73,6 +73,13 @@ describe("the HTML of the server", () => {
     );
   });
 
+  it.each(CASES)("says once at its foot that it is no advice, and links to /privacy: $name", async ({ language, page }) => {
+    const sent = await html(language, page);
+    const foot = /<footer[\s\S]*<\/footer>/.exec(sent)?.[0] ?? "";
+    expect(foot.split(MESSAGES[language].shell.disclaimer)).toHaveLength(2);
+    expect(foot).toContain(`href="/${language}/privacy"`);
+  });
+
   it.each(CASES)("has the right frame and one headline: $name", async ({ language, page }) => {
     const sent = await html(language, page);
     const frames = [...sent.matchAll(/data-frame="(\w+)"/g)].map(([, frame]) => frame);
