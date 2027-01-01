@@ -18,6 +18,7 @@ import {
 } from "../../lib/status/approvals";
 import { SMALL } from "../backtest/parts";
 import { Answer, useProblemText } from "../states";
+import { Words } from "./texts";
 
 const SHAPE =
   "inline-flex min-h-12 items-center justify-center rounded-field px-5 font-bold max-md:grow max-md:basis-0 md:min-h-11.5 md:min-w-30 aria-disabled:cursor-not-allowed! aria-disabled:opacity-45";
@@ -145,7 +146,7 @@ export function Approvals() {
         })}
         {gone.map(([symbol, { said }]) => (
           <p key={symbol} className="border-l-3 border-warn py-0.5 pl-3 not-first:mt-3">
-            {saidText(said!, symbol)}
+            <Words>{saidText(said!, symbol)}</Words>
           </p>
         ))}
       </>
@@ -249,7 +250,11 @@ function Card(props: {
     );
   } else if (isApproved) {
     heading = t(item.approval!.decided_by === "owner" ? "approved.title" : "approved.by_system", { symbol });
-    body = <p className="text-muted">{t("approved.use", { use: formatExact(item.approval!.use_shares) })}</p>;
+    body = (
+      <p className="text-muted">
+        <Words>{t("approved.use", { use: formatExact(item.approval!.use_shares) })}</Words>
+      </p>
+    );
     buttons = (
       <button type="button" aria-disabled={isBusy} onClick={press(props.revoke)} className={OPEN}>
         {t(sending === "revoke" ? "approved.sending" : "approved.revoke")}
@@ -277,12 +282,12 @@ function Card(props: {
   return (
     <section className="border-line-soft py-2 not-last:mb-2 not-last:border-b not-last:pb-4">
       <h3 ref={title} tabIndex={-1} className="font-bold wrap-break-word outline-offset-4">
-        {heading}
+        <Words>{heading}</Words>
       </h3>
       {stage === "waiting" && <p className="text-sm text-muted wrap-break-word">{item.name}</p>}
       {said !== null && (said.kind !== "approved" && said.kind !== "revoked") && (
         <p className="my-2 border-l-3 border-warn py-0.5 pl-3">
-          {saidText(said, symbol)}
+          <Words>{saidText(said, symbol)}</Words>
           {said.kind === "other" && said.problem.requestId !== null && <RequestId id={said.problem.requestId} />}
         </p>
       )}
@@ -304,18 +309,22 @@ function First({ item }: { item: ShareCount }) {
   return (
     <>
       <div className="text-muted">
-        <p>{t("cover", { cover: formatExact(item.cover_shares) })}</p>
+        <p><Words>{t("cover", { cover: formatExact(item.cover_shares) })}</Words></p>
         {seenOf(item) !== null && use !== null && (
           <p>
-            {left === 0 || left === null
-              ? t("proposal_all")
-              : t("proposal", { left: formatExact(left), use: formatExact(use) })}
+            <Words>
+              {left === 0 || left === null
+                ? t("proposal_all")
+                : t("proposal", { left: formatExact(left), use: formatExact(use) })}
+            </Words>
           </p>
         )}
-        <p>{current === null ? t("now_empty") : t("now_last", { current: formatExact(current) })}</p>
-        {item.report_url === null && <p>{t("no_report")}</p>}
+        <p>
+          <Words>{current === null ? t("now_empty") : t("now_last", { current: formatExact(current) })}</Words>
+        </p>
+        {item.report_url === null && <p><Words>{t("no_report")}</Words></p>}
       </div>
-      {item.automatic_stopped && <p className="mt-2">{t("revoked", { symbol })}</p>}
+      {item.automatic_stopped && <p className="mt-2"><Words>{t("revoked", { symbol })}</Words></p>}
       {!item.can_approve && <Blocked item={item} />}
     </>
   );
@@ -339,10 +348,10 @@ function Blocked({ item }: { item: ShareCount }) {
   }
   return (
     <div className="mt-2">
-      <p>{t("text", { symbol })}</p>
+      <p><Words>{t("text", { symbol })}</Words></p>
       <ul className="list-disc pl-5">
         {item.blocked_by.map((code) => (
-          <li key={code}>{WHY.includes(code) ? t(code) : t("other", { code })}</li>
+          <li key={code}><Words>{WHY.includes(code) ? t(code) : t("other", { code })}</Words></li>
         ))}
       </ul>
       {command !== null && (
@@ -355,10 +364,19 @@ function Blocked({ item }: { item: ShareCount }) {
             aria-labelledby={id}
             className="my-1.5 rounded-field border border-line bg-surface p-2.5 text-sm whitespace-pre-wrap wrap-anywhere"
           >
-            {command}
+            {/* A new line starts at a space. Only a part that is wider than the box ends inside. */}
+            {command.split(/( +)/).map((part, at) =>
+              at % 2 === 1 ? (
+                part
+              ) : (
+                <span key={at} className="inline-block max-w-full">
+                  {part}
+                </span>
+              ),
+            )}
           </pre>
           {blanks.length > 0 && (
-            <p className="mb-2 text-sm text-muted">{t("fill", { blanks: blanks.join(", ") })}</p>
+            <p className="mb-2 text-sm text-muted"><Words>{t("fill", { blanks: blanks.join(", ") })}</Words></p>
           )}
           <button type="button" className={`${SMALL} max-md:min-h-11`} onClick={() => void copy(command)}>
             {t("copy")}
@@ -382,7 +400,7 @@ function Numbers({ seen }: { seen: Seen }) {
     <>
       <dl className="mt-1 max-w-[440px]">
         <div className={line}>
-          <dt>{t("cover", { date: formatDate(seen.cover_as_of, language) })}</dt>
+          <dt><Words>{t("cover", { date: formatDate(seen.cover_as_of, language) })}</Words></dt>
           <dd className="ml-auto font-figures">{formatExact(seen.cover_shares)}</dd>
         </div>
         <div className={line}>
@@ -394,14 +412,14 @@ function Numbers({ seen }: { seen: Seen }) {
           <dd className="ml-auto font-figures">{formatExact(seen.use_shares)}</dd>
         </div>
       </dl>
-      <p className="mt-2">{t("later")}</p>
+      <p className="mt-2"><Words>{t("later")}</Words></p>
       <div className="mt-2 text-sm text-muted">
         <p>{t("method")}</p>
         <p lang="en" className="text-text wrap-anywhere">
           {seen.method}
         </p>
         {seen.average_shares !== null && (
-          <p className="mt-1.5">{t("compared", { count: formatExact(seen.average_shares) })}</p>
+          <p className="mt-1.5"><Words>{t("compared", { count: formatExact(seen.average_shares) })}</Words></p>
         )}
       </div>
     </>

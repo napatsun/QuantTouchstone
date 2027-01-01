@@ -146,7 +146,13 @@ async function press(name: string | RegExp) {
 }
 const spoken = () => screen.getAllByRole("status")[0]!.textContent;
 const lost = () => Promise.reject(new Problem("unsure"));
-const row = (name: string) => screen.getAllByText(name).map((one) => one.closest("li")).find((one) => one !== null)!;
+const row = (name: string) => {
+  const found = screen.getAllByRole("listitem").find((one) => one.querySelector("span")?.textContent?.startsWith(`${name} `));
+  if (!found) {
+    throw new Error(`no row for ${name}`);
+  }
+  return found;
+};
 
 describe("how far the data goes", () => {
   it("shows every source with its day, and the newest fetch from outside", async () => {
@@ -282,6 +288,25 @@ describe("how far the data goes", () => {
     const links = () => within(screen.getByRole("region", { name: "ที่มาของข้อมูล" })).getAllByRole("link");
     expect(links()).toHaveLength(7); // six sources and the license of Wikipedia
     links().forEach((link) => expect(link.getAttribute("href")).toMatch(/^https:/));
+    const credits = () => within(screen.getByRole("region")).getAllByRole("listitem").map((one) => one.textContent);
+    expect(credits()).toEqual([
+      "ราคาจาก Alpaca (เปิดแท็บใหม่) ใช้ส่วนตัวเท่านั้น",
+      "ค่าเงินบาทคำนวณเองจากอัตราของ ECB (เปิดแท็บใหม่)",
+      "ค่าเงินบาทสำรองจาก Fed H.10 (เปิดแท็บใหม่)",
+      "อัตราปลอดความเสี่ยงจาก กระทรวงการคลังสหรัฐ (เปิดแท็บใหม่)",
+      "งบการเงินจาก SEC EDGAR (เปิดแท็บใหม่)",
+      "รายชื่อ S&P 500 จาก Wikipedia (เปิดแท็บใหม่) ใช้ภายใต้ CC BY-SA 4.0 (เปิดแท็บใหม่)",
+    ]);
+    cleanup();
+    await open("en");
+    expect(within(screen.getByRole("region")).getAllByRole("listitem").map((one) => one.textContent)).toEqual([
+      "Prices from Alpaca (opens a new tab), for private use only",
+      "Baht rate calculated by us from rates of the ECB (opens a new tab)",
+      "Backup baht rate from Fed H.10 (opens a new tab)",
+      "Risk-free rate from the US Treasury (opens a new tab)",
+      "Company reports from SEC EDGAR (opens a new tab)",
+      "S&P 500 list from Wikipedia (opens a new tab), used under CC BY-SA 4.0 (opens a new tab)",
+    ]);
     cleanup();
     cache.clear();
     api.data = status({}, { providers: HOSTED });
@@ -477,6 +502,7 @@ describe("share counts that wait", () => {
       expect(text()).toContain("แทน N, TEXT");
       await press("คัดลอกคำสั่ง");
       expect(copied).toEqual([command]);
+      expect(document.querySelector("pre")!.textContent).toBe(command);
       expect(text()).toContain("คัดลอกแล้ว");
     },
   );

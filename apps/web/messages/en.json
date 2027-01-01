@@ -1608,12 +1608,21 @@
     "credits": {
       "title": "Where the data comes from",
       "new_tab": "(opens a new tab)",
-      "alpaca": "Prices from <source>Alpaca</source>, for private use only",
-      "ecb": "Baht rate calculated by us from rates of the <source>ECB</source>",
-      "fed": "Backup baht rate from <source>Fed H.10</source>",
-      "us_treasury": "Risk-free rate from the <source>US Treasury</source>",
-      "sec_edgar": "Company reports from <source>SEC EDGAR</source>",
-      "wikipedia": "S&P 500 list from <source>Wikipedia</source>, used under <license>CC BY-SA 4.0</license>"
+      "alpaca": "Prices from {source}, for private use only",
+      "ecb": "Baht rate calculated by us from rates of the {source}",
+      "fed": "Backup baht rate from {source}",
+      "us_treasury": "Risk-free rate from the {source}",
+      "sec_edgar": "Company reports from {source}",
+      "wikipedia": "S&P 500 list from {source}, used under {license}",
+      "names": {
+        "alpaca": "Alpaca",
+        "ecb": "ECB",
+        "fed": "Fed H.10",
+        "us_treasury": "US Treasury",
+        "sec_edgar": "SEC EDGAR",
+        "wikipedia": "Wikipedia",
+        "license": "CC BY-SA 4.0"
+      }
     },
     "shares": {
       "waiting": "Waiting for you",

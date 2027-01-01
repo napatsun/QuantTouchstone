@@ -12,7 +12,7 @@ import { OwnerBadge } from "../strip";
 import { Approvals } from "./approvals";
 import { Credits, List, ROW } from "./list";
 import { Gaps, Notices } from "./notices";
-import { useSentence } from "./texts";
+import { useSentence, Words } from "./texts";
 
 /** How old the data is and what waits for the owner (spec 09, section 6). */
 export function Status() {
@@ -64,8 +64,10 @@ const Columns = ({ left, right }: { left: ReactNode; right: ReactNode }) => (
   </div>
 );
 
-const Sentence = ({ children }: { children: ReactNode }) => (
-  <p className="text-status font-bold text-pretty md:text-section md:leading-[1.4]">{children}</p>
+const Sentence = ({ children }: { children: string }) => (
+  <p className="text-status font-bold text-pretty md:text-section md:leading-[1.4]">
+    <Words>{children}</Words>
+  </p>
 );
 
 function Demo({ data }: { data: DataStatus }) {
@@ -81,11 +83,11 @@ function Demo({ data }: { data: DataStatus }) {
         left={
           <>
             <Sentence>{t(`demo.${known}`)}</Sentence>
-            <p className="mt-2 max-w-xl text-muted">{t("demo.about")}</p>
+            <p className="mt-2 max-w-xl text-muted"><Words>{t("demo.about")}</Words></p>
             {data.dividend_gaps.length > 0 && (
               <section className="mt-7">
-                <h2 className="text-base font-bold">{t("demo.gaps")}</h2>
-                <p className="text-muted">{t("demo.gaps_about")}</p>
+                <h2 className="text-base font-bold"><Words>{t("demo.gaps")}</Words></h2>
+                <p className="text-muted"><Words>{t("demo.gaps_about")}</Words></p>
                 <Gaps gaps={data.dividend_gaps} />
               </section>
             )}
@@ -128,9 +130,9 @@ function Mine({ data }: { data: DataStatus }) {
           <>
             <Sentence>{sentence(summary)}</Sentence>
             {isHosted && summary.tail?.kind !== "nothing_late" && (
-              <p className="mt-1 text-muted">{t("summary.no_prices")}</p>
+              <p className="mt-1 text-muted"><Words>{t("summary.no_prices")}</Words></p>
             )}
-            {problems > 0 && <p className="mt-1 text-muted">{t("summary.internal", { count: problems })}</p>}
+            {problems > 0 && <p className="mt-1 text-muted"><Words>{t("summary.internal", { count: problems })}</Words></p>}
             <Approvals />
             <Notices data={data} sorted={sorted} />
           </>

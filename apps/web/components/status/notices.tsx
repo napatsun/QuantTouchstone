@@ -21,7 +21,7 @@ import {
 } from "../../lib/status/sources";
 import { countsOf, type Tail } from "../../lib/status/summary";
 import { LINK } from "../backtest/parts";
-import { spaced, useRowTexts, useTailText } from "./texts";
+import { spaced, useRowTexts, useTailText, Words } from "./texts";
 
 const FIRST = 3;
 const ITEM = "border-b border-line-soft py-2.5 last:border-0";
@@ -43,7 +43,7 @@ function ErrorText({ children }: { children: string | null }) {
 
 const Item = (props: { title: string; children: ReactNode; error?: string | null }) => (
   <li className={ITEM}>
-    <h3 className="font-bold wrap-break-word">{props.title}</h3>
+    <h3 className="font-bold wrap-break-word"><Words>{props.title}</Words></h3>
     <div className="text-muted">{props.children}</div>
     <ErrorText>{props.error ?? null}</ErrorText>
   </li>
@@ -92,8 +92,8 @@ function SourceNotice({ row, now }: { row: Row; now: number }) {
   }
   return (
     <Item title={spaced(tailText(titleOf(row, now))).replace(/^./, (first) => first.toUpperCase())} error={source.error}>
-      {run !== null && <p>{spaced(run)}</p>}
-      <p>{isBad ? effect(row) : t("not_late")}</p>
+      {run !== null && <p><Words>{spaced(run)}</Words></p>}
+      <p><Words>{isBad ? effect(row) : t("not_late")}</Words></p>
     </Item>
   );
 }
@@ -104,11 +104,13 @@ function InternalNotice({ internal: { source, name } }: { internal: Internal }) 
   const kind = source.status === "failed" || source.status === "partial" ? source.status : "late";
   return (
     <Item title={t(kind, { name: t(`${name}.name`) })} error={source.error}>
-      <p>{t(`${name}.effect`)}</p>
+      <p><Words>{t(`${name}.effect`)}</Words></p>
       <p>
-        {source.succeeded_at === null
-          ? t("never_done")
-          : t("last", { date: formatDateTime(source.succeeded_at, language) })}
+        <Words>
+          {source.succeeded_at === null
+            ? t("never_done")
+            : t("last", { date: formatDateTime(source.succeeded_at, language) })}
+        </Words>
       </p>
     </Item>
   );
@@ -126,13 +128,17 @@ export function Gaps({ gaps }: { gaps: Gap[] }) {
       <ul>
         {(isAll ? gaps : gaps.slice(0, FIRST)).map((gap) => (
           <Item key={`${gap.instrument_id}/${gap.start}`} title={t("gap", { symbol: gap.symbol, count: gap.missing })}>
-            <p>{t("gap_about", { from: formatDate(gap.start, language), to: formatDate(gap.end, language) })}</p>
+            <p>
+              <Words>
+                {t("gap_about", { from: formatDate(gap.start, language), to: formatDate(gap.end, language) })}
+              </Words>
+            </p>
           </Item>
         ))}
       </ul>
       {gaps.length > FIRST && (
         <button type="button" aria-expanded={isAll} onClick={() => setAll(!isAll)} className={`${LINK} my-2.5`}>
-          {isAll ? t("gaps_less") : t("gaps_all", { count: gaps.length })}
+          <Words>{isAll ? t("gaps_less") : t("gaps_all", { count: gaps.length })}</Words>
         </button>
       )}
     </>
@@ -170,12 +176,12 @@ export function Notices({ data, sorted }: { data: DataStatus; sorted: Sorted }) 
         ))}
         {running.length > 0 && (
           <Item title={t("running_title", { names: running.reduce((first, second) => t("and", { first, second })) })}>
-            <p>{t("running")}</p>
+            <p><Words>{t("running")}</Words></p>
           </Item>
         )}
         {isBig && (
           <Item title={t("size", { limit: MAX_MB })}>
-            <p>{t("size_about", { size: formatCount(data.database_bytes! / MB) })}</p>
+            <p><Words>{t("size_about", { size: formatCount(data.database_bytes! / MB) })}</Words></p>
           </Item>
         )}
       </ul>

@@ -19,6 +19,7 @@ import {
   type Source,
 } from "../lib/status/sources";
 import { summarize } from "../lib/status/summary";
+import { wordParts } from "../lib/status/words";
 import english from "../messages/en.json";
 import thai from "../messages/th.json";
 import { HOSTED, NEVER, NOW, source, SOURCES, status } from "./status-data";
@@ -222,5 +223,38 @@ describe("the sources", () => {
     const limit = /^MAX_RATE_AGE = (\d+)/m.exec(readFileSync(`${import.meta.dirname}/${file}`, "utf8"))?.[1];
     expect(thai.status.rows.rates.effect).toContain(`${limit} วันทำการ`);
     expect(english.status.rows.rates.effect).toContain(`${limit} business days`);
+  });
+});
+
+describe("the end of a line", () => {
+  const all = (part: object): string[] =>
+    Object.values(part).flatMap((value) => (typeof value === "string" ? [value] : all(value as object)));
+  const held = (text: string, isNarrow = false) => wordParts(text, isNarrow).filter((_, at) => at % 2 === 1);
+
+  it("never changes a text", () => {
+    for (const text of [...all(thai.status), ...all(english.status)]) {
+      expect(wordParts(text).join("")).toBe(text);
+      expect(wordParts(text, true).join("")).toBe(text);
+    }
+  });
+
+  it("is never after a word that says no", () => {
+    for (const text of all(thai.status)) {
+      for (const part of wordParts(text).filter((_, at) => at % 2 === 0)) {
+        expect(part, text).not.toContain("ไม่");
+      }
+    }
+  });
+
+  it("is not inside of the name of a source, a date or an amount", () => {
+    const say = speaker("th");
+    expect(held(say(status({ [ECB]: late("2026-12-24") })))).toEqual(["ราคาหุ้น", "วันล่าสุด", "ค่าเงินบาท", "6 วัน"]);
+    expect(held(say(status({ [PRICES]: late("2026-12-24") })))).toEqual(["ราคาหุ้น", "6 วัน", "24 ธ.ค. 2026"]);
+    expect(held(thai.status.rows.ecb.effect)).toContain("ไม่ได้รับผล");
+    for (const name of ["ecb", "fed", "rates", "indicators", "sec", "btc", "prices"] as const) {
+      const { inline } = thai.status.rows[name];
+      expect(held(inline)).toEqual([inline]);
+    }
+    expect(held("ค่าเงินบาทสำรอง", true)).toEqual(["ค่าเงินบาท"]); // the column of the table is narrow
   });
 });

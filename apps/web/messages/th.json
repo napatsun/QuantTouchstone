@@ -1608,12 +1608,21 @@
     "credits": {
       "title": "ที่มาของข้อมูล",
       "new_tab": "(เปิดแท็บใหม่)",
-      "alpaca": "ราคาจาก <source>Alpaca</source> ใช้ส่วนตัวเท่านั้น",
-      "ecb": "ค่าเงินบาทคำนวณเองจากอัตราของ <source>ECB</source>",
-      "fed": "ค่าเงินบาทสำรองจาก <source>Fed H.10</source>",
-      "us_treasury": "อัตราปลอดความเสี่ยงจาก <source>กระทรวงการคลังสหรัฐ</source>",
-      "sec_edgar": "งบการเงินจาก <source>SEC EDGAR</source>",
-      "wikipedia": "รายชื่อ S&P 500 จาก <source>Wikipedia</source> ใช้ภายใต้ <license>CC BY-SA 4.0</license>"
+      "alpaca": "ราคาจาก {source} ใช้ส่วนตัวเท่านั้น",
+      "ecb": "ค่าเงินบาทคำนวณเองจากอัตราของ {source}",
+      "fed": "ค่าเงินบาทสำรองจาก {source}",
+      "us_treasury": "อัตราปลอดความเสี่ยงจาก {source}",
+      "sec_edgar": "งบการเงินจาก {source}",
+      "wikipedia": "รายชื่อ S&P 500 จาก {source} ใช้ภายใต้ {license}",
+      "names": {
+        "alpaca": "Alpaca",
+        "ecb": "ECB",
+        "fed": "Fed H.10",
+        "us_treasury": "กระทรวงการคลังสหรัฐ",
+        "sec_edgar": "SEC EDGAR",
+        "wikipedia": "Wikipedia",
+        "license": "CC BY-SA 4.0"
+      }
     },
     "shares": {
       "waiting": "รอคุณกด",

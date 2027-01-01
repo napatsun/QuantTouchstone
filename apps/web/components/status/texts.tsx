@@ -1,15 +1,29 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
+import { Fragment } from "react";
 
 import { formatCount, formatDate } from "../../lib/format";
 import type { Row, Source } from "../../lib/status/sources";
 import type { Head, Summary, Tail } from "../../lib/status/summary";
+import { wordParts } from "../../lib/status/words";
 
 /** Thai has no space between words, but it has one next to Latin letters and numbers. */
 export const spaced = (text: string): string =>
   text.replace(/([ก-๙])([A-Za-z0-9])/g, "$1 $2").replace(/([A-Za-z0-9%)])([ก-๙])/g, "$1 $2");
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** A text whose words stay whole at the end of a line. `isNarrow`: in a column of the table. */
+export const Words = ({ children, isNarrow }: { children: string; isNarrow?: boolean }) =>
+  wordParts(children, isNarrow).map((part, at) =>
+    at % 2 === 1 ? (
+      <span key={at} className="whitespace-nowrap">
+        {part}
+      </span>
+    ) : (
+      <Fragment key={at}>{part}</Fragment>
+    ),
+  );
 
 /** A job that this page does not know keeps its own name, as plain text. */
 const ownName = ({ job, provider }: Source): string => `${job} (${provider})`;

@@ -81,3 +81,10 @@ it("keeps the sentences that spec 07 asks for", () => {
   expect(spec).toContain(thai.verdicts.notes.no_evidence);
   expect(thai.shell.disclaimer).toBe(thai.verdicts.notes.not_advice);
 });
+
+it("has no sign that is special in a text: no tag and no straight quote", () => {
+  // The same rule as test_texts_promise_nothing of the core, which only CI and `make test` run.
+  for (const [name, text] of [...texts(english), ...texts(thai)]) {
+    expect(text, name).not.toMatch(/[<']/);
+  }
+});

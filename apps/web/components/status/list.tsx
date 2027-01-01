@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { type ReactNode, useId, useState } from "react";
+import { Fragment, type ReactNode, useId, useState } from "react";
 
 import { formatCount, formatDate, formatTime } from "../../lib/format";
 import {
@@ -17,7 +17,7 @@ import {
 import { countsOf } from "../../lib/status/summary";
 import { LINK } from "../backtest/parts";
 import { NoValue } from "../states";
-import { useRowTexts } from "./texts";
+import { useRowTexts, Words } from "./texts";
 
 export const ROW = "flex flex-wrap items-baseline gap-x-4 py-1.5 max-md:py-2";
 
@@ -70,10 +70,13 @@ function DayRow({ row }: { row: Row }) {
   return (
     <li className={`${ROW} ${isMarked ? "-mx-3 bg-strip px-3 font-bold" : ""}`}>
       <span className="min-w-0 wrap-break-word">
-        {name(row)} <span className="ml-1 text-sm font-normal text-muted">{from(row)}</span>
+        <Words>{name(row)}</Words>{" "}
+        <span className="ml-1 text-sm font-normal text-muted">
+          <Words>{from(row)}</Words>
+        </span>
       </span>
       <span className={`ml-auto text-right ${isMarked ? "text-warn" : ""}`}>
-        {value(row)}
+        <Words>{value(row)}</Words>
         {isMarked && lackOf(source) === null && (
           <span className="whitespace-nowrap"> {days === null ? t("late_plain") : t("late", { days })}</span>
         )}
@@ -171,16 +174,16 @@ function Amounts({ rows, bytes }: { rows: Row[]; bytes: number | null }) {
         <tbody>
           {rows.map((row) => (
             <tr key={`${row.source.job}/${row.source.provider}`} className="border-b border-line-soft">
-              <th scope="row" className="py-1.5 pr-3 text-left font-normal wrap-break-word">{name(row)}</th>
+              <th scope="row" className="py-1.5 pr-3 text-left font-normal wrap-break-word"><Words isNarrow>{name(row)}</Words></th>
               <td className="py-1.5 pr-3 text-right font-figures whitespace-nowrap">{amount(row)}</td>
               <td className="py-1.5 text-right font-figures">{done(row.source)}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="mt-2 text-sm text-muted">{t("note")}</p>
+      <p className="mt-2 text-sm text-muted"><Words>{t("note")}</Words></p>
       {bytes !== null && (
-        <p className="text-sm text-muted">{t("size", { size: formatCount(bytes / MB), limit: MAX_MB })}</p>
+        <p className="text-sm text-muted"><Words>{t("size", { size: formatCount(bytes / MB), limit: MAX_MB })}</Words></p>
       )}
     </>
   );
@@ -199,7 +202,7 @@ const LICENSE = "https://creativecommons.org/licenses/by-sa/4.0/";
 
 /** In small text, so the area around it is larger than that of LINK: "ECB" is only 29 px wide. */
 const SOURCE =
-  "relative underline decoration-control underline-offset-4 after:absolute after:-inset-x-2 after:-inset-y-3 hover:text-link";
+  "relative whitespace-nowrap underline decoration-control underline-offset-4 after:absolute after:-inset-x-2 after:-inset-y-3 hover:text-link";
 
 /** Only of the sources in the answer, so a server without prices does not name where they are from. */
 export function Credits({ sources }: { sources: Source[] }) {
@@ -207,21 +210,29 @@ export function Credits({ sources }: { sources: Source[] }) {
   const names = (Object.keys(ADDRESSES) as (keyof typeof ADDRESSES)[]).filter((name) =>
     sources.some(({ provider }) => provider === name),
   );
-  const link = (href: string) =>
-    function To(text: ReactNode) {
-      return (
-        <a href={href} target="_blank" rel="noreferrer" className={SOURCE}>
-          {text}
-          <span className="sr-only"> {t("new_tab")}</span>
-        </a>
-      );
-    };
+  const link = (href: string, name: keyof typeof ADDRESSES | "license") => (
+    <a href={href} target="_blank" rel="noreferrer" className={SOURCE}>
+      {t(`names.${name}`)}
+      <span className="sr-only"> {t("new_tab")}</span>
+    </a>
+  );
   return names.length === 0 ? null : (
     <section aria-label={t("title")} className="mt-8 border-t border-line pt-2 text-sm text-muted md:mt-0">
       <ul className="flex flex-wrap gap-x-6">
         {names.map((name) => (
           <li key={name} className="py-3">
-            {t.rich(name, { source: link(ADDRESSES[name]), license: link(LICENSE) })}
+            {/* No tags in the texts: "<" is special there, and the core has a test against it. */}
+            {(t.raw(name) as string).split(/(\{\w+\})/).map((part, at) => (
+              <Fragment key={at}>
+                {part === "{source}" ? (
+                  link(ADDRESSES[name], name)
+                ) : part === "{license}" ? (
+                  link(LICENSE, "license")
+                ) : (
+                  <Words>{part}</Words>
+                )}
+              </Fragment>
+            ))}
           </li>
         ))}
       </ul>
