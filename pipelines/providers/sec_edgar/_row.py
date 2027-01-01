@@ -19,7 +19,6 @@ from pipelines.providers.sec_edgar._cover import (
 from pipelines.providers.sec_edgar._facts import Json
 from pipelines.providers.sec_edgar._rules import FAR, warning
 
-HELD = ("FAR_FROM_AVERAGE", "APPROVAL_EXPIRED", "APPROVAL_REVOKED")  # empty until the owner decides
 AFTER_MERGER = "SHARES_AFTER_MERGER"
 DEBT_WARNING = "DEBT_MAY_BE_INCOMPLETE"  # on every value: 2 of 26 were wrong in decision 0006
 

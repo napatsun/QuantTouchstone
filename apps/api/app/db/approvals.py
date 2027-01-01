@@ -5,7 +5,7 @@ another row. The command line and the web use the same functions.
 """
 
 from collections.abc import Iterable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import date, datetime
 
 from sqlalchemy import Connection, text
@@ -42,6 +42,8 @@ class Decisions:
     blocked: frozenset[str]
     """Symbols with an approval that the owner took back, and none of the owner after it. The
     system may not approve anything for them."""
+    history: list[tuple[str, Approval]] = field(default_factory=list)
+    """Every row with its decision, the oldest first."""
 
     def last(self, symbol: str) -> Approval | None:
         return next((one for one in reversed(self.valid) if one.symbol == symbol), None)
@@ -64,12 +66,15 @@ def read(connection: Connection) -> Decisions:
         elif row.decided_by == OWNER:
             blocked.discard(row.symbol)
     names = Approval.__dataclass_fields__
-    valid = [
-        Approval(**{name: getattr(row, name) for name in names})
-        for row in rows
-        if row.decision == APPROVED and newest[row.symbol, row.accession] == row.id
+    history = [
+        (row.decision, Approval(**{name: getattr(row, name) for name in names})) for row in rows
     ]
-    return Decisions(valid, frozenset(blocked))
+    valid = [
+        one
+        for row, (decision, one) in zip(rows, history, strict=True)
+        if decision == APPROVED and newest[row.symbol, row.accession] == row.id
+    ]
+    return Decisions(valid, frozenset(blocked), history)
 
 
 def add(connection: Connection, approvals: Iterable[Approval], decision: str = APPROVED) -> int:

@@ -20,7 +20,7 @@ from jsonschema import Draft202012Validator
 from sqlalchemy import Engine
 
 from apps.api.tests.conftest import MARKS
-from apps.api.tests.lab import OWNER_ID, bearer, searchable, token
+from apps.api.tests.lab import OWNER_ID, bearer, change, searchable, token
 
 # No token is read here, and no market data is shown.
 PUBLIC = {
@@ -110,7 +110,15 @@ REQUESTS: dict[str, list[tuple[str, Body | None]]] = {
     f"GET {V1}/jobs/{{job_id}}": [("", None)],
     f"DELETE {V1}/jobs/{{job_id}}": [("", None)],  # it is finished, so the answer is a conflict
 }
-FOR_THE_OWNER = {f"POST {V1}/families/{{family_id}}/hide"}
+HIDE = f"POST {V1}/families/{{family_id}}/hide"
+# ZQA does not wait, so the first is a conflict. More is in test_share_approvals.py.
+SHARES = {"symbol": "ZQA", "accession": "0-26-1"}
+FOR_THE_OWNER: dict[str, Body | None] = {
+    HIDE: None,
+    f"GET {V1}/share-approvals": None,
+    f"POST {V1}/share-approvals": lambda ids: {**SHARES, "cover_shares": 2, "use_shares": 1},
+    f"POST {V1}/share-approvals/revoke": lambda ids: dict(SHARES),
+}
 WITHOUT_DATA = {
     f"GET {V1}/strategies",
     f"POST {V1}/families",
@@ -141,6 +149,15 @@ def problems(app: FastAPI) -> list[str]:
     return found
 
 
+# So that there is something to take back.
+APPROVED = """
+    INSERT INTO share_approvals (instrument_id, decision, decided_by, accession, cover_shares,
+        cover_as_of, use_shares, method, url)
+      SELECT id, 'approved', 'owner', '0-26-1', 2, '2026-01-01', 1, 'x', 'x'
+      FROM instruments WHERE symbol = 'ZQA'
+"""
+
+
 @pytest.fixture
 def app(monkeypatch: pytest.MonkeyPatch) -> FastAPI:
     monkeypatch.setenv("API_JWT_SECRET", "x" * 32)
@@ -149,7 +166,7 @@ def app(monkeypatch: pytest.MonkeyPatch) -> FastAPI:
 
 def test_every_route_says_who_may_call_it(app: FastAPI) -> None:
     # the walk really finds the routes
-    assert {name for name, _ in routes(app)} == PUBLIC | REQUESTS.keys() | FOR_THE_OWNER
+    assert {name for name, _ in routes(app)} == PUBLIC | REQUESTS.keys() | FOR_THE_OWNER.keys()
     assert problems(app) == []
 
 
@@ -291,9 +308,9 @@ def test_the_owner_never_sees_the_demo(
         assert "synthetic" not in answer.text and "DM0" not in answer.text, name
         assert name.startswith("DELETE") or answer.json()["meta"]["is_demo"] is False
     assert owner.get(f"{V1}/markets/heatmap?universe=DEMO").status_code == 404
-    (hide,) = FOR_THE_OWNER
-    assert send(owner, hide, "", None, simulated).status_code == 404
-    assert send(visitor, hide, "", None, simulated).status_code == 401
+    assert send(owner, HIDE, "", None, simulated).status_code == 404
+    for name, body in FOR_THE_OWNER.items():
+        assert send(visitor, name, "", body, simulated).status_code == 401, name
 
 
 # --- tokens
@@ -301,7 +318,7 @@ def test_the_owner_never_sees_the_demo(
 
 def everything() -> Iterator[tuple[str, str, Body | None]]:
     yield from every_request()
-    yield from ((name, "", None) for name in FOR_THE_OWNER)
+    yield from ((name, "", body) for name, body in FOR_THE_OWNER.items())
 
 
 NOTHING = Ids(1, str(UUID(int=1)), str(UUID(int=2)))
@@ -394,6 +411,7 @@ def test_owner_only_routes(demo: TestClient, owner: TestClient) -> None:
 def test_answers_are_as_declared(
     long_market: Engine, visitor: TestClient, owner: TestClient
 ) -> None:
+    change(long_market, APPROVED)
     schema = visitor.get("/openapi.json").json()
     checked = set()
 

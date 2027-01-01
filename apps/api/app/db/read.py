@@ -8,6 +8,7 @@ cannot be read at all. In `hosted` the rules of `app.db.rights` are added for th
 import math
 import re
 from collections.abc import Mapping
+from datetime import date
 from functools import lru_cache
 from typing import Any
 from uuid import UUID
@@ -15,6 +16,7 @@ from uuid import UUID
 from sqlalchemy import Connection, text
 
 from app.db.rights import FORBIDDEN_FAMILIES, RULES, is_hosted
+from app.db.share_counts import Pending, pending
 from app.db.trials import DatabaseLedger
 
 type Row = dict[str, Any]
@@ -154,6 +156,12 @@ class Reader:
         if self.first("SELECT id FROM strategy_families WHERE id = :id", id=family_id) is None:
             raise LookupError("there is no such family")
         return DatabaseLedger(self._connection, family_id)
+
+    def share_counts(self, today: date) -> list[Pending]:
+        """The counts that wait for the owner, by the same queries as `qts shares`."""
+        if self.is_demo:
+            raise ValueError("the demo has no share counts that wait")
+        return pending(self._connection, today)
 
     def database_bytes(self) -> int | None:
         """Only for the owner."""

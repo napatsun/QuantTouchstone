@@ -1,21 +1,24 @@
 """Everything that the API writes (spec 04, section 5; 05, section 3).
 
 `DemoWriter` has no command for any table but `jobs`, and only for the rows of its own session.
-`OwnerWriter` writes the families, runs, trials and audits of the owner.
+`OwnerWriter` writes the families, runs, trials and audits of the owner, and the decisions
+about share counts.
 Reading is the work of `Reader`.
 """
 
 import logging
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Final, Protocol
 from uuid import UUID, uuid4
 
 from quanttouchstone.backtest.trials import Trial
 from sqlalchemy import Connection, Engine, text
 
+from app.db import share_counts
 from app.db.rights import UNKNOWN, check_sources, family_rule, is_hosted, job_rule
+from app.db.share_counts import Decided
 from app.db.trials import DatabaseLedger, trial_row
 from app.db.write import insert, update
 
@@ -254,6 +257,14 @@ class OwnerWriter:
             self._family(connection, family_id)
             values = {"is_hidden": True}
             update(connection, "strategy_families", values, "id = %(id)s", id=family_id)
+
+    def approve_shares(
+        self, today: date, symbol: str, accession: str, cover: float, use: float
+    ) -> Decided:
+        return share_counts.approve(self._engine, today, symbol, accession, cover, use)
+
+    def revoke_shares(self, today: date, symbol: str, accession: str) -> Decided:
+        return share_counts.take_back(self._engine, today, symbol, accession)
 
     def add_job(
         self, family_id: UUID | None, kind: str, request: Mapping[str, Any], sources: Iterable[str]

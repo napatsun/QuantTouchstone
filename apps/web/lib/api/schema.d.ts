@@ -584,6 +584,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/share-approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Share Approvals
+         * @description Share counts in the stored reports that wait for the owner, or for the next calculation.
+         */
+        get: operations["get_share_approvals_api_v1_share_approvals_get"];
+        put?: never;
+        /**
+         * Approve Share Count
+         * @description Approve the proposed number. The same request again adds nothing and has the same answer.
+         */
+        post: operations["approve_share_count_api_v1_share_approvals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/share-approvals/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke Share Count
+         * @description Take an approval back. This also stops automatic approvals of the symbol.
+         */
+        post: operations["revoke_share_count_api_v1_share_approvals_revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -594,6 +638,30 @@ export interface components {
             bps: number;
             /** Profit */
             profit: number;
+        };
+        /** ApprovalItem */
+        ApprovalItem: {
+            /** Accession */
+            accession: string;
+            /** Cover Shares */
+            cover_shares: number;
+            /**
+             * Cover As Of
+             * Format: date
+             */
+            cover_as_of: string;
+            /** Use Shares */
+            use_shares: number;
+            /**
+             * Decided By
+             * @enum {string}
+             */
+            decided_by: "owner" | "system";
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
         };
         Argument: number | string;
         /** AuditConfig */
@@ -1226,6 +1294,16 @@ export interface components {
         /** Envelope[SearchResult] */
         Envelope_SearchResult_: {
             data: components["schemas"]["SearchResult"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[ShareCounts] */
+        Envelope_ShareCounts_: {
+            data: components["schemas"]["ShareCounts"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[ShareDecision] */
+        Envelope_ShareDecision_: {
+            data: components["schemas"]["ShareDecision"];
             meta: components["schemas"]["Meta"];
         };
         /** Envelope[SimulationShown] */
@@ -2273,6 +2351,128 @@ export interface components {
              * @constant
              */
             series: "UST13W";
+        };
+        /** ShareCount */
+        ShareCount: {
+            /** Symbol */
+            symbol: string;
+            /** Name */
+            name: string;
+            /** Accession */
+            accession: string;
+            /** Filed At */
+            filed_at: string | null;
+            /**
+             * Report Url
+             * @description Only https of sec.gov
+             */
+            report_url: string | null;
+            /** Cover Shares */
+            cover_shares: number;
+            /**
+             * Cover As Of
+             * Format: date
+             */
+            cover_as_of: string;
+            /**
+             * Average Shares
+             * @description What the cover was compared with: the basic average of the quarter or, when the report has none, the count of the balance sheet. The stored data does not say which of the two it is, so do not call it an average
+             */
+            average_shares: number | null;
+            /** Proposed Shares */
+            proposed_shares: number | null;
+            /**
+             * Left Out Shares
+             * @description The cover without the proposed number. Who holds them is not known
+             */
+            left_out_shares: number | null;
+            /**
+             * Method
+             * @description How the proposed number was found, in English, plain text
+             */
+            method: string;
+            /**
+             * Status
+             * @description approved: the next `qts ingest sec` will use `approval`
+             * @enum {string}
+             */
+            status: "waiting" | "approved";
+            /**
+             * Current Shares
+             * @description What is used until the next calculation
+             */
+            current_shares: number | null;
+            /**
+             * Current State
+             * @enum {string}
+             */
+            current_state: "empty" | "last_approved";
+            /** @description Of this report. It can be taken back */
+            approval: components["schemas"]["ApprovalItem"] | null;
+            /** @description The newest other one that counts */
+            last_approval: components["schemas"]["ApprovalItem"] | null;
+            /**
+             * Automatic Stopped
+             * @description An approval was taken back, and the owner has approved none since
+             */
+            automatic_stopped: boolean;
+            /** Can Approve */
+            can_approve: boolean;
+            /**
+             * Blocked By
+             * @description Why only the command can approve it
+             */
+            blocked_by: ("NO_PROPOSAL" | "PROPOSAL_OUT_OF_RANGE" | "UNVESTED_SHARES" | "OTHER_DAY" | "AFTER_MERGER")[];
+            /**
+             * Command
+             * @description When `blocked_by` is not empty. N, TEXT and YYYY-MM-DD are for the owner
+             */
+            command: string | null;
+            /** Notes */
+            notes: {
+                [key: string]: components["schemas"]["Note"];
+            };
+        };
+        /** ShareCounts */
+        ShareCounts: {
+            /** Items */
+            items: components["schemas"]["ShareCount"][];
+        };
+        /** ShareDecision */
+        ShareDecision: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approved" | "revoked";
+            /** Symbol */
+            symbol: string;
+            /** Accession */
+            accession: string;
+            /** Cover Shares */
+            cover_shares: number;
+            /** Use Shares */
+            use_shares: number;
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+            /**
+             * Is New
+             * @description False: it was decided before, and nothing was added
+             */
+            is_new: boolean;
+            /**
+             * Automatic Stopped
+             * @description Nothing of the symbol is approved automatically until the owner approves one
+             */
+            automatic_stopped: boolean;
+            /**
+             * Next Commands
+             * @description The shown values change only after these. The API does not run them
+             */
+            next_commands: string[];
         };
         /** SimulationShown */
         SimulationShown: {
@@ -5778,6 +5978,325 @@ export interface operations {
             };
             /** @description OWNER_ONLY */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description VALIDATION */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description DATABASE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    get_share_approvals_api_v1_share_approvals_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A random UUID of the browser. Only counted, never logged. */
+                "x-demo-session"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_ShareCounts_"];
+                };
+            };
+            /** @description BAD_REQUEST */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description OWNER_ONLY */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description VALIDATION */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description DATABASE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    approve_share_count_api_v1_share_approvals_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A random UUID of the browser. Only counted, never logged. */
+                "x-demo-session"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Symbol */
+                    symbol: string;
+                    /** Accession */
+                    accession: string;
+                    /** Cover Shares */
+                    cover_shares: number;
+                    /**
+                     * Use Shares
+                     * @description `proposed_shares` of the list
+                     */
+                    use_shares: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_ShareDecision_"];
+                };
+            };
+            /** @description BAD_REQUEST */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description OWNER_ONLY */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description VALIDATION */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description DATABASE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+        };
+    };
+    revoke_share_count_api_v1_share_approvals_revoke_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A random UUID of the browser. Only counted, never logged. */
+                "x-demo-session"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Symbol */
+                    symbol: string;
+                    /** Accession */
+                    accession: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_ShareDecision_"];
+                };
+            };
+            /** @description BAD_REQUEST */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description OWNER_ONLY */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorAnswer"];
+                };
+            };
+            /** @description CONFLICT */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

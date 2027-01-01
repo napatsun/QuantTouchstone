@@ -19,6 +19,7 @@ from sqlalchemy.exc import OperationalError
 from app.db.write import update
 
 WORKER_LOCK = 21_000_011
+INGEST_LOCK = 21_000_003  # held by one ingest, `qts shares` or decision on the web at a time
 UNLOCK = text("SELECT pg_advisory_unlock(:key)")
 
 
