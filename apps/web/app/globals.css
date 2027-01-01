@@ -49,6 +49,7 @@
   --random-50: #93c8c4;
   --random-90: #c3e0dd;
   --random-99: #e1eeed;
+  --untouched: #a0a0a0;
   --mark-luck: #f4c95d;
   --mark-real: #8fd3a8;
   --menu-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
@@ -81,6 +82,7 @@
     --random-50: #3b7d78;
     --random-90: #2b5452;
     --random-99: #203635;
+  --untouched: #77787b;
     --mark-luck: #7d6200;
     --mark-real: #2a754c;
     --menu-shadow: none;

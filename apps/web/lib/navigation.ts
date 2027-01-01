@@ -10,6 +10,8 @@ export type Page = {
   hidesDemoStrip?: true;
   /** It shows its own steps where the tabs of the group would be. */
   hasSteps?: true;
+  /** What it shows is only in the memory of the page, so another language must not load a new one. */
+  keepsMemory?: true;
 };
 export type Group = { name: GroupName; pages: [Page, ...Page[]] };
 export type GroupName = "markets" | "lab" | "portfolio" | "assistant" | "tools";
@@ -24,7 +26,7 @@ export const GROUPS: Group[] = [
     pages: [
       { name: "backtest", path: "/lab/backtest", isReady: true },
       { name: "audit", path: "/lab/audit", isReady: true },
-      { name: "monte_carlo", path: "/lab/monte-carlo", isReady: false },
+      { name: "monte_carlo", path: "/lab/monte-carlo", isReady: true, keepsMemory: true },
     ],
   },
   { name: "portfolio", pages: [{ name: "portfolio", path: "/portfolio", isReady: false }] },
@@ -57,6 +59,9 @@ export const hidesDemoStrip = (path: string, groups = GROUPS): boolean =>
 
 export const hasSteps = (path: string): boolean =>
   GROUPS.some(({ pages }) => pages.some((page) => page.hasSteps && isUnder(path, page.path)));
+
+export const keepsMemory = (path: string): boolean =>
+  GROUPS.some(({ pages }) => pages.some((page) => page.keepsMemory && isUnder(path, page.path)));
 
 /** The first page has a frame of its own. That of the tools is denser (spec 09, section 4). */
 export const frameOf = (path: string): "home" | "tool" => (path === "/" ? "home" : "tool");
