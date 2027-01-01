@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
+import path from "node:path";
 
 import { expect, it } from "vitest";
 
@@ -86,5 +87,14 @@ it("has no sign that is special in a text: no tag and no straight quote", () => 
   // The same rule as test_texts_promise_nothing of the core, which only CI and `make test` run.
   for (const [name, text] of [...texts(english), ...texts(thai)]) {
     expect(text, name).not.toMatch(/[<']/);
+  }
+});
+
+it("never promises a gain and never says what to buy or sell, in the texts and in the code", () => {
+  const web = path.resolve(import.meta.dirname, "..");
+  const names = globSync("{app,components,lib,i18n,messages,data,public}/**/*.{ts,tsx,json,csv}", { cwd: web });
+  expect(names).toEqual(expect.arrayContaining(["messages/th.json", "components/privacy.tsx"]));
+  for (const name of names) {
+    expect(readFileSync(path.join(web, name), "utf8"), name).not.toMatch(/การันตี|ควรซื้อ|ควรขาย/);
   }
 });

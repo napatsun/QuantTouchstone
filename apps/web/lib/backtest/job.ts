@@ -13,6 +13,7 @@ import type { Choice } from "../api/choice";
 import { AGAIN_MS, asProblem, type Finished, followJob, POLL_MS, wait, waitOf } from "../api/jobs";
 import type { Problem } from "../api/problem";
 import { cache } from "../api/use-answer";
+import { inTab } from "../browser-storage";
 import { type Body, bodyOfRun, type Run } from "./form";
 
 /** After this long, an old job of somebody else does not keep the button closed any more. */
@@ -63,9 +64,10 @@ const PLACES = ["backtest-job", "audit-job"];
 const ID = "([0-9a-f-]{36}|-)";
 const FORM = new RegExp(`^(backtest|audit) ([12]) ${[ID, ID, ID, ID].join(" ")}$`);
 
-function remembered(key: string): Kept | null {
+type Key = `${"backtest-job" | `audit-job-${string}`}:${Choice}`;
+function remembered(key: Key): Kept | null {
   try {
-    const found = FORM.exec(sessionStorage.getItem(key) ?? "");
+    const found = FORM.exec(inTab.getItem(key) ?? "");
     const [, kind, steps, ...ids] = found ?? [];
     const [job = null, family = null, run = null, before = null] = ids.map((id) => (id === "-" ? null : id));
     const isWhole = family !== null && (kind === "audit" ? run !== null : job !== null);
@@ -76,14 +78,14 @@ function remembered(key: string): Kept | null {
     return null;
   }
 }
-function remember(key: string, kept: Kept | null): void {
+function remember(key: Key, kept: Kept | null): void {
   try {
     if (kept === null) {
-      sessionStorage.removeItem(key);
+      inTab.removeItem(key);
     } else {
       const { kind, isChain, job, family, run, before } = kept;
       const ids = [job, family, run, before].map((id) => id ?? "-");
-      sessionStorage.setItem(key, [kind, isChain ? 2 : 1, ...ids].join(" "));
+      inTab.setItem(key, [kind, isChain ? 2 : 1, ...ids].join(" "));
     }
   } catch {
     // It is followed until the page is closed.
@@ -91,9 +93,10 @@ function remember(key: string, kept: Kept | null): void {
 }
 function forgetTheOwner(): void {
   try {
-    Object.keys(sessionStorage)
+    inTab
+      .names()
       .filter((key) => key.endsWith(":mine") && PLACES.some((place) => key.startsWith(place)))
-      .forEach((key) => sessionStorage.removeItem(key));
+      .forEach((key) => inTab.removeItem(key));
   } catch {
     // Then nothing was kept either.
   }
@@ -139,8 +142,8 @@ const isOf = (run: Run, body: Body): boolean =>
 type AuditBody = { seed: number; paths?: number };
 
 /** Another tracker at another `place` does not mix with this one. */
-export function createTracker(view: Choice, place = "backtest-job") {
-  const key = `${place}:${view}`;
+export function createTracker(view: Choice, place: "backtest-job" | `audit-job-${string}` = "backtest-job") {
+  const key: Key = `${place}:${view}`;
   const kept = remembered(key);
   let job: Job = { state: "idle" };
   if (kept !== null) {

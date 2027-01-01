@@ -1823,5 +1823,72 @@
       "consumer_staples": "Consumer Staples",
       "real_estate": "Real Estate"
     }
+  },
+  "privacy": {
+    "title": "Privacy",
+    "updated": "Updated {date}",
+    "claim": "This site does not track you, and it does not save the trade files you check.",
+    "parts": {
+      "file": {
+        "title": "Your trade file",
+        "text": "Your file is sent for calculation and discarded once the result is ready. It is not written to a database, a disk or our logs, and it is not passed on to anyone. The result exists only in the tab you have open, and it is gone when you reload the page."
+      },
+      "demo": {
+        "title": "Your work in the demo",
+        "text": "We store the settings, the results, and the group names and hypotheses you type. They are linked to a random ID in your browser, not to a name or an email address. A group and all the work in it can be opened for 24 hours after the group is created. Each price simulation can be opened for 24 hours after it starts. After that, the work can no longer be opened, and the next cleanup deletes it. Please do not type personal information in group names or hypotheses."
+      },
+      "logs": {
+        "title": "System logs",
+        "text": "For each request and each job, the API logs the time, the part that was used, the outcome and how long it took, with a random reference ID. It does not log IP addresses, files, the values you enter or the random ID of the demo. This covers only the logs written by the code of this site."
+      },
+      "login": {
+        "title": "Signing in",
+        "text": "Signing in is only for the owner of this site. Everyone else can use the demo and check trades without signing in. The only account details kept are the GitHub account number and the time of signing in. No name, email address or password is kept."
+      },
+      "outside": {
+        "title": "Outside services",
+        "text": "There are no ads, no visitor counters and no fonts loaded from elsewhere. You go to GitHub only when you choose to sign in. Links to other sites open only when you click them."
+      },
+      "delete": {
+        "title": "If you want to delete it",
+        "text": "Close every tab of this site, then clear the data of this site in your browser settings. After that, your demo work can no longer be opened, and it is deleted as described in “Your work in the demo”."
+      }
+    },
+    "stored": {
+      "title": "What is stored in your browser",
+      "what": "What",
+      "how_long": "How long",
+      "rows": {
+        "look": {
+          "name": "Your theme and colors",
+          "life": "Until you delete them"
+        },
+        "language": {
+          "name": "Your language",
+          "life": "1 year"
+        },
+        "demo_id": {
+          "name": "The random ID of the demo",
+          "life": "24 hours, restarting with each new group or job"
+        },
+        "jobs": {
+          "name": "IDs of running or recent jobs",
+          "life": "Gone when you close the tab"
+        },
+        "demo_view": {
+          "name": "Viewing the demo (site owner only)",
+          "life": "Gone when you close the tab"
+        },
+        "session": {
+          "name": "Your sign-in",
+          "life": "At most 7 days"
+        },
+        "sign_in": {
+          "name": "Temporary sign-in cookies",
+          "life": "Gone when you close the browser, or within 15 minutes after that"
+        }
+      },
+      "end": "That is all. There are no advertising cookies."
+    }
   }
 }
