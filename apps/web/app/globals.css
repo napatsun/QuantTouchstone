@@ -212,6 +212,9 @@
   --text-title-phone--line-height: 1.4;
   --text-tool: 15px;
   --text-tool--line-height: 1.5;
+  /* The sentence on top of /status, on a phone. */
+  --text-status: 19px;
+  --text-status--line-height: 1.5;
   --text-logo-tool: 27px;
   --text-logo-tool--line-height: 1.5;
 
