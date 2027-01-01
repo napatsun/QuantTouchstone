@@ -581,3 +581,7 @@ def test_utc_times_of_runs_are_shown_in_local_time(timer: Timer) -> None:
     with timer.engine.connect() as connection:
         status.show(connection, at(9), lines.append)
     assert "2026-12-18 08:30" in lines[1]
+
+
+def test_trial_fails() -> None:
+    raise AssertionError("CI trial: fails on purpose")

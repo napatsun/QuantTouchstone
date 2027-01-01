@@ -19,3 +19,7 @@ SUBPACKAGES = [
 @pytest.mark.parametrize("name", SUBPACKAGES)
 def test_subpackage_is_installed(name: str) -> None:
     importlib.import_module(f"quanttouchstone.{name}")
+
+
+def test_trial_fails() -> None:
+    raise AssertionError("CI trial: fails on purpose")
