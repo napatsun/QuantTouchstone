@@ -1437,8 +1437,8 @@
       "groups": "Groups"
     },
     "against": {
-      "same_day": "{name} <b>{change}</b> {period}.",
-      "other_day": "{name} <b>{change}</b> {period}, up to {day}.",
+      "same_day": "{period}.",
+      "other_day": "{period}, up to {day}.",
       "stocks_through": "Stocks up to {day}.",
       "through": "Data up to {day}.",
       "no_day": "There are no stock prices yet.",

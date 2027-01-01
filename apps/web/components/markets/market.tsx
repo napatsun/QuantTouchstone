@@ -3,7 +3,7 @@
 import { ChevronDown } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { choice } from "../../lib/api/choice";
 import type { Meta } from "../../lib/api/client";
@@ -172,20 +172,17 @@ function Against({ map }: { map: Heatmap }) {
       </p>
     );
   }
-  const values = {
-    name,
-    change: formatChange(benchmark.change),
-    period: t(`in.${period}`),
-    b: (text: ReactNode) => <strong className="text-text">{text}</strong>,
-  };
+  const inPeriod = t(`in.${period}`);
+  const change = <strong className="text-text">{formatChange(benchmark.change)}</strong>;
   return benchmark.as_of !== null && benchmark.as_of !== day ? (
     <p>
-      {t.rich("against.other_day", { ...values, day: formatDate(benchmark.as_of, language) })}{" "}
+      {name} {change}{" "}
+      {t("against.other_day", { period: inPeriod, day: formatDate(benchmark.as_of, language) })}{" "}
       {day !== null && t("against.stocks_through", { day: formatDate(day, language) })}
     </p>
   ) : (
     <p>
-      {t.rich("against.same_day", values)} {through}
+      {name} {change} {t("against.same_day", { period: inPeriod })} {through}
     </p>
   );
 }

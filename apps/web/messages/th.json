@@ -1437,8 +1437,8 @@
       "groups": "กลุ่ม"
     },
     "against": {
-      "same_day": "{name} <b>{change}</b> {period}",
-      "other_day": "{name} <b>{change}</b> {period} ถึง {day}",
+      "same_day": "{period}",
+      "other_day": "{period} ถึง {day}",
       "stocks_through": "ส่วนหุ้นถึง {day}",
       "through": "ข้อมูลถึง {day}",
       "no_day": "ยังไม่มีราคาหุ้น",
