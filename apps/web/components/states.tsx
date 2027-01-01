@@ -58,8 +58,8 @@ export function Waking() {
   );
 }
 
-/** How to start, with one button. */
-export const Empty = (props: { title: string; text: string; button: ReactNode }) => (
+/** How to start, with one button if a button can help. */
+export const Empty = (props: { title: string; text: string; button?: ReactNode }) => (
   <Box title={props.title} text={props.text} buttons={props.button} />
 );
 

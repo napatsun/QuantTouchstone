@@ -879,6 +879,30 @@ export interface components {
             /** Quality Flag */
             quality_flag: number;
         };
+        /** Benchmark */
+        Benchmark: {
+            /** Symbol */
+            symbol: string;
+            /** Name En */
+            name_en: string | null;
+            /** Name Th */
+            name_th: string | null;
+            /** Asset Class */
+            asset_class: string | null;
+            /** As Of */
+            as_of: string | null;
+            /**
+             * Freshness
+             * @enum {string}
+             */
+            freshness: "live" | "delayed" | "eod" | "estimated" | "simulated" | "stale";
+            /** Change */
+            change: number | null;
+            /** Notes */
+            notes: {
+                [key: string]: components["schemas"]["Note"];
+            };
+        };
         /** BootstrapRequest */
         BootstrapRequest: {
             /**
@@ -1128,6 +1152,8 @@ export interface components {
             without_market_cap: number;
             /** Incomplete */
             incomplete: number;
+            /** Other Day */
+            other_day: number;
         };
         /** DataStatus */
         DataStatus: {
@@ -1544,6 +1570,21 @@ export interface components {
                 [key: string]: number | string | null;
             };
         };
+        /** Group */
+        Group: {
+            /** Sector */
+            sector: string | null;
+            /** Change */
+            change: number | null;
+            /** Used */
+            used: number;
+            /** Members */
+            members: number;
+            /** Notes */
+            notes: {
+                [key: string]: components["schemas"]["Note"];
+            };
+        };
         /** Heatmap */
         Heatmap: {
             universe: components["schemas"]["Universe"];
@@ -1552,7 +1593,12 @@ export interface components {
              * @enum {string}
              */
             period: "1d" | "1w" | "1m" | "ytd";
+            /** Reference Day */
+            reference_day: string | null;
             counts: components["schemas"]["Counts"];
+            /** Groups */
+            groups: components["schemas"]["Group"][];
+            benchmark: components["schemas"]["Benchmark"] | null;
             /** Items */
             items: components["schemas"]["Cell"][];
         };

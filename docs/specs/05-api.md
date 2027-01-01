@@ -78,6 +78,7 @@ Base path `/api/v1` เป็น JSON, FastAPI สร้าง OpenAPI และ
 | ที่ | ต้องมี `notes.<ชื่อ>.empty` | ยกเว้น |
 |---|---|---|
 | หนึ่งช่องของ heatmap | `price`, `change`, `class_market_cap` | `name_th`, `sector`, `as_of`, `market_cap_as_of` วันที่สองช่องหลังว่างเมื่อไม่มีราคาหรือ market cap จึงดูเหตุผลที่ค่านั้น |
+| `groups` และ `benchmark` ของ heatmap | `change` | `sector`, `name_en`, `name_th`, `as_of`, `freshness` ส่วน `benchmark` ทั้งก้อนเป็น `null` เมื่อไม่มีตัวเทียบในระบบ และ `reference_day` เป็น `null` เมื่อไม่มีใครมีราคา |
 | `/instruments/{id}` | `price`, `fundamentals`, `valuation` และทุกช่องใน `fundamentals` กับ `valuation` | `name_th`, `sector` |
 | `/instruments/{id}/prices` | แต่ละชุดใน `indicators` และ `volume` บอกครั้งเดียวต่อชุด พร้อม `days` คือจำนวนวันที่ว่าง | ไม่มี |
 | `/instruments/search` | ไม่มี | `name_th`, `sector` |
@@ -104,6 +105,7 @@ endpoint ใหม่ที่มีตัวเลขของตลาดห�
 |---|---|
 | `NO_PRICE` | ไม่มีราคาเลย |
 | `NO_BASE_PRICE` | ไม่มีราคาของวันฐานตาม 06 ข้อ 2.1 |
+| `NO_USABLE_MEMBER` | ไม่มีหุ้นในกลุ่มที่มีทั้งผลตอบแทนของวันอ้างอิงและ market cap (06 ข้อ 2.1) |
 | `WARM_UP` | วันแรกๆ ของ indicator ที่ข้อมูลย้อนหลังยังไม่พอ |
 | `NO_VOLUME` | ไม่มีปริมาณซื้อขายให้คำนวณ |
 | `NO_REPORT` | หุ้นที่ยังไม่ได้อ่านงบ |
@@ -174,7 +176,7 @@ endpoint ทยอยเปิดตามเฟส เฟส 1 มีเท่�
 ### ตลาด
 | Method | Path | สิทธิ์ | หมายเหตุ |
 |---|---|---|---|
-| GET | `/markets/heatmap?universe=&period=1d` | D O | F-01 `period`: `1d`, `1w`, `1m`, `ytd` ไม่ส่ง `universe` ได้ `SP500` หรือ `DEMO` ขนาดช่องใช้ `class_market_cap` หุ้นที่ข้อมูลไม่ครบยังอยู่ในรายการ และ `counts` บอกจำนวน |
+| GET | `/markets/heatmap?universe=&period=1d` | D O | F-01 `period`: `1d`, `1w`, `1m`, `ytd` ไม่ส่ง `universe` ได้ `SP500` หรือ `DEMO` ขนาดช่องใช้ `class_market_cap` หุ้นที่ข้อมูลไม่ครบยังอยู่ในรายการ และ `counts` บอกจำนวน `reference_day` คือวันที่สมาชิกส่วนใหญ่มีราคา และ `counts.other_day` คือจำนวนที่มีผลตอบแทนของวันอื่น `groups` คือผลของแต่ละกลุ่ม พร้อม `used` จาก `members` `benchmark` คือ `DMIDX` ของเดโม หรือ `SPY` ของจริง ในช่วงเดียวกัน แหล่งของค่านี้รวมใน `meta.sources` ส่วน `meta.as_of` และ `freshness` ยังหมายถึงราคาล่าสุดเหมือนเดิม |
 | GET | `/markets/table?universe=&sort=&order=&filter=` | D O | F-02 |
 | POST | `/markets/{universe}/refresh` | O | รีเฟรชถ้าเก่ากว่า 15 นาที |
 | GET | `/markets/clock` | D O | F-03 เวลาตลาดเป็นข้อเท็จจริง แสดงจริงได้ทุกคน |
