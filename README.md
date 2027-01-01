@@ -125,4 +125,4 @@ uv run --env-file .env qts backtest run --demo --json '{"symbol": "DM01", "strat
 
 **Audit เชื่อได้แค่ไหน:** ผลทดสอบบนตลาดจำลองอยู่ที่ [docs/calibration.md](docs/calibration.md) รันซ้ำด้วย `uv run qts calibration run` ใช้เวลาหลายสิบนาที
 
-CI ตรวจทุก PR ที่เข้า `main` และ `sprint*-staging` ด้วย `make lint`, `make test` (รวมทดสอบกับ Postgres จริง) และ build เว็บ
+CI ตรวจทุก PR ที่เข้า `main` และ `sprint*-staging` ด้วย `make lint`, เทสต์ชุดเดียวกับ `make test` แบ่งเป็นหลายงานที่รันพร้อมกัน (รวมทดสอบกับ Postgres จริง) และ build เว็บ
