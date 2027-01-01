@@ -712,6 +712,35 @@ describe("the owner", () => {
   });
 });
 
+it("fits the axis of a phone to what it shows, and keeps it for both methods", async () => {
+  const ticks = () => [...document.querySelectorAll<HTMLElement>("[data-tick]")].map((tick) => [tick.dataset.tick, tick.style.top]);
+  width = 390;
+  await open();
+  const places = ticks();
+  expect(places.length).toBeGreaterThanOrEqual(2);
+  expect(document.querySelector("[data-target]")).not.toBeNull();
+  const model = screen.getByRole("combobox", { name: "วิธีจำลอง" });
+  fireEvent.change(model, { target: { value: "bootstrap" } });
+  expect(text()).toContain("19.0%");
+  expect(ticks()).toEqual(places);
+  resize(1440);
+  // The wide one is as it was.
+  expect(ticks()).not.toEqual(places);
+});
+
+it("has three columns in the table of a phone, and five in a wide one", async () => {
+  const heads = () => screen.getAllByRole("columnheader").map((head) => head.textContent);
+  await open();
+  await show("ตาราง");
+  expect(heads()).toEqual(["วันที่", "ขอบล่าง 90%", "ขอบล่าง 50%", "ค่ากลาง", "ขอบบน 50%", "ขอบบน 90%"]);
+  resize(390);
+  document.querySelectorAll("details").forEach((fold) => (fold.open = true));
+  expect(heads()).toEqual(["วันที่", "ต่ำ 5%", "ค่ากลาง", "สูง 95%"]);
+  const last = within(screen.getAllByRole("row").at(-1)!);
+  expect(last.getByRole("rowheader").textContent).toBe("63");
+  expect(last.getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["57.31", "69.47", "84.52"]);
+});
+
 it("has the chance, the chart and the days first on a phone, and folds the rest", async () => {
   width = 390;
   await open();

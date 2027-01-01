@@ -43,9 +43,9 @@ export function ChanceLines(of: Of) {
   const { target, touch, above } = chances;
   return (
     <>
-      <p className="leading-8.5 max-[359px]:text-sm max-[359px]:leading-8.5">
+      <p className={touch.isLong ? "text-sm leading-5.5" : "leading-8.5 max-[389px]:text-sm max-[389px]:leading-8.5"}>
         <strong className={touch.isLong ? "text-lg" : "text-figure-phone"}>{touch.value}</strong>{" "}
-        {t("chance.touch_short", { target })}
+        {t(touch.isLong ? "chance.touch_brief" : "chance.touch_short", { target })}
       </p>
       {touch.all && <p className="text-sm text-muted">{touch.all}</p>}
       <p className="text-sm text-muted">{t("chance.above_short", { target, chance: above.value })}</p>
@@ -125,11 +125,18 @@ const COLUMNS = [
   ["p75", "high50"],
   ["p95", "high90"],
 ] as const;
+/** A phone has room for three, also with the long prices of a coin. */
+const PHONE_COLUMNS = [
+  ["p5", "low5"],
+  ["p50", "median"],
+  ["p95", "high95"],
+] as const;
 
 /** From the fan of all rounds, not from the lines. */
-export function DayTable({ result, model }: Of) {
+export function DayTable({ result, model, isPhone }: Of & { isPhone: boolean }) {
   const t = useTranslations("simulation");
   const { fan } = result[model];
+  const columns = isPhone ? PHONE_COLUMNS : COLUMNS;
   return (
     <div
       role="region"
@@ -141,11 +148,11 @@ export function DayTable({ result, model }: Of) {
         <caption className="sr-only">{t("table.caption")}</caption>
         <thead>
           <tr className="border-b border-line align-bottom text-muted">
-            <th scope="col" className="py-1 pr-2 text-left font-normal">
+            <th scope="col" className="py-1 pr-2 text-left font-normal max-md:pr-1 max-md:whitespace-nowrap">
               {t("table.day")}
             </th>
-            {COLUMNS.map(([share, name]) => (
-              <th key={share} scope="col" className="py-1 pl-2 text-right font-normal">
+            {columns.map(([share, name]) => (
+              <th key={share} scope="col" className="py-1 pl-2 text-right font-normal max-md:pl-1 max-md:whitespace-nowrap">
                 {t(`chart.${name}`)}
               </th>
             ))}
@@ -154,11 +161,11 @@ export function DayTable({ result, model }: Of) {
         <tbody className="font-figures">
           {tableDays(result.horizon_days).map((day) => (
             <tr key={day} className="h-7.75">
-              <th scope="row" className="pr-2 text-left font-normal whitespace-nowrap">
-                {t("chart.day", { day })}
+              <th scope="row" className="pr-2 text-left font-normal whitespace-nowrap max-md:pr-1">
+                {isPhone ? day : t("chart.day", { day })}
               </th>
-              {COLUMNS.map(([share]) => (
-                <td key={share} className={`pl-2 text-right ${share === "p50" ? "font-bold" : ""}`}>
+              {columns.map(([share]) => (
+                <td key={share} className={`pl-2 text-right max-md:pl-1 ${share === "p50" ? "font-bold" : ""}`}>
                   {formatPrice(fan[share][day] ?? NaN)}
                 </td>
               ))}

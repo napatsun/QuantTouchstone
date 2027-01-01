@@ -55,10 +55,47 @@ export function priceScale(about: {
   };
 }
 
+// Shares of the height of a phone: above and below what it shows, and for the label of a target out of sight.
+const EDGE = 0.03;
+export const FAR_LABEL = 0.19;
+
+/**
+ * The one of a phone. It has no lines that need the room, so it is only as high as the past, the 90% of
+ * both models and the target. A target that is further away than the other scale goes only gets the room
+ * for its label.
+ */
+export function phoneScale(about: Parameters<typeof priceScale>[0] & { target: number | null }): Scale {
+  const middle = Math.log(about.start);
+  const half = Math.max(0.005, WIDTHS * about.volatility * Math.sqrt(about.years));
+  const shown = [middle, ...about.inside.map(Math.log)];
+  const ends = (places: number[]) => {
+    const [least, most] = [Math.min(...places), Math.max(...places)];
+    const edge = Math.max(0.0025, ((most - least) * EDGE) / (1 - 2 * EDGE));
+    return [least - edge, most + edge] as const;
+  };
+  let [low, high] = ends(shown);
+  const wanted = about.target === null ? middle : Math.log(about.target);
+  if (Math.abs(wanted - middle) <= half) {
+    const [lower, higher] = ends([...shown, wanted]);
+    // The edge of a target does not go further than the target may.
+    low = Math.min(low, Math.max(lower, middle - half));
+    high = Math.max(high, Math.min(higher, middle + half));
+  } else if (wanted > high) {
+    high += ((high - low) * FAR_LABEL) / (1 - FAR_LABEL);
+  } else if (wanted < low) {
+    low -= ((high - low) * FAR_LABEL) / (1 - FAR_LABEL);
+  }
+  return {
+    low: Math.exp(low),
+    high: Math.exp(high),
+    of: (price) => (100 * (high - Math.log(price))) / (high - low),
+  };
+}
+
 const ROUND = [[1], [1, 3], [1, 2, 5], [1, 1.5, 2, 3, 5, 7]];
 
-/** Round prices, as many as there is room for with `gap` between two of them. */
-export function priceTicks({ low, high, of }: Scale, gap: number): number[] {
+/** Round prices, as many as there is room for with `gap` between two of them, and none outside of `room`. */
+export function priceTicks({ low, high, of }: Scale, gap: number, room: readonly [number, number] = [1, 99]): number[] {
   const powers: number[] = [];
   for (let power = Math.floor(Math.log10(low)); power <= Math.log10(high); power++) {
     powers.push(power);
@@ -70,7 +107,7 @@ export function priceTicks({ low, high, of }: Scale, gap: number): number[] {
   ];
   let best: number[] = [];
   for (const set of sets) {
-    const inside = set.filter((price) => price > 0 && of(price) >= 1 && of(price) <= 99);
+    const inside = set.filter((price) => price > 0 && of(price) >= room[0] && of(price) <= room[1]);
     const hasRoom = inside.every((price, at) => at === 0 || of(inside[at - 1]!) - of(price) >= gap);
     if (hasRoom && inside.length > best.length) {
       best = inside;
@@ -100,6 +137,37 @@ export function spread(places: number[], gap: number): number[] {
 export function targetPlace({ of }: Scale, target: number): { at: number; isOutside: "above" | "below" | null } {
   const at = of(target);
   return at < 0 ? { at: 0, isOutside: "above" } : at > 100 ? { at: 100, isOutside: "below" } : { at, isOutside: null };
+}
+
+/** In percent of the height of the chart on a phone: the label of the target, and the gap to its line. */
+const LABEL = { height: 15.5, gap: 2.5 };
+
+/**
+ * Where the label of the target is on a phone: not on the past and not over an edge. `width` is its share
+ * of the width, `past` has the heights of the closes, and the simulation starts at `start` percent.
+ */
+export function labelPlace(about: {
+  at: number;
+  width: number;
+  past: number[];
+  start: number;
+}): { isBelow: boolean; isLeft: boolean } {
+  const { at, width, past, start } = about;
+  const choices = [true, false].flatMap((isLeft) =>
+    [false, true].map((isBelow) => {
+      const top = isBelow ? at + LABEL.gap : at - LABEL.gap - LABEL.height;
+      const bottom = top + LABEL.height;
+      const under = past.filter((_, day) => {
+        const x = (start * day) / Math.max(1, past.length - 1);
+        return isLeft ? x <= 100 * width : x >= 100 * (1 - width);
+      });
+      // How far the nearest close is, or how deep it is in the label.
+      const away = Math.min(...under.map((y) => Math.max(top - y, y - bottom)), Infinity);
+      const isCut = top < 0 || bottom > 100;
+      return { isBelow, isLeft, worth: isCut ? -Infinity : Math.min(away, 1) };
+    }),
+  );
+  return choices.reduce((best, one) => (one.worth > best.worth ? one : best));
 }
 
 /** From `-past` to `horizon`. The simulation starts at 0. */

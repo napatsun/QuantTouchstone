@@ -1311,6 +1311,7 @@
     "start": "Choose an asset to start.",
     "chance": {
       "touch": "to touch {target} on at least one day",
+      "touch_brief": "to touch {target}",
       "touch_short": "to touch {target} on the way",
       "above": "to close above {target} on the last day",
       "above_short": "Above {target} on the last day: {chance}",
@@ -1350,6 +1351,8 @@
       "median": "Median",
       "low50": "Lower 50%",
       "low90": "Lower 90%",
+      "low5": "Low 5%",
+      "high95": "High 95%",
       "target": "Target {target}",
       "target_above": "↑ Target {target}, above the chart",
       "target_below": "↓ Target {target}, below the chart",

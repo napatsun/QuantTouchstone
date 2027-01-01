@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   across,
+  FAR_LABEL,
+  labelPlace,
   outside,
   pastDays,
   pastOf,
   pastStart,
+  phoneScale,
   priceScale,
   priceTicks,
   spread,
@@ -13,6 +16,8 @@ import {
 } from "../lib/simulation/scale";
 import { chanceOf, exampleOf, HORIZONS, tableDays, tailsOf, targetOf, textOfTarget } from "../lib/simulation/settings";
 import real from "./simulation-data.json";
+/** Real results of the API about the demo data, without a target. Only what the axis needs was kept. */
+import phone from "./simulation-phone-data.json";
 
 describe("the target", () => {
   it.each([
@@ -151,6 +156,95 @@ describe("the axis", () => {
   });
   it("counts the lines that leave it", () => {
     expect(outside([[69, 70], [69, 1000, 70], [1, 69]], narrow)).toBe(2);
+  });
+});
+
+describe("the axis of a phone", () => {
+  const cases = Object.entries(phone).flatMap(([symbol, { periods_per_year, closes, results }]) =>
+    Object.entries(results).map(([days, result]) => {
+      const horizon = Number(days);
+      const past = pastOf(closes, result.last_day, result.start_price, pastDays(horizon))!.map(({ close }) => close);
+      const { start_price: start, volatility, gbm, bootstrap } = result;
+      const years = horizon / periods_per_year;
+      const inside = [...past, ...[gbm, bootstrap].flatMap(({ p5, p95 }) => [...p5, ...p95])];
+      const about = { start, volatility, years, inside };
+      return { name: `${symbol} ${days}`, horizon, past, about, models: [gbm, bootstrap], usual: volatility * Math.sqrt(years) };
+    }),
+  );
+  type Case = (typeof cases)[number];
+  /** So many usual ranges away from the start. */
+  const away = ({ about, usual }: Case, times: number) => about.start * Math.exp(times * usual);
+  const heights = ({ models, horizon }: Case, { of }: ReturnType<typeof phoneScale>) =>
+    models.map(({ p5, p95 }) => of(p5[horizon]!) - of(p95[horizon]!));
+
+  it("has the cases that matter", () =>
+    expect(cases.map(({ name }) => name)).toEqual(["DM01 21", "DM01 63", "DM01 126", "DM01 252", "DMCOIN 252"]));
+
+  describe.each(cases)("$name", (one) => {
+    const { about, past, horizon } = one;
+    it.each([
+      ["no target", null],
+      ["a target near above", away(one, 1.2)],
+      ["a target near below", away(one, -1.2)],
+      ["a target in the past", past[0]!],
+    ])("gives the bands 70% of the height at least: %s", (_, target) => {
+      const scale = phoneScale({ ...about, target });
+      expect(Math.min(...heights(one, scale))).toBeGreaterThanOrEqual(70);
+      for (const price of target === null ? about.inside : [...about.inside, target]) {
+        expect(scale.of(price)).toBeGreaterThan(1);
+        expect(scale.of(price)).toBeLessThan(99);
+      }
+    });
+    it.each([3.9, -3.9])("still shows a target that is %s ranges away, and goes no further", (times) => {
+      const scale = phoneScale({ ...about, target: away(one, times) });
+      expect(targetPlace(scale, away(one, times)).isOutside).toBeNull();
+      expect(scale.high).toBeLessThanOrEqual(away(one, 4) * (1 + 1e-9));
+      expect(scale.low).toBeGreaterThanOrEqual(away(one, -4) * (1 - 1e-9));
+    });
+    it.each([
+      [4.1, "above"],
+      [100, "above"],
+      [-4.1, "below"],
+      [-100, "below"],
+    ] as const)("only has room for the label of a target that is %s ranges away", (times, side) => {
+      const scale = phoneScale({ ...about, target: away(one, times) });
+      const nearly = phoneScale({ ...about, target: away(one, times * 2) });
+      expect(targetPlace(scale, away(one, times)).isOutside).toBe(side);
+      expect(nearly).toMatchObject({ low: scale.low, high: scale.high });
+      expect(Math.min(...heights(one, scale))).toBeGreaterThanOrEqual(70);
+      const free = 100 * FAR_LABEL;
+      about.inside.forEach((price) => {
+        expect(scale.of(price)).toBeGreaterThan(side === "above" ? free : 1);
+        expect(scale.of(price)).toBeLessThan(side === "below" ? 100 - free : 99);
+      });
+      const room = side === "above" ? ([free, 99] as const) : ([1, 100 - free] as const);
+      expect(priceTicks(scale, 15, room).length).toBeGreaterThanOrEqual(2);
+    });
+    it("has two round numbers at least, and no label on the past or over an edge", () => {
+      for (let times = -4.5; times <= 4.5; times += 0.1) {
+        const target = away(one, times);
+        const scale = phoneScale({ ...about, target });
+        const ticks = priceTicks(scale, 15);
+        expect(ticks.length).toBeGreaterThanOrEqual(2);
+        ticks.forEach((tick, at) => {
+          expect(Number(tick.toPrecision(3))).toBe(tick);
+          expect(at === 0 || scale.of(ticks[at - 1]!) - scale.of(tick) >= 15).toBe(true);
+        });
+        const { at } = targetPlace(scale, target);
+        const start = across(0, past.length - 1, horizon);
+        const width = 0.45;
+        const { isBelow, isLeft } = labelPlace({ at, width, past: past.map(scale.of), start });
+        const top = isBelow ? at + 2.5 : at - 18;
+        expect(top).toBeGreaterThanOrEqual(0);
+        expect(top + 15.5).toBeLessThanOrEqual(100);
+        past.forEach((close, day) => {
+          const x = (start * day) / (past.length - 1);
+          const y = scale.of(close);
+          const isUnder = isLeft ? x <= 100 * width : x >= 100 * (1 - width);
+          expect(isUnder && y > top && y < top + 15.5).toBe(false);
+        });
+      }
+    });
   });
 });
 

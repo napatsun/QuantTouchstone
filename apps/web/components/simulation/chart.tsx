@@ -18,10 +18,13 @@ import {
   across,
   areaPath,
   type Close,
+  FAR_LABEL,
+  labelPlace,
   linePath,
   nearestLine,
   nextLine,
   outside,
+  phoneScale,
   pointOf,
   priceScale,
   priceTicks,
@@ -225,8 +228,8 @@ export function Chart(props: {
   const firstDay = 0 - before;
 
   const scale = useMemo(
-    () =>
-      priceScale({
+    () => {
+      const about = {
         start: result.start_price,
         volatility: result.volatility,
         years: result.horizon_days / yearDays,
@@ -234,8 +237,10 @@ export function Chart(props: {
           ...past.map(({ close }) => close),
           ...[result.gbm, result.bootstrap].flatMap(({ fan: { p5, p95 } }) => [...p5, ...p95]),
         ],
-      }),
-    [result, past, yearDays],
+      };
+      return isPhone ? phoneScale({ ...about, target: result.target_price }) : priceScale(about);
+    },
+    [result, past, yearDays, isPhone],
   );
   const from = useMemo(() => (day: number) => across(day, before, horizon), [before, horizon]);
 
@@ -312,7 +317,27 @@ export function Chart(props: {
     }
   }
 
-  const ticks = priceTicks(scale, isPhone ? TICK_GAP.phone : TICK_GAP.wide);
+  const place = target === null ? null : targetPlace(scale, target);
+  const label = useRef<HTMLSpanElement>(null);
+  const [labelWidth, setLabelWidth] = useState(0);
+  const hasPhoneLabel = isPhone && place !== null;
+  useEffect(() => {
+    const [box, text] = [slider.current, label.current];
+    if (!hasPhoneLabel || !box || !text) {
+      return;
+    }
+    const observer = new ResizeObserver(() => setLabelWidth(text.offsetWidth / Math.max(1, box.clientWidth)));
+    observer.observe(box);
+    observer.observe(text);
+    return () => observer.disconnect();
+  }, [hasPhoneLabel]);
+
+  // The label of a target that is out of sight can be as wide as the chart and its numbers.
+  const room = [
+    place?.isOutside === "above" ? 100 * FAR_LABEL : 1,
+    place?.isOutside === "below" ? 100 * (1 - FAR_LABEL) : 99,
+  ] as const;
+  const ticks = isPhone ? priceTicks(scale, TICK_GAP.phone, room) : priceTicks(scale, TICK_GAP.wide);
   const texts = tickTexts(ticks);
   const gutter = `${Math.max(...texts.map((text) => text.length), 2) + 1.5}ch`;
   const labels = LABELS.filter(([share]) => lines === null || share === "p50");
@@ -324,11 +349,10 @@ export function Chart(props: {
   const valueTexts = values.map(formatPrice);
   const ends = `calc(5.75rem + ${Math.max(...valueTexts.map((text) => text.length))}ch)`;
   const start = from(0);
-  const place = target === null ? null : targetPlace(scale, target);
-  // On a phone the label is at the left, unless the past is there.
-  const isBelow = place !== null && place.at < 9;
-  const labelAt = place === null ? 0 : place.at + (isBelow ? 6 : -6);
-  const isLeft = isPhone && past.every(({ close }) => Math.abs(scale.of(close) - labelAt) > 12);
+  const labelAt =
+    place !== null && isPhone
+      ? labelPlace({ at: place.at, width: labelWidth, past: past.map(({ close }) => scale.of(close)), start })
+      : { isBelow: place !== null && place.at < 9, isLeft: false };
   const now = reading();
   const left = from(isOnLine ? (lines.days[linePoint] ?? 0) : at);
   const targetText = target === null ? "" : formatPrice(target);
@@ -382,9 +406,13 @@ export function Chart(props: {
               />
             )}
             <span
+              ref={label}
               data-target-label
-              className={`pointer-events-none absolute rounded-control text-sm font-bold whitespace-nowrap ${isPhone ? "bg-surface/75" : "bg-bg/75 px-1"} ${isBelow ? "mt-1" : "-mt-1 -translate-y-full"}`}
-              style={{ top: `${place.at}%`, left: isLeft ? 0 : `calc(${start}% + 0.25rem)` }}
+              className={`pointer-events-none absolute rounded-control text-sm font-bold whitespace-nowrap ${isPhone ? "bg-surface/75" : "bg-bg/75 px-1"} ${labelAt.isBelow ? "mt-1" : "-mt-1 -translate-y-full"}`}
+              style={{
+                top: `${place.at}%`,
+                ...(labelAt.isLeft ? { left: 0 } : isPhone ? { right: 0 } : { left: `calc(${start}% + 0.25rem)` }),
+              }}
             >
               {t(place.isOutside === null ? "target" : `target_${place.isOutside}`, { target: targetText })}
             </span>

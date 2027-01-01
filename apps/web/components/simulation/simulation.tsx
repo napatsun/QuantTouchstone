@@ -28,7 +28,7 @@ export function Simulation() {
       <div className="mb-3 flex flex-wrap items-baseline gap-x-4 max-md:mb-2.5">
         <h1 className="text-title-phone font-bold md:text-title">{t("title")}</h1>
         {/* Always in sight: what follows is no forecast. */}
-        <p className="text-muted max-md:w-full max-[359px]:text-sm">
+        <p className="text-muted max-md:w-full max-[389px]:text-sm">
           <span className="md:hidden">{t("lead.plain")}</span>
           <span className="max-md:hidden">
             {isOpen && rounds !== null ? t("lead.rounds", { rounds }) : t("lead.plain")}
@@ -224,7 +224,7 @@ function WidePage({ store, now, notes, body, row }: Shared & { row: ReactNode })
           </div>
           <div className="min-w-0">
             {shape === "table" ? (
-              <DayTable result={shown.result} model={model} />
+              <DayTable result={shown.result} model={model} isPhone={false} />
             ) : shape === "lines" ? (
               <WithLines key={`${shown.id} ${model}`} done={shown} model={model} store={store} />
             ) : (
@@ -345,7 +345,7 @@ function PhonePage({ store, now, notes, body, rows }: Shared & { rows: ReactNode
             <Tails result={shown.result} model={model} />
           </div>
           <Fold title={t("table.open")}>
-            <DayTable result={shown.result} model={model} />
+            <DayTable result={shown.result} model={model} isPhone />
           </Fold>
           <Fold title={t("assumptions.title")}>
             <Assumptions result={shown.result} />
