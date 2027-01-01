@@ -476,7 +476,8 @@ def test_the_time_of_a_request(
     assert not paths.request.exists() and not paths.taken.exists()
 
 
-GOOD = {"id": str(uuid4()), "at": at(9).isoformat()}
+# The same in every process: CI compares the names of the tests, and this is in some of them.
+GOOD = {"id": "0b6f0c52-6a0e-4c6e-9d53-3f6b8f3f1a10", "at": at(9).isoformat()}
 
 
 @pytest.mark.parametrize(
