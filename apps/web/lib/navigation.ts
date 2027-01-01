@@ -35,13 +35,14 @@ export const GROUPS: Group[] = [
     name: "tools",
     pages: [
       { name: "check", path: "/check", isReady: true, hidesDemoStrip: true, hasSteps: true },
-      { name: "status", path: "/status", isReady: false },
+      { name: "status", path: "/status", isReady: true },
       { name: "settings", path: "/settings", isReady: true },
     ],
   },
 ];
 
 export const FOOTER: Page[] = [
+  { name: "status", path: "/status", isReady: true },
   { name: "settings", path: "/settings", isReady: true },
   { name: "privacy", path: "/privacy", isReady: false },
 ];

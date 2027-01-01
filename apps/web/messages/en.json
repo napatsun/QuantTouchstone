@@ -2,6 +2,7 @@
   "shell": {
     "skip": "Skip to the content",
     "menu": "Main menu",
+    "footer": "Links at the foot",
     "language": "Language: {name}",
     "to_first_page": "Back to the first page",
     "disclaimer": "This is not investment advice and does not guarantee future results.",
@@ -1413,6 +1414,288 @@
       "NOT_KEPT": "The lines of this result are not kept any more, because there are newer simulations. Simulate again to see them.",
       "NOT_RECORDED": "This result is older than the recording of lines. Simulate again to see them.",
       "PURGED": "The lines of this result were deleted together with its prices. Simulate again to see them."
+    }
+  },
+  "status": {
+    "title": "Data status",
+    "fetched": "Last successful fetch {time}",
+    "summary": {
+      "nothing_yet": "No data has been fetched yet",
+      "no_prices": "Real stock prices are not kept here",
+      "internal": "{count, plural, one {# internal job has} other {# internal jobs have}} a problem. See Good to know",
+      "but": "{head}, but {tail}",
+      "and": "{head}, and {tail}",
+      "then": "{head}. {tail}",
+      "only_late": "{head}. Only {name} is late, by {days, plural, one {# day} other {# days}}",
+      "head": {
+        "never": "Stock prices have not been fetched yet",
+        "incomplete": "Stock prices have never been complete",
+        "current": "Stock prices are up to date",
+        "behind": "Stock prices end on {date}. The latest day is not here yet",
+        "late": "Stock prices are {days, plural, one {# day} other {# days}} late. They end on {date}",
+        "late_ago": "Stock prices are late. The last complete run was {days, plural, one {# day} other {# days}} ago"
+      },
+      "tail": {
+        "late": "{name} is {days, plural, one {# day} other {# days}} late",
+        "late_ago": "{name} is late, last complete {days, plural, one {# day} other {# days}} ago",
+        "never": "{name} has not been fetched yet",
+        "incomplete": "{name} has never been complete",
+        "failed": "the last run of {name} failed",
+        "partial": "the last run of {name} got {received} of {expected}",
+        "partial_plain": "the last run of {name} was not complete",
+        "late_many": "{count, plural, one {# source is} other {# sources are}} late",
+        "lacking_many": "{count, plural, one {# source has} other {# sources have}} never been complete",
+        "failed_many": "the last run of {count} sources failed",
+        "partial_many": "the last run of {count} sources was not complete",
+        "late_and_lacking": "{late, plural, one {# source is} other {# sources are}} late and {lacking, plural, one {# has} other {# have}} never been complete",
+        "failed_and_partial": "the last run failed for {failed, plural, one {# source} other {# sources}} and was not complete for {partial}",
+        "running": "a new run is in progress",
+        "nothing_late": "nothing is late"
+      }
+    },
+    "demo": {
+      "ready": "The demo data is ready",
+      "never": "The demo data has not been made yet",
+      "running": "The demo data is being made",
+      "failed": "The last build of the demo data failed",
+      "about": "Every stock, fund and coin is made up. No real price is in it, so it is not updated every day",
+      "row": "Demo market",
+      "from": "Made by a random formula",
+      "gaps": "Dividends that may be missing in the simulated data",
+      "gaps_about": "This list is from simulated data, not from real stocks"
+    },
+    "list": {
+      "title": "How far the data goes",
+      "groups": {
+        "prices": "Prices",
+        "money": "Currency and interest",
+        "companies": "Companies",
+        "others": "Others"
+      },
+      "late": "{days, plural, one {# day} other {# days}} late",
+      "late_plain": "late",
+      "never": "Not fetched yet",
+      "incomplete": "Never complete",
+      "read": "Read {date}",
+      "checked": "Checked {date}",
+      "done": "Done {date}",
+      "same": "The same",
+      "differ": "{count, plural, one {# symbol differs} other {# symbols differ}}",
+      "check_failed": "Check failed",
+      "check_running": "Checking",
+      "check_never": "Not checked yet",
+      "check_incomplete": "Never checked with success",
+      "last_check": "Last success {date}",
+      "unknown": "A job that this page does not know yet"
+    },
+    "rows": {
+      "prices": {
+        "name": "Stocks and funds",
+        "inline": "stock prices",
+        "from": "Alpaca",
+        "effect": "Tests and simulations use prices only up to the last day there is. Past returns and ratios come from these prices too"
+      },
+      "btc": {
+        "name": "Bitcoin",
+        "inline": "Bitcoin",
+        "from": "Alpaca",
+        "effect": "Tests and simulations of Bitcoin use prices only up to the last day there is. Stock prices are not affected"
+      },
+      "indicators": {
+        "name": "Past returns",
+        "inline": "the past return data",
+        "from": "Calculated from prices",
+        "effect": "The % changes shown are of an older day, or missing"
+      },
+      "ecb": {
+        "name": "Baht rate",
+        "inline": "the baht rate",
+        "from": "ECB",
+        "effect": "No page uses this rate yet. Stock prices and test results are not affected. On days without the ECB, the rate of the Fed is used if there is one"
+      },
+      "fed": {
+        "name": "Baht rate, backup",
+        "inline": "the backup baht rate",
+        "from": "Fed, weekly",
+        "effect": "No page uses this rate yet. Stock prices and test results are not affected. It is only for days without the ECB"
+      },
+      "rates": {
+        "name": "Risk-free rate",
+        "inline": "the risk-free rate",
+        "from": "US Treasury",
+        "effect": "Tests and simulations can use the last rate for at most 5 business days. After that they cannot run, but on the backtest page you can type a rate"
+      },
+      "valuations": {
+        "name": "P/E and ratios",
+        "inline": "the P/E and ratio data",
+        "from": "Calculated from reports and prices",
+        "effect": "The P/E and the company value shown come from old prices, or are missing"
+      },
+      "sec": {
+        "name": "Company reports",
+        "inline": "the company report data",
+        "from": "SEC, weekly",
+        "effect": "Ratios and share counts may come from an earlier report, or are missing"
+      },
+      "index_check": {
+        "name": "S&P 500 list",
+        "inline": "the S&P 500 list check",
+        "from": "Wikipedia, weekly",
+        "effect": "This check only reports and changes no list, so other numbers stay the same"
+      }
+    },
+    "unknown_effect": "This page does not know this job yet, so it cannot say what is affected",
+    "internal": {
+      "cleanup": {
+        "name": "delete expired demo jobs",
+        "effect": "Expired demo jobs are still there. Market data is not affected"
+      },
+      "reference_index": {
+        "name": "load the S&P 500 list from our file",
+        "effect": "The list in the system may differ from the newest file"
+      },
+      "reference_assets": {
+        "name": "load the funds and Bitcoin from our file",
+        "effect": "The list in the system may differ from the newest file"
+      },
+      "approvals": {
+        "name": "load the first approvals from our file",
+        "effect": "New lines of the file may not be in the system yet. Approvals that are saved are not lost"
+      },
+      "failed": "Internal job failed: {name}",
+      "partial": "Internal job not complete: {name}",
+      "late": "Internal job late: {name}",
+      "last": "Last success {date}",
+      "never_done": "Never succeeded"
+    },
+    "notices": {
+      "title": "Good to know",
+      "failed": "The last run failed. The data from before is still there",
+      "failed_first": "The last run failed",
+      "partial": "The last run got {received} of {expected}. The date shown is of the last complete run",
+      "partial_first": "The last run got {received} of {expected}",
+      "partial_plain": "The last run was not complete",
+      "nothing_new": "The last run succeeded, but the source had no newer day",
+      "not_late": "This does not count as late yet",
+      "error": "Message from the system",
+      "running_title": "In progress: {names}",
+      "running": "Load this page again to see the result. If it stays like this for long, the run may have been stopped halfway, and the next one starts again",
+      "and": "{first}, {second}",
+      "gap": "{symbol} may miss {count, plural, one {# dividend} other {# dividends}}",
+      "gap_about": "From {from} to {to}. The total return of that time may be lower than it really was",
+      "gaps_all": "Show all {count} possible missing dividends",
+      "gaps_less": "Show only the first 3",
+      "size": "The database is over {limit} MB",
+      "size_about": "It now uses {size} MB"
+    },
+    "table": {
+      "open": "Show amounts and fetch times",
+      "close": "Hide amounts and fetch times",
+      "data": "Data",
+      "got": "Received",
+      "done": "Last success",
+      "of": "{received} of {expected}",
+      "days": "{count} days",
+      "count": "{count} items",
+      "failed": "Failed",
+      "running": "In progress",
+      "none": "No amount",
+      "never": "Never succeeded",
+      "note": "Amounts are of the last run",
+      "size": "The database uses {size} MB. There is a warning above {limit} MB"
+    },
+    "credits": {
+      "title": "Where the data comes from",
+      "new_tab": "(opens a new tab)",
+      "alpaca": "Prices from {source}, for private use only",
+      "ecb": "Baht rate calculated by us from rates of the {source}",
+      "fed": "Backup baht rate from {source}",
+      "us_treasury": "Risk-free rate from the {source}",
+      "sec_edgar": "Company reports from {source}",
+      "wikipedia": "S&P 500 list from {source}, used under {license}",
+      "names": {
+        "alpaca": "Alpaca",
+        "ecb": "ECB",
+        "fed": "Fed H.10",
+        "us_treasury": "US Treasury",
+        "sec_edgar": "SEC EDGAR",
+        "wikipedia": "Wikipedia",
+        "license": "CC BY-SA 4.0"
+      }
+    },
+    "shares": {
+      "waiting": "Waiting for you",
+      "approved_title": "Approved",
+      "problem_title": "Share counts that wait for approval",
+      "title": "{symbol}: share count waits for approval",
+      "cover": "The new report says {cover} shares on its cover",
+      "proposal": "If you approve, {left} shares are left out and {use} are used",
+      "proposal_all": "If you approve, all of them are used",
+      "now_empty": "Until then the share count is empty, and so are the company value and P/B",
+      "now_last": "Until then the earlier count of {current} shares is used",
+      "revoked": "You took the approval back. {symbol} is not approved automatically until you approve one yourself",
+      "approve": "Approve",
+      "report": "See report",
+      "report_of": "of {symbol} (opens a new tab)",
+      "of": "{symbol}",
+      "no_report": "There is no button to the report, because its link is not an https address of sec.gov",
+      "confirm": {
+        "title": "Use this share count for {symbol}?",
+        "cover": "On the cover, as of {date}",
+        "left": "Left out",
+        "use": "Will be used",
+        "method": "How the system found it",
+        "compared": "The system compared the cover with {count} shares. This may be the average of the quarter or the count of the balance sheet. The stored data does not say which",
+        "later": "The numbers on the site change after the next run that reads reports and calculates",
+        "yes": "Confirm",
+        "no": "Cancel",
+        "sending": "Saving"
+      },
+      "approved": {
+        "title": "{symbol} is approved",
+        "by_system": "{symbol} was approved automatically",
+        "use": "{use} shares will be used. The numbers on the site change after the next run that reads reports and calculates",
+        "revoke": "Take approval back",
+        "sending": "Taking it back"
+      },
+      "blocked": {
+        "text": "{symbol} cannot be approved here and needs the command, because",
+        "NO_PROPOSAL": "the system did not find a number to use. Read the report, then give the number and a reason",
+        "PROPOSAL_OUT_OF_RANGE": "the proposed number cannot be used. It is not above 0, or it is more than the cover says",
+        "UNVESTED_SHARES": "the last approval has shares that are not vested. Give the number of the new report",
+        "OTHER_DAY": "the last approval left out a number of another day. Give the new number and its date",
+        "AFTER_MERGER": "the last approval is about shares after a merger. Check if this report is of after the merger",
+        "other": "of a reason that this page does not know ({code})",
+        "fill": "Replace {blanks} with real values before you run it",
+        "command": "Command for {symbol}",
+        "copy": "Copy command",
+        "copied": "Copied",
+        "copy_failed": "Could not copy. Select the text and copy it"
+      },
+      "messages": {
+        "approved": "{symbol} is approved. {use} shares will be used after the next run that reads reports and calculates",
+        "revoked": "The approval of {symbol} was taken back. It is not approved automatically until you approve one yourself",
+        "approved_gone": "The approval of {symbol} is saved, and it is no longer in the list",
+        "revoked_gone": "The approval of {symbol} was taken back, but it is not in the list now. It comes back after the next run that reads reports",
+        "saved_not_loaded": "{symbol} is saved, but the new list could not be loaded",
+        "changed": "The data of {symbol} changed while this was open, so this is the first step again. Check the numbers before you approve",
+        "gone": "{symbol} is no longer in the list. Nothing was saved",
+        "ingest_running": "Data is being fetched, or a qts command is running, so this cannot be saved yet. Wait until it is done and press again",
+        "report_changed": "The report or the numbers of {symbol} changed. Nothing was saved. The list is new now, so check the numbers again",
+        "not_waiting": "{symbol} does not wait for approval any more. Nothing was saved",
+        "already_decided": "This report of {symbol} was approved with another number. Nothing was saved. To change it, take that approval back first",
+        "only_command": "{symbol} has to be approved with the command. Nothing was saved",
+        "not_found": "{symbol} or the approval of this report was not found. It may have left the index. Nothing was saved",
+        "rate_limited": "That was too often, and nothing was saved. Wait {seconds} seconds and press again",
+        "not_sent": "The request could not be sent, so nothing was saved. Press again",
+        "unsure": "It is not certain that the request for {symbol} arrived, and the new list could not be loaded. Load the list to see the result before you press again",
+        "unsure_waiting": "The request to approve {symbol} got no answer. When we looked, there was no approval. Check the numbers, then you can press again",
+        "unsure_approved": "The request to take back {symbol} got no answer. When we looked, it was still approved. You can press again",
+        "unsure_gone": "The request for {symbol} got no answer, and it is no longer in the list, so the result is not known",
+        "other": "{symbol}: {text}",
+        "reload": "Load the list again",
+        "reloading": "Loading the list"
+      }
     }
   },
   "markets": {

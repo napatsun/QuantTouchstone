@@ -13,7 +13,7 @@ import { Themes } from "../components/theme";
 import type { Language } from "../i18n/languages";
 import * as languages from "../i18n/languages";
 import type { Session } from "../lib/login/session";
-import { GROUPS } from "../lib/navigation";
+import { FOOTER, GROUPS } from "../lib/navigation";
 import english from "../messages/en.json";
 import thai from "../messages/th.json";
 
@@ -234,11 +234,27 @@ describe("the navigation", () => {
     window.removeEventListener(TAB_AGAIN, heard);
   });
 
-  it("links to the settings from the foot of every page, and not to pages that do not exist", () => {
+  const foot = () => {
+    const links = within(screen.getByRole("contentinfo")).getAllByRole("link");
+    return links.map((link) => link.getAttribute("href"));
+  };
+
+  it("links to two pages from the foot of every page, and not to pages that do not exist", () => {
     show(<Shell>x</Shell>);
-    const footer = screen.getByRole("contentinfo");
-    expect(footer.textContent).toContain(thai.shell.disclaimer);
-    const links = within(footer).getAllByRole("link");
-    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/th/settings"]);
+    expect(screen.getByRole("contentinfo").textContent).toContain(thai.shell.disclaimer);
+    expect(foot()).toEqual(["/th/status", "/th/settings"]);
+  });
+
+  it.each(["th", "en"] as const)("has room for the third link, which comes later (%s)", (language) => {
+    show(<Shell footer={FOOTER.map((page) => ({ ...page, isReady: true }))}>x</Shell>, language);
+    expect(foot()).toEqual([`/${language}/status`, `/${language}/settings`, `/${language}/privacy`]);
+    for (const link of within(screen.getByRole("contentinfo")).getAllByRole("link")) {
+      expect(link.className).toContain("whitespace-nowrap"); // it goes to the next line as a whole
+    }
+  });
+
+  it("has the three pages of the tools as tabs", () => {
+    const pages = GROUPS.find(({ name }) => name === "tools")!.pages.filter(({ isReady }) => isReady);
+    expect(pages.map(({ name }) => name)).toEqual(["check", "status", "settings"]);
   });
 });
