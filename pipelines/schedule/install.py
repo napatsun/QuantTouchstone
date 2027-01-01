@@ -265,7 +265,7 @@ class Launchd:
             for folder in (place.app, place.logs):
                 if folder.exists():
                     shutil.rmtree(folder)
-            for file in (place.config, place.state, place.root / "lock"):
+            for file in (place.config, place.state, place.root / "lock", *place.updates.own):
                 file.unlink(missing_ok=True)
             if place.root.exists() and not any(place.root.iterdir()):
                 place.root.rmdir()
