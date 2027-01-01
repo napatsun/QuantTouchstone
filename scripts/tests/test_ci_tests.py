@@ -118,16 +118,39 @@ def test_a_group_without_results_is_a_problem(results: Path) -> None:
     assert problems(results) == [
         "the coverage of core is missing",
         "the list of tests of core is missing",
-        "did not run: core::test",
+        "did not run: core::test (in the code: 1, ran: 0)",
     ]
 
 
 def test_every_test_runs_exactly_once(results: Path) -> None:
     write(results / "tests-core", ["api-1::test", "other::test"])
     assert problems(results) == [
-        "did not run: core::test",
-        "ran more than once: api-1::test",
-        "ran but is not in the full list: other::test",
+        "ran too often: api-1::test (in the code: 1, ran: 2)",
+        "did not run: core::test (in the code: 1, ran: 0)",
+        "ran but is not in the full list: other::test (in the code: 0, ran: 1)",
+    ]
+
+
+def test_only_a_memory_address_is_cut_from_a_name() -> None:
+    name = "a/test_a.py::test_b[<x.Y object at 0x7fbe75C8b250>-0x1f-at 0x-look at 10]"
+    assert ci_tests.stable(name) == "a/test_a.py::test_b[<x.Y object>-0x1f-at 0x-look at 10]"
+
+
+@pytest.mark.parametrize(
+    ("times", "problem"), [(1, "did not run"), (2, None), (3, "ran too often")]
+)
+def test_tests_that_share_a_name_are_counted(times: int, problem: str | None) -> None:
+    name = "a/test_a.py::test_b[<Y object{}>]"
+    expected = [name.format(f" at 0x{number:x}") for number in (10, 11)]
+    ran = [name.format(f" at 0x{number:x}") for number in range(20, 20 + times)]
+    found = [f"{problem}: {name.format('')} (in the code: 2, ran: {times})"] if problem else []
+    assert ci_tests.compare(expected, ran) == found
+
+
+def test_a_normal_test_must_not_run_twice() -> None:
+    test = "a/test_a.py::test_b"
+    assert ci_tests.compare([test], [test, test]) == [
+        f"ran too often: {test} (in the code: 1, ran: 2)"
     ]
 
 

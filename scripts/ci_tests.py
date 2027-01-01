@@ -42,6 +42,7 @@ BY_FILE = {f"{FOLDERS[g]}/test_{name}.py": g for g, names in FILES.items() for n
 GROUPS = tuple(sorted({*FILES, *THE_REST.values()}))
 
 PYTHON_TEST = re.compile(r"(.*/)?(test_[^/]*|[^/]*_test)\.py")
+ADDRESS = re.compile(r" at 0x[0-9a-fA-F]+")
 WEB_TEST = re.compile(r"(.*/)?[^/]*\.(test|spec)\.[cm]?[jt]sx?")
 
 
@@ -156,14 +157,28 @@ def coverage_problem(file: Path) -> str | None:
         data.close()
 
 
+def stable(test: str) -> str:
+    """The name without the memory address that Python prints for some objects.
+
+    The address is new in every process. Without it, tests of one file can share a name. Then only
+    their number is checked, not which of them ran. They are always in the same group.
+    """
+    return ADDRESS.sub("", test)
+
+
 def compare(expected: list[str], ran: list[str]) -> list[str]:
-    """Every test exactly once."""
-    wanted, got = Counter(expected), Counter(ran)
-    return [
-        *(f"did not run: {test}" for test in sorted(wanted - got)),
-        *(f"ran more than once: {test}" for test in sorted(got) if got[test] > 1),
-        *(f"ran but is not in the full list: {test}" for test in sorted(got.keys() - wanted)),
-    ]
+    """Every test exactly once: each name as often as in the full list."""
+    wanted, got = Counter(map(stable, expected)), Counter(map(stable, ran))
+    problems = []
+    for test in sorted(wanted.keys() | got.keys()):
+        count = f"{test} (in the code: {wanted[test]}, ran: {got[test]})"
+        if got[test] < wanted[test]:
+            problems.append(f"did not run: {count}")
+        elif not wanted[test]:
+            problems.append(f"ran but is not in the full list: {count}")
+        elif got[test] > wanted[test]:
+            problems.append(f"ran too often: {count}")
+    return problems
 
 
 def find_problems(results: Path, files: list[str], expected: list[str]) -> list[str]:
