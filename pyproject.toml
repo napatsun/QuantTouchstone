@@ -73,6 +73,7 @@ select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF"]
 "conftest.py" = ["S101", "S603", "S608"]
 "apps/web/fonts/make_fonts.py" = ["E501", "S101"] # copied from the design as it is
 "scripts/api_types.py" = ["S603", "S607"] # starts one fixed command
+"scripts/ci_tests.py" = ["S603", "S607"] # starts one fixed command
 "scripts/dev.py" = ["S603", "S607"] # starts fixed local commands only
 "scripts/with_test_database.py" = ["S603", "S607"] # the same, and the command of the Makefile
 

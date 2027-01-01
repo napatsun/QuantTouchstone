@@ -1,6 +1,6 @@
 # Works with GNU Make 3.81, the version that comes with macOS.
 .DEFAULT_GOAL := help
-.PHONY: help dev test lint install
+.PHONY: help dev test coverage-limits lint install
 
 UV_RUN := uv run --no-sync
 
@@ -12,9 +12,13 @@ dev: install ## Start Postgres, the API and web on 127.0.0.1 (Ctrl+C to stop)
 
 test: install ## Run all tests on a temporary Postgres and check the coverage limits
 	@$(UV_RUN) python scripts/with_test_database.py pytest -m "not slow" --cov --cov-report=
+	@$(MAKE) --no-print-directory coverage-limits
+	pnpm --dir apps/web run test
+
+# For `make test` and CI, so both use the same limits.
+coverage-limits:
 	$(UV_RUN) coverage report --include='packages/quanttouchstone/*' --fail-under=90
 	$(UV_RUN) coverage report --include='apps/api/*,pipelines/*' --fail-under=70
-	pnpm --dir apps/web run test
 
 lint: install ## Check format, types and import rules
 	$(UV_RUN) ruff format --check .
