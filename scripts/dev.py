@@ -10,6 +10,7 @@ import time
 from collections.abc import Mapping
 from pathlib import Path
 
+from app.db.rights import market_key
 from dotenv import dotenv_values
 from setup_env import setup_env
 from sqlalchemy.engine import make_url
@@ -29,7 +30,18 @@ SERVICES = {
 MIGRATE = ["alembic", "-c", "db/alembic.ini", "upgrade", "head"]
 BUILD_DEMO = ["qts", "demo", "build", "--seed", "42", "--if-needed"]
 
-# The variables marked "web" in spec 02, section 9. The web process gets nothing else from .env.
+# What the code of each service reads today: the column "ใช้แล้วตอนนี้" of spec 02, section 9. A service
+# gets nothing else from .env, and these never from the shell. The migration and the demo data run
+# with the variables of the API. A test fails when the code of the API reads one that is not here.
+API_VARIABLES = (
+    "RUN_MODE",
+    "DATABASE_URL",
+    "API_JWT_SECRET",
+    "OWNER_GITHUB_ID",
+    "WEB_ORIGIN",
+    "RF_THB_ANNUAL",
+    "VISITOR_TICKET_SECRET",
+)
 WEB_VARIABLES = (
     "RUN_MODE",
     "API_JWT_SECRET",
@@ -66,6 +78,7 @@ def require_free_port(port: int, purpose: str) -> None:
 
 
 def start_database() -> None:
+    """With the whole shell, unlike the services: DOCKER_HOST or DOCKER_CONTEXT may be needed."""
     if shutil.which("docker") is None:
         raise DevError("Docker is not installed")
     if subprocess.run(["docker", "info"], capture_output=True).returncode != 0:
@@ -108,11 +121,40 @@ def run_step(command: list[str], env: Mapping[str, str], failure: str) -> None:
 
 
 def service_environments(env_file: Path, shell: Mapping[str, str]) -> dict[str, dict[str, str]]:
-    """The environment of each service. Values in .env win over the shell, for both services."""
+    """The environment of each service: a few variables of the shell, and its own ones of .env."""
     values = {k: v for k, v in dotenv_values(env_file, interpolate=False).items() if v is not None}
+    refuse_market_keys(values, shell)  # first: afterwards the services cannot see the keys
     system = {name: shell[name] for name in SYSTEM_VARIABLES if name in shell}
-    web = {name: values[name] for name in WEB_VARIABLES if name in values}
-    return {"API": {**shell, **values}, "web": system | web}
+    return {
+        service: system | {name: values[name] for name in names if name in values}
+        for service, names in (("API", API_VARIABLES), ("web", WEB_VARIABLES))
+    }
+
+
+def refuse_market_keys(values: Mapping[str, str], shell: Mapping[str, str]) -> None:
+    """The check that the API and the web make when they start, for what they do not get.
+
+    An empty key is no key. Never prints a value.
+    """
+    if not is_set("RUN_MODE", values) and shell.get("RUN_MODE", "").strip() not in ("", "local"):
+        raise DevError(
+            "RUN_MODE is set in the shell but not in .env, and only .env is used. Set it in .env"
+        )
+    mode = values.get("RUN_MODE", "local")
+    for place, env in ((".env", values), ("the shell", shell)):
+        if name := market_key({**env, "RUN_MODE": mode}):
+            raise DevError(f"{name} in {place} must not be set when RUN_MODE is not local")
+
+
+def is_set(name: str, env: Mapping[str, str]) -> bool:
+    return env.get(name, "").strip() != ""
+
+
+def warn_about_shell(api: Mapping[str, str], shell: Mapping[str, str]) -> None:
+    """Variables of the API that were exported and are missing or empty in .env. Only the names."""
+    names = [name for name in API_VARIABLES if is_set(name, shell) and not is_set(name, api)]
+    if names:
+        say(f"WARNING: not used, because only set in the shell. Move to .env: {', '.join(names)}")
 
 
 def stop(processes: dict[str, subprocess.Popen[bytes]]) -> None:
@@ -130,7 +172,7 @@ def stop(processes: dict[str, subprocess.Popen[bytes]]) -> None:
             time.sleep(0.1)
 
 
-def run_services() -> None:
+def run_services(environments: Mapping[str, Mapping[str, str]]) -> None:
     """Run the API and web until Ctrl+C, or until one of them stops."""
     stopping = False
 
@@ -141,7 +183,6 @@ def run_services() -> None:
     for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, request_stop)
 
-    environments = service_environments(ROOT / ".env", os.environ)
     processes: dict[str, subprocess.Popen[bytes]] = {}
     try:
         for name, command in SERVICES.items():
@@ -167,7 +208,9 @@ def main() -> int:
         require_free_port(WEB_PORT, "web")
         say("1/5 .env")
         setup_env(ROOT)
-        env = service_environments(ROOT / ".env", os.environ)["API"]
+        environments = service_environments(ROOT / ".env", os.environ)
+        env = environments["API"]
+        warn_about_shell(env, os.environ)
         require_local_database(env.get("DATABASE_URL", ""))
         say("2/5 Postgres")
         start_database()
@@ -176,7 +219,7 @@ def main() -> int:
         say("4/5 demo data")
         run_step(BUILD_DEMO, env, "the demo data could not be built")
         say("5/5 API and web")
-        run_services()
+        run_services(environments)
     except (DevError, OSError) as error:
         print(f"[dev] FAILED: {error}", file=sys.stderr, flush=True)
         return 1
