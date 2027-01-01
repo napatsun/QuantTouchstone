@@ -9,7 +9,7 @@ import { GROUPS, hidesDemoStrip } from "../lib/navigation";
 
 /**
  * On top of every page, from the first moment. It goes away when the login of the owner is known, and
- * on a page that says so in lib/navigation.ts because it shows what the visitor brought.
+ * on a page that says so in lib/navigation.ts because it has no simulated data.
  * On the first page it always stays, because the chart there is simulated for everybody.
  */
 export function DemoStrip({ groups = GROUPS }: { groups?: typeof GROUPS }) {

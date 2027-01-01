@@ -3,6 +3,8 @@
  * choice shows the data of the owner (spec 11, section 6).
  */
 
+import { inTab } from "../browser-storage";
+
 export type Choice = "mine" | "demo";
 const NAME = "mode";
 
@@ -11,7 +13,7 @@ const listeners = new Set<() => void>();
 
 function read(): Choice {
   try {
-    return sessionStorage.getItem(NAME) === "demo" ? "demo" : "mine";
+    return inTab.getItem(NAME) === "demo" ? "demo" : "mine";
   } catch {
     return "mine";
   }
@@ -23,9 +25,9 @@ export const choice = {
     chosen = next;
     try {
       if (next === "demo") {
-        sessionStorage.setItem(NAME, next);
+        inTab.setItem(NAME, next);
       } else {
-        sessionStorage.removeItem(NAME);
+        inTab.removeItem(NAME);
       }
     } catch {
       // It lasts until the page is closed.

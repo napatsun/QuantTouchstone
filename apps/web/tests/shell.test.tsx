@@ -239,18 +239,17 @@ describe("the navigation", () => {
     return links.map((link) => link.getAttribute("href"));
   };
 
-  it("links to two pages from the foot of every page, and not to pages that do not exist", () => {
-    show(<Shell>x</Shell>);
-    expect(screen.getByRole("contentinfo").textContent).toContain(thai.shell.disclaimer);
-    expect(foot()).toEqual(["/th/status", "/th/settings"]);
-  });
-
-  it.each(["th", "en"] as const)("has room for the third link, which comes later (%s)", (language) => {
-    show(<Shell footer={FOOTER.map((page) => ({ ...page, isReady: true }))}>x</Shell>, language);
+  it.each(["th", "en"] as const)("links to three pages from the foot of every page (%s)", (language) => {
+    show(<Shell>x</Shell>, language);
     expect(foot()).toEqual([`/${language}/status`, `/${language}/settings`, `/${language}/privacy`]);
     for (const link of within(screen.getByRole("contentinfo")).getAllByRole("link")) {
       expect(link.className).toContain("whitespace-nowrap"); // it goes to the next line as a whole
     }
+  });
+
+  it("does not link from the foot to a page that does not exist", () => {
+    show(<Shell footer={FOOTER.map((page) => ({ ...page, isReady: page.name !== "privacy" }))}>x</Shell>);
+    expect(foot()).toEqual(["/th/status", "/th/settings"]);
   });
 
   it("has the three pages of the tools as tabs", () => {
