@@ -42,7 +42,7 @@ export function fit(
 }
 
 /** Without a canvas, as in a test, every letter is as wide as a wide one. */
-const guess: Measure = (text, isBold) => text.length * (isBold ? 0.72 : 0.66);
+export const guess: Measure = (text, isBold) => text.length * (isBold ? 0.72 : 0.66);
 
 /** By the fonts of the page. They must be there already. */
 export function measureIn(family: string): Measure {

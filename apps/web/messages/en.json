@@ -1709,9 +1709,9 @@
       "ytd": "YTD"
     },
     "in": {
-      "1d": "in 1 day",
-      "1w": "in 1 week",
-      "1m": "in 1 month",
+      "1d": "in 1\u00a0day",
+      "1w": "in 1\u00a0week",
+      "1m": "in 1\u00a0month",
       "ytd": "since the start of the year"
     },
     "views": {
@@ -1772,7 +1772,7 @@
     },
     "table": {
       "caption": "All stocks. Press the head of a column to sort",
-      "more": "Third column",
+      "more": "Also show",
       "unit": "billion USD",
       "columns": {
         "symbol": "Stock",
@@ -1786,7 +1786,7 @@
     "ground": {
       "closing": "Closing prices.",
       "closing_day": "Closing prices up to {day}.",
-      "complete": "{count, number} of {members, number} stocks have all the data.",
+      "complete": "{count, number} of {members, number}\u00a0stocks have all the data.",
       "no_cap": "{count, number} without a market cap are not on the map, but in the table.",
       "other_day": "{count, number} with a price of another day count neither as up nor as down, and are not in the change of a group.",
       "cap_day": "The market caps are of {day}.",

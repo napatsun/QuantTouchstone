@@ -3,8 +3,8 @@
 import { useLocale, useTranslations } from "next-intl";
 import { type KeyboardEvent, memo, type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 
-import { formatChange, formatDate, formatMarketCap, formatPlain, formatPrice } from "../../lib/format";
-import { fit, type Line, type Measure, measureIn } from "../../lib/markets/fit";
+import { formatChange, formatMarketCap, formatPlain, formatPrice } from "../../lib/format";
+import { fit, guess, type Line, type Measure, measureIn } from "../../lib/markets/fit";
 import {
   countsOf,
   edgesOf,
@@ -16,8 +16,9 @@ import {
   STEPS,
   type Stock,
 } from "../../lib/markets/stocks";
+import { tallest, type Told } from "../../lib/markets/room";
 import { type Box, nearest, neighbour, treemap } from "../../lib/markets/treemap";
-import { Change, useSectorName, useStockName, useWhy } from "./texts";
+import { Change, Parts, useDay, useSectorName, useStockName, useWhy } from "./texts";
 
 const HEAD = 24;
 const TEXT = { xl: "text-xl", lg: "text-lg", base: "text-base", sm: "text-sm" };
@@ -113,46 +114,42 @@ function usePlace() {
   return { place, width, measure };
 }
 
-/** Everything about one stock in one sentence, for a screen reader. */
-function useStockText(map: Heatmap): (stock: Stock) => string {
+/** What there is to say about a stock: its name, its group, its change, and the rest. */
+function useTold(map: Heatmap): (stock: Stock) => Told & { sector: string; change: string } {
   const t = useTranslations("markets.reading");
   const language = useLocale();
-  const [sectorOf, nameOf, why] = [useSectorName(), useStockName(), useWhy()];
-  return (stock) =>
-    [
-      `${stock.symbol} ${nameOf(stock)}`,
-      sectorOf(stock.sector),
-      stock.change === null ? why(stock, "change") : formatChange(stock.change),
-      stock.price !== null && t("price", { price: formatPrice(stock.price) }),
-      stock.class_market_cap !== null && t("cap", { cap: formatMarketCap(stock.class_market_cap, language) }),
-      ...daysOf(stock, map, language, t),
-    ]
-      .filter(Boolean)
-      .join(", ");
-}
-
-type ReadingTexts = (key: "price_day" | "cap_day" | "both_day", values: { day: string }) => string;
-/** Only the days that are not the day of the whole page, and one text when both are the same. */
-function daysOf(stock: Stock, map: Heatmap, language: "th" | "en", t: ReadingTexts): string[] {
-  const { as_of: day, market_cap_as_of: capDay } = stock;
-  const isOther = (one: string | null): one is string => one !== null && one !== map.reference_day;
-  if (isOther(day) && day === capDay) {
-    return [t("both_day", { day: formatDate(day, language) })];
-  }
-  return [
-    ...(isOther(day) ? [t("price_day", { day: formatDate(day, language) })] : []),
-    ...(isOther(capDay) ? [t("cap_day", { day: formatDate(capDay, language) })] : []),
-  ];
+  const [sectorOf, nameOf, why, dayOf] = [useSectorName(), useStockName(), useWhy(), useDay()];
+  return (stock) => {
+    const { price, change, class_market_cap: cap, as_of: day, market_cap_as_of: capDay } = stock;
+    // Only the days that are not the day of the whole page, and one text when both are the same.
+    const isOther = (one: string | null): one is string => one !== null && one !== map.reference_day;
+    const days =
+      isOther(day) && day === capDay
+        ? [t("both_day", { day: dayOf(day) })]
+        : [
+            ...(isOther(day) ? [t("price_day", { day: dayOf(day) })] : []),
+            ...(isOther(capDay) ? [t("cap_day", { day: dayOf(capDay) })] : []),
+          ];
+    return {
+      name: nameOf(stock),
+      sector: sectorOf(stock.sector),
+      change: change === null ? why(stock, "change") : formatChange(change),
+      parts: [
+        ...(price === null ? [] : [t("price", { price: formatPrice(price) })]),
+        cap === null ? why(stock, "class_market_cap") : t("cap", { cap: formatMarketCap(cap, language) }),
+        ...days,
+      ],
+    };
+  };
 }
 
 export function MarketMap({ map, isPhone }: { map: Heatmap; isPhone: boolean }) {
   const t = useTranslations("markets.map");
+  const legend = useTranslations("markets.legend");
   const sectorOf = useSectorName();
-  const textOf = useStockText(map);
+  const toldOf = useTold(map);
   const { place, width, measure } = usePlace();
   const [chosen, setChosen] = useState<number | null>(null);
-  // Room for the longest text, so that the map does not move when a cell is chosen.
-  const hasDays = map.items.some((stock) => daysOf(stock, map, "en", String).length > 0);
   const height = heightOf(map.items.length, isPhone);
   const { cells, names } = useMemo(
     () =>
@@ -164,12 +161,34 @@ export function MarketMap({ map, isPhone }: { map: Heatmap; isPhone: boolean }) 
     [map, width, height, measure],
   );
   const texts = useMemo(
-    () => cells.map(({ stock }) => textOf(stock)),
+    // Everything about one stock in one sentence, for a screen reader.
+    () =>
+      cells.map(({ stock }) => {
+        const { name, sector, change, parts } = toldOf(stock);
+        return [`${stock.symbol} ${name}`, sector, change, ...parts].join(", ");
+      }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [cells],
   );
   const at = cells.findIndex(({ stock }) => stock.instrument_id === chosen);
   const cell = cells[at];
+  const reading = cell && (
+    // A screen reader gets the same from the chosen option.
+    <div aria-hidden data-reading>
+      <Reading stock={cell.stock} told={toldOf(cell.stock)} />
+    </div>
+  );
+  const tall = useMemo(() => {
+    const told = (stock: Stock) => {
+      const { name, sector, change, parts } = toldOf(stock);
+      return { name: `${stock.symbol} ${name} ${sector}`, parts: [change, ...parts] };
+    };
+    // The map goes to the edges of the screen, and the text does not.
+    const sizes = { width: width - 40, name: 16, part: 14, between: 11 };
+    const onMap = map.items.filter(({ class_market_cap: cap }) => cap !== null);
+    return isPhone ? tallest(onMap, told, sizes, measure ?? guess) : [];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, width, measure, isPhone]);
   const choose = (next: number) => setChosen(cells[next]?.stock.instrument_id ?? null);
 
   useEffect(() => {
@@ -204,9 +223,26 @@ export function MarketMap({ map, isPhone }: { map: Heatmap; isPhone: boolean }) 
     <section aria-label={t("label")}>
       {/* It stays in sight while one looks at the lower part of a long map. */}
       <div className={`z-10 bg-bg pb-1.5 ${cell ? "sticky top-0" : ""}`}>
-        <div className={`md:min-h-13 ${hasDays ? "min-h-30 max-[359px]:min-h-34" : "min-h-24 max-[359px]:min-h-28"}`}>
-          {cell ? <Reading stock={cell.stock} map={map} /> : <Summary map={map} />}
-        </div>
+        {isPhone ? (
+          // All of them are in one place, so it is as tall as the tallest, and the map never moves.
+          <div className="grid *:col-start-1 *:row-start-1 *:min-w-0">
+            <div className={cell ? "invisible" : ""} data-idle>
+              <Summary map={map} />
+              <div className={`text-sm leading-snug text-muted ${kindsLeftOut(map).length < 2 ? "mt-2" : "mt-0.5"}`}>
+                <Scale period={map.period} />
+                <p>{legend("tap")}</p>
+              </div>
+            </div>
+            {tall.map((stock) => (
+              <div key={stock.instrument_id} className="invisible" aria-hidden data-room>
+                <Reading stock={stock} told={toldOf(stock)} />
+              </div>
+            ))}
+            {cell && reading}
+          </div>
+        ) : (
+          <div className="min-h-13">{reading ?? <Summary map={map} />}</div>
+        )}
       </div>
       <div className="max-md:-mx-5">
         <div
@@ -332,84 +368,76 @@ const Cells = memo(function Cells({ cells, names, texts }: { cells: Cell[]; name
   );
 });
 
+/** Why some are not counted as up or down, or are not on the map, and how many. */
+function kindsLeftOut(map: Heatmap) {
+  const { noChange, otherDay } = countsOf(map);
+  const all = [["no_change", noChange], ["other_day", otherDay], ["no_cap", map.counts.without_market_cap]] as const;
+  return all.filter(([, count]) => count > 0);
+}
+
 /** How many went up. Those that cannot be compared are counted on their own. */
 export function Summary({ map }: { map: Heatmap }) {
   const t = useTranslations("markets.summary");
-  const { up, rest, noChange, otherDay } = countsOf(map);
-  const without = map.counts.without_market_cap;
-  const others = [
-    noChange > 0 && t("no_change", { count: noChange }),
-    otherDay > 0 && t("other_day", { count: otherDay }),
-    without > 0 && t("no_cap", { count: without }),
-  ].filter((text) => text !== false);
+  const { up, rest } = countsOf(map);
+  const others = kindsLeftOut(map).map(([kind, count]) => t(kind, { count }));
   return (
-    <div data-summary>
+    <div className="max-md:leading-snug" data-summary>
       <p>
         <strong>{t("up", { count: up })}</strong> <span className="text-muted">{t("rest", { count: rest })}</span>
       </p>
-      {others.length > 0 && (
-        <p className="text-sm text-muted">
-          {others.map((text, at) => (
-            <span key={text}>
-              {at > 0 && " · "}
-              <span className="inline-block">{text}</span>
-            </span>
-          ))}
-        </p>
-      )}
+      {others.length > 0 && <Parts className="text-muted">{others}</Parts>}
     </div>
   );
 }
 
-function Reading({ stock, map }: { stock: Stock; map: Heatmap }) {
-  const t = useTranslations("markets.reading");
-  const language = useLocale();
-  const [sectorOf, nameOf, why] = [useSectorName(), useStockName(), useWhy()];
-  const { price, change, class_market_cap: cap } = stock;
-  const parts = [
-    price === null ? null : t("price", { price: formatPrice(price) }),
-    cap === null ? why(stock, "class_market_cap") : t("cap", { cap: formatMarketCap(cap, language) }),
-    ...daysOf(stock, map, language, t),
-  ];
+function Reading({ stock, told }: { stock: Stock; told: ReturnType<ReturnType<typeof useTold>> }) {
   return (
-    // A screen reader gets the same from the chosen option.
-    <div aria-hidden data-reading>
+    <>
       <p className="leading-snug">
-        <strong>{stock.symbol}</strong> {nameOf(stock)} <span className="text-muted">{sectorOf(stock.sector)}</span>
+        <strong>{stock.symbol}</strong> {told.name} <span className="text-muted">{told.sector}</span>
       </p>
-      <p className="text-sm">
-        {change === null ? <span>{why(stock, "change")}</span> : <Change value={change} className="font-bold" />}
-        {parts.filter(Boolean).map((part) => (
-          <span key={part} className="text-muted">
-            {" · "}
-            <span className="inline-block">{part}</span>
-          </span>
-        ))}
-      </p>
-    </div>
+      <Parts>
+        {[
+          stock.change === null ? told.change : <Change key="change" value={stock.change} className="font-bold" />,
+          ...told.parts.map((part) => (
+            <span key={part} className="text-muted">
+              {part}
+            </span>
+          )),
+        ]}
+      </Parts>
+    </>
   );
 }
 
+/** The colors in their order, with the numbers at both ends. */
+function Scale({ period }: { period: Heatmap["period"] }) {
+  const limit = formatPlain(LIMITS[period] * 100);
+  return (
+    <span className="flex items-center gap-2" data-scale>
+      <span>−{limit}%</span>
+      <svg viewBox="0 0 180 12" preserveAspectRatio="none" className="h-3 w-36 md:w-45" aria-hidden>
+        {STEPS.map((step, at) => (
+          <rect key={step} x={at * 20} width={20} height={12} fill={`var(--heat-${step})`} />
+        ))}
+      </svg>
+      <span>+{limit}%</span>
+    </span>
+  );
+}
+
+/** How to read the map. On a phone the scale is above the map. */
 function Legend({ map, isPhone }: { map: Heatmap; isPhone: boolean }) {
   const t = useTranslations("markets.legend");
   const { period, items } = map;
   const onMap = items.filter(({ class_market_cap: cap }) => cap !== null);
   const hasStripes = onMap.some(({ change }) => change === null);
   const hasDashes = onMap.some((stock) => leftOut(stock, map.reference_day) === "other_day");
-  const limit = formatPlain(LIMITS[period] * 100);
   const [first, second, last] = edgesOf(period).map((edge) => formatPlain(Number((edge * 100).toFixed(2))));
   return (
     <div className="mt-3 grid gap-1.5 text-sm text-muted">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
-        <span className="flex items-center gap-2">
-          <span>−{limit}%</span>
-          <svg viewBox="0 0 180 12" preserveAspectRatio="none" className="h-3 w-36 md:w-45" aria-hidden>
-            {STEPS.map((step, at) => (
-              <rect key={step} x={at * 20} width={20} height={12} fill={`var(--heat-${step})`} />
-            ))}
-          </svg>
-          <span>+{limit}%</span>
-        </span>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 empty:hidden">
+        {!isPhone && <Scale period={period} />}
         {hasStripes && (
           <span className="flex items-center gap-2">
             <svg width={22} height={14} aria-hidden>
@@ -430,7 +458,7 @@ function Legend({ map, isPhone }: { map: Heatmap; isPhone: boolean }) {
         )}
       </div>
       <p>
-        {t("edges", { first: first!, second: second!, last: last! })} {t("size")} {isPhone ? t("tap") : t("point")}
+        {t("edges", { first: first!, second: second!, last: last! })} {t("size")} {!isPhone && t("point")}
       </p>
     </div>
   );

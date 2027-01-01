@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { formatChange, formatMarketCap } from "../lib/format";
 import { fit, measureIn } from "../lib/markets/fit";
 import { readQuery, writeQuery } from "../lib/markets/query";
+import { tallest, type Told } from "../lib/markets/room";
 import {
   capDayOf,
   COLUMNS,
@@ -243,4 +244,28 @@ it("writes a market cap with its unit", () => {
   expect(formatMarketCap(3.512e12, "th")).toBe("3.51 ล้านล้านดอลลาร์");
   expect(formatMarketCap(2.435e11, "th")).toBe("243.5 พันล้านดอลลาร์");
   expect([formatMarketCap(2.435e11, "en"), formatMarketCap(8.5e8, "en")]).toEqual(["$243.5B", "$850.0M"]);
+});
+
+describe("the room above the map", () => {
+  const letters = (text: string) => text.length;
+  const sizes = { width: 20, name: 1, part: 1, between: 1 };
+  const of = (...all: Told[]) => tallest(all, (one) => one, sizes, letters, 1)[0];
+
+  it("finds what needs the most lines, not what has the most letters", () => {
+    const wide = { name: "aaaaaaaaaaaaaaaaaaaa", parts: ["bbbbbbbbbbbbbbbbbbb"] }; // 39 letters in 2 lines
+    const tall = { name: "aaaaaaaaaaa aaaaaaaaaaa", parts: ["bb"] }; // 25 letters in 3
+    expect(of(wide, tall)).toBe(tall);
+  });
+
+  it("does not break a part, and breaks Thai between its words", () => {
+    const parts = { name: "a", parts: ["bbbbbbbbbbbb", "bbbbbbbbbbbb"] };
+    expect(of({ name: "a", parts: ["bbbbbbbbb", "bbbbbbbbb"] }, parts)).toBe(parts);
+    const thai = { name: "บริษัทสมมติเพื่อการทดสอบ", parts: ["b"] };
+    expect(of({ name: "aaaaaaaaaa", parts: ["b"] }, thai)).toBe(thai);
+  });
+
+  it("takes only a few", () => {
+    const all = Array.from({ length: 50 }, (_, at) => ({ name: "a".repeat(at + 1), parts: [] }));
+    expect(tallest(all, (one) => one, { ...sizes, width: 99 }, letters, 3).map(({ name }) => name.length)).toEqual([50, 49, 48]);
+  });
 });

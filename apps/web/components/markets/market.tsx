@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -10,7 +10,7 @@ import type { Meta } from "../../lib/api/client";
 import { isHosted } from "../../lib/api/server";
 import { type Answer as AnswerOf, useAnswer } from "../../lib/api/use-answer";
 import { useView } from "../../lib/api/view";
-import { formatChange, formatDate } from "../../lib/format";
+import { formatChange } from "../../lib/format";
 import { type Period, PERIODS, type Query, readQuery, type View, VIEWS, writeQuery } from "../../lib/markets/query";
 import { capDayOf, type Heatmap } from "../../lib/markets/stocks";
 import { FIELD, useWidth } from "../backtest/parts";
@@ -21,7 +21,7 @@ import { OwnerBadge } from "../strip";
 import { MarketMap } from "./map";
 import { Side } from "./side";
 import { StockTable } from "./table";
-import { useStockName } from "./texts";
+import { useDay, useStockName } from "./texts";
 
 type Body = { data: Heatmap; meta: Meta };
 
@@ -154,10 +154,10 @@ function Top(props: { answer: AnswerOf<Body>; period: Period; view: View; go: (c
 /** What the market as a whole did. SPY is a fund, and is never called the index. */
 function Against({ map }: { map: Heatmap }) {
   const t = useTranslations("markets");
-  const language = useLocale();
+  const dayOf = useDay();
   const nameOf = useStockName();
   const { benchmark, reference_day: day, period } = map;
-  const through = day === null ? t("against.no_day") : t("against.through", { day: formatDate(day, language) });
+  const through = day === null ? t("against.no_day") : t("against.through", { day: dayOf(day) });
   if (benchmark === null) {
     return <p>{through}</p>;
   }
@@ -177,8 +177,8 @@ function Against({ map }: { map: Heatmap }) {
   return benchmark.as_of !== null && benchmark.as_of !== day ? (
     <p>
       {name} {change}{" "}
-      {t("against.other_day", { period: inPeriod, day: formatDate(benchmark.as_of, language) })}{" "}
-      {day !== null && t("against.stocks_through", { day: formatDate(day, language) })}
+      {t("against.other_day", { period: inPeriod, day: dayOf(benchmark.as_of) })}{" "}
+      {day !== null && t("against.stocks_through", { day: dayOf(day) })}
     </p>
   ) : (
     <p>
@@ -219,7 +219,7 @@ function Shown({ body, view }: { body: Body; view: View }) {
 function Ground({ map, meta }: { map: Heatmap; meta: Meta }) {
   const t = useTranslations("markets.ground");
   const names = useTranslations("markets.sources");
-  const language = useLocale();
+  const dayOf = useDay();
   const { counts, reference_day: day, items } = map;
   const capDay = capDayOf(items);
   const sources = meta.sources.map((code) => {
@@ -229,12 +229,12 @@ function Ground({ map, meta }: { map: Heatmap; meta: Meta }) {
   return (
     <div className="mt-5 grid gap-1.5 text-sm text-muted">
       <p>
-        {day === null ? t("closing") : t("closing_day", { day: formatDate(day, language) })}{" "}
+        {day === null ? t("closing") : t("closing_day", { day: dayOf(day) })}{" "}
         {t("complete", { count: counts.members - counts.incomplete, members: counts.members })}
       </p>
       {counts.without_market_cap > 0 && <p>{t("no_cap", { count: counts.without_market_cap })}</p>}
       {counts.other_day > 0 && <p>{t("other_day", { count: counts.other_day })}</p>}
-      {capDay !== null && capDay !== day && <p>{t("cap_day", { day: formatDate(capDay, language) })}</p>}
+      {capDay !== null && capDay !== day && <p>{t("cap_day", { day: dayOf(capDay) })}</p>}
       <p>{t("sources", { names: sources.join(", ") })}</p>
     </div>
   );

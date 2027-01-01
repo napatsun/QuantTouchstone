@@ -39,7 +39,7 @@ export function StockTable({ map, isPhone }: { map: Heatmap; isPhone: boolean })
       <Summary map={map} />
       {isPhone && (
         <div className="mt-2 flex items-center justify-between gap-3">
-          <label htmlFor="more" className="text-muted">
+          <label htmlFor="more" className="whitespace-nowrap text-muted">
             {t("more")}
           </label>
           <select

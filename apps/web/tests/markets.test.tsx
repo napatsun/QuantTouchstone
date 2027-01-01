@@ -95,14 +95,16 @@ function show(search = "", language: Language = "th") {
   const { rerender } = render(page(search));
   return { go: (query: string) => rerender(page(query)) };
 }
-const text = () => document.body.textContent ?? "";
+/** As one reads it: a space that does not break is a space. */
+const plain = (node: Element | null) => (node?.textContent ?? "").replaceAll("\u00a0", " ");
+const text = () => plain(document.body);
 const cells = () =>
   waitFor(() => {
     const all = [...document.querySelectorAll<SVGGElement>("g[role=option]")];
     expect(all.length).toBeGreaterThan(0);
     return all;
   });
-const reading = () => document.querySelector("[data-reading]")?.textContent ?? "";
+const reading = () => plain(document.querySelector("[data-reading]"));
 
 describe("the map", () => {
   it("has a cell for each stock with a market cap, in the color of its number", async () => {
@@ -164,6 +166,81 @@ describe("the map", () => {
     fireEvent.click(box, { clientX: 2000, clientY: 2000 });
     expect(reading()).not.toBe("");
     expect(document.querySelectorAll("a")).toHaveLength(0);
+  });
+});
+
+describe("above the map on a phone", () => {
+  const idle = () => document.querySelector("[data-idle]")!;
+  const rooms = () => [...document.querySelectorAll("[data-room]")];
+
+  it("has the scale and the hint above the map only, and a chosen cell takes their place", async () => {
+    isPhone = true;
+    replies(good(large()));
+    show();
+    await cells();
+    expect(document.querySelectorAll("[data-scale]")).toHaveLength(1);
+    expect(plain(idle())).toContain("−3%+3%แตะช่องเพื่อดูรายละเอียด");
+    expect(text().split("แตะช่องเพื่อดูรายละเอียด")).toHaveLength(2);
+    // What the steps, the stripes and the dashes mean is below the map.
+    const box = screen.getByRole("listbox");
+    for (const words of ["เปลี่ยนสีที่", "ราคาคนละวันกับตัวอื่น"]) {
+      const below = screen.getByText(new RegExp(words));
+      expect(box.compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    fireEvent.keyDown(box, { key: "Home" });
+    expect(reading()).not.toBe("");
+    // It is hidden, and still keeps its room.
+    expect(idle().className).toContain("invisible");
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect(idle().className).not.toContain("invisible");
+  });
+
+  it("keeps room for the longest texts of the stocks that are shown", async () => {
+    isPhone = true;
+    const long = "Made Up Very Long International Holdings and Partners of Nowhere";
+    const items = Array.from({ length: 40 }, (_, at) => stock(at + 1, at === 30 ? { name_en: long } : {}));
+    replies(good(heatmap(items)));
+    show();
+    await cells();
+    expect(rooms().length).toBeLessThan(10);
+    expect(plain(rooms()[0]!)).toContain(long);
+    expect(rooms().every((one) => one.getAttribute("aria-hidden") === "true")).toBe(true);
+  });
+
+  it("stays as it was on a computer", async () => {
+    replies(good(large()));
+    show();
+    await cells();
+    expect(rooms()).toHaveLength(0);
+    expect(document.querySelector("[data-idle]")).toBeNull();
+    const scale = document.querySelector("[data-scale]")!;
+    expect(screen.getByRole("listbox").compareDocumentPosition(scale) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(text()).toContain("ชี้ที่ช่องเพื่อดูรายละเอียด");
+  });
+});
+
+describe("the texts", () => {
+  it.each(["th", "en"] as const)("keep every date in one piece (%s)", async (language) => {
+    const old = { as_of: "2026-12-17", market_cap_as_of: "2026-12-16" };
+    const map = heatmap([stock(1, old), stock(2), stock(3)]);
+    replies(good({ ...map, benchmark: { ...map.benchmark!, as_of: "2026-12-17" } }));
+    isPhone = true;
+    show("", language);
+    await cells();
+    for (const cell of [0, 1, 2]) {
+      fireEvent.keyDown(screen.getByRole("listbox"), { key: cell === 0 ? "Home" : "PageDown" });
+      const all = document.body.textContent!;
+      expect(all).toMatch(/1[678]\u00a0(ธ\.ค\.|Dec)\u00a02026/);
+      expect(all).not.toMatch(/\d (ธ\.ค\.|Dec)|(ธ\.ค\.|Dec) \d/);
+    }
+  });
+
+  it("have no dot of their own between them, so none can be left at the end of a line", async () => {
+    replies(good(large()));
+    show();
+    await cells();
+    fireEvent.keyDown(screen.getByRole("listbox"), { key: "Home" });
+    expect(text()).not.toContain("·");
   });
 });
 
@@ -249,7 +326,7 @@ describe("the lists", () => {
     replies(good(map));
     show();
     await cells();
-    const names = () => part("กลุ่ม").getAllByRole("listitem").map((one) => one.textContent);
+    const names = () => part("กลุ่ม").getAllByRole("listitem").map(plain);
     expect(names().slice(0, 3).join()).toMatch(/เทคโนโลยี/);
     expect(names().join()).toContain("Made-up Things");
     expect(names().join()).toContain("ไม่ระบุกลุ่ม");
@@ -291,7 +368,7 @@ describe("the table", () => {
     show("view=table");
     await shown();
     expect(heads()).toHaveLength(3);
-    fireEvent.change(screen.getByLabelText("คอลัมน์ที่สาม"), { target: { value: "sector" } });
+    fireEvent.change(screen.getByLabelText("ดูเพิ่ม"), { target: { value: "sector" } });
     expect(heads().map((one) => one.textContent)).toEqual(["หุ้น", "เปลี่ยนแปลง", "กลุ่ม"]);
     expect(head("กลุ่ม").getAttribute("aria-sort")).toBe("ascending");
   });
