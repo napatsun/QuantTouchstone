@@ -130,7 +130,6 @@
   "soon": {
     "title": "{name}: coming soon",
     "groups": {
-      "markets": "This page will show which stocks and sectors went up or down.",
       "lab": "This page will try a strategy on past data and check whether the result is skill or luck.",
       "portfolio": "This page will help with the weights and the risk of a portfolio.",
       "assistant": "This page will answer questions and show where each number comes from."
@@ -1697,6 +1696,132 @@
         "reload": "Load the list again",
         "reloading": "Loading the list"
       }
+    }
+  },
+  "markets": {
+    "title": "Market overview",
+    "period": "Period",
+    "view": "Show as",
+    "periods": {
+      "1d": "1 day",
+      "1w": "1 week",
+      "1m": "1 month",
+      "ytd": "YTD"
+    },
+    "in": {
+      "1d": "in 1\u00a0day",
+      "1w": "in 1\u00a0week",
+      "1m": "in 1\u00a0month",
+      "ytd": "since the start of the year"
+    },
+    "views": {
+      "map": "Map",
+      "table": "Table",
+      "groups": "Groups"
+    },
+    "against": {
+      "same_day": "{period}.",
+      "other_day": "{period}, up to {day}.",
+      "stocks_through": "Stocks up to {day}.",
+      "through": "Data up to {day}.",
+      "no_day": "There are no stock prices yet.",
+      "none": "No value of {name} for this period.",
+      "fund": "{symbol} fund"
+    },
+    "summary": {
+      "up": "{count, number} up",
+      "rest": "{count, number} down or unchanged",
+      "no_change": "{count, number} without a change",
+      "other_day": "{count, number} with a price of another day",
+      "no_cap": "{count, number} without a market cap"
+    },
+    "map": {
+      "label": "Map of the market",
+      "about": "All stocks by group. A larger cell is a larger market cap",
+      "keys": "Arrow keys go to the next cell, Page Up and Page Down go through the stocks, Esc clears the choice. For a table, change Show as."
+    },
+    "reading": {
+      "price": "Close ${price}",
+      "cap": "Market cap {cap}",
+      "price_day": "Price of {day}",
+      "cap_day": "Market cap of {day}",
+      "both_day": "Price and market cap of {day}"
+    },
+    "why": {
+      "NO_PRICE": "No price",
+      "NO_BASE_PRICE": "No price at the start of the period",
+      "class_market_cap": "No market cap"
+    },
+    "legend": {
+      "edges": "The color changes at {first}%, {second}% and {last}%, up and down.",
+      "size": "The size is the market cap.",
+      "tap": "Tap a cell for details.",
+      "point": "Point at a cell for details.",
+      "no_change": "No change known",
+      "other_day": "Price of another day"
+    },
+    "side": {
+      "groups": "Groups",
+      "up": "Up the most",
+      "down": "Down the most",
+      "used": "{used, number} of {members, number} used",
+      "no_value": "No stock in this group has all the data",
+      "estimate": "The change of a group is an estimate. It uses the shares of today and leaves out dividends.",
+      "no_up": "No stock went up in this period",
+      "no_down": "No stock went down in this period"
+    },
+    "table": {
+      "caption": "All stocks. Press the head of a column to sort",
+      "more": "Also show",
+      "unit": "billion USD",
+      "columns": {
+        "symbol": "Stock",
+        "name": "Name",
+        "sector": "Group",
+        "price": "Close",
+        "change": "Change",
+        "class_market_cap": "Market cap"
+      }
+    },
+    "ground": {
+      "closing": "Closing prices.",
+      "closing_day": "Closing prices up to {day}.",
+      "complete": "{count, number} of {members, number}\u00a0stocks have all the data.",
+      "no_cap": "{count, number} without a market cap are not on the map, but in the table.",
+      "other_day": "{count, number} with a price of another day count neither as up nor as down, and are not in the change of a group.",
+      "cap_day": "The market caps are of {day}.",
+      "sources": "Sources: {names}"
+    },
+    "sources": {
+      "synthetic": "simulated data",
+      "alpaca": "Alpaca",
+      "sec_edgar": "SEC EDGAR",
+      "wikipedia": "Wikipedia (CC BY-SA 4.0)",
+      "manual": "our own list",
+      "finnhub": "Finnhub"
+    },
+    "no_prices": {
+      "title": "There are no stock prices to show",
+      "hosted": "This site keeps no real stock prices. The rights to the data allow them only on the computer of the owner.",
+      "local": "Get the data on this computer with qts daily, then open this page again.",
+      "demo": "The simulated data is not in the database yet.",
+      "to_demo": "See the demo"
+    },
+    "sectors": {
+      "none": "No group",
+      "technology": "Technology",
+      "health_care": "Health Care",
+      "financials": "Financials",
+      "consumer": "Consumer",
+      "industrials": "Industrials",
+      "energy": "Energy",
+      "materials": "Materials",
+      "utilities": "Utilities",
+      "information_technology": "Information Technology",
+      "communication_services": "Communication Services",
+      "consumer_discretionary": "Consumer Discretionary",
+      "consumer_staples": "Consumer Staples",
+      "real_estate": "Real Estate"
     }
   }
 }

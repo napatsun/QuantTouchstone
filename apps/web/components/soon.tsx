@@ -8,7 +8,7 @@ import { MessagePage } from "./message-page";
 type Props = { params: Promise<{ locale: string }> };
 
 /** For a page that does not exist yet. The issue of the real page replaces the file that uses this. */
-export function soonPage(group: Exclude<GroupName, "tools">) {
+export function soonPage(group: Exclude<GroupName, "markets" | "tools">) {
   async function generateMetadata({ params }: Props): Promise<Metadata> {
     const locale = (await params).locale as Language;
     const t = await getTranslations({ locale, namespace: "shell" });

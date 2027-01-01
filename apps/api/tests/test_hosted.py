@@ -306,6 +306,23 @@ def test_the_status_names_only_allowed_sources(
     assert shown["meta"]["sources"] == ["synthetic"]
 
 
+def test_the_heatmap_without_real_prices(
+    owner: TestClient, long_market: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The names may be shown. A group or SPY with a number would be made from Alpaca."""
+    with long_market.begin() as connection:
+        connection.exec_driver_sql("UPDATE instruments SET symbol = 'SPY' WHERE symbol = 'ZQFUND'")
+    monkeypatch.setenv("RUN_MODE", "hosted")
+    body = ask(owner, "GET", "/markets/heatmap")
+    data = body["data"]
+    assert body["meta"]["sources"] == ["manual", "wikipedia"]
+    assert (data["reference_day"], data["counts"]["other_day"]) == (None, 0)
+    assert data["counts"]["without_change"] == data["counts"]["members"] > 0
+    assert all(group["change"] is None and group["used"] == 0 for group in data["groups"])
+    assert data["benchmark"]["change"] is None
+    assert data["benchmark"]["notes"]["change"]["empty"] == "NO_PRICE"
+
+
 def test_the_demo_is_the_same_in_hosted(visitor: TestClient, his: Ids) -> None:
     for path in ("/markets/heatmap", "/instruments/search?q=dm", "/status/data", "/strategies"):
         assert set(ask(visitor, "GET", path)["meta"]["sources"]) <= {"synthetic"}
