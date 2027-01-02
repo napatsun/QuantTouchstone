@@ -103,7 +103,11 @@ function resize(next: number) {
 }
 
 let api: FakeApi;
-beforeEach(() => {
+/** Aborted when the test that runs now took too long. */
+let isOver: AbortSignal;
+let ticking: Promise<void> = Promise.resolve();
+beforeEach(({ signal }) => {
+  isOver = signal;
   vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date("2026-12-20T05:00:00Z") });
   localStorage.clear();
   sessionStorage.clear();
@@ -141,7 +145,8 @@ beforeEach(() => {
   choice.choose("mine");
   Object.assign(drawn, { line: [], removed: 0, fitted: 0, watched: 0 });
 });
-afterEach(() => {
+afterEach(async () => {
+  await ticking; // of a test that took too long
   cleanup();
   queries.clear();
   vi.useRealTimers();
@@ -149,7 +154,25 @@ afterEach(() => {
 });
 
 const t = thai.backtest;
-const tick = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
+const STEP_MS = 5000;
+/**
+ * A test that took too long never comes back from here. It would go on in the page of the next test,
+ * and that one would fail as well.
+ */
+async function tick(ms = 0) {
+  const mine = isOver;
+  const steps = async () => {
+    for (let left = ms; left >= 0 && !mine.aborted; left -= STEP_MS) {
+      await act(() => vi.advanceTimersByTimeAsync(Math.min(left, STEP_MS)));
+    }
+  };
+  await (ticking = steps());
+  if (mine.aborted) {
+    await new Promise(() => undefined);
+  }
+}
+/** Only the clock. What waits for a moment still waits as long as before. */
+const jump = (ms: number) => vi.setSystemTime(Date.now() + ms);
 /** Until the first preview is there. */
 async function open(language: Language = "th") {
   const messages = language === "th" ? thai : english;
@@ -785,7 +808,16 @@ describe("a run", () => {
     expect(isClosed()).toBe(false);
     api.warnings = [{ code: "JOBS_PENDING", args: { jobs: 1 } }];
     fireEvent.click(runButton());
-    await tick(11 * 60_000);
+    await tick(1050);
+    expect(page()).toContain(t.run.unsure_pending);
+    // It asks every 5 seconds: now 2 seconds before the end of the wait, and then 3 seconds after it.
+    jump(10 * 60_000 - 8000);
+    const asked = api.count(PREVIEW);
+    await tick(5000);
+    expect(api.count(PREVIEW)).toBeGreaterThan(asked);
+    expect(page()).toContain(t.run.unsure_pending);
+    expect(isClosed()).toBe(true);
+    await tick(5000);
     await settle();
     expect(page()).toContain(t.run.still_pending);
     expect(isClosed()).toBe(false);
