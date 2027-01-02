@@ -14,7 +14,7 @@ Built with Python, FastAPI, Next.js and Postgres. It runs on your own computer; 
 
 ## The problem, in one example
 
-Take 1,000 strategies of pure noise, each with 1,250 days of random returns. Then show only the best one.
+Take 1,000 strategies of pure noise, each with 1,250 days of random returns. Show only the best.
 
 | The best of 1,000 random strategies | |
 |---|---|
@@ -44,7 +44,7 @@ The gain is +169.5% and 6 of 7 checks pass, but 69% of random timings did as wel
 
 ## Does the audit itself work?
 
-The audit is tested on simulated markets where the right answer is known.
+The audit is tested on simulated markets with known answers.
 
 - **Cheating:** five strategies that look at future prices were caught in every market where the cheating changed the signal: 1,990 of 1,990 cases. None of the eight built-in strategies was flagged.
 - **Luck and real trends:** the best of 64 settings was audited in each market.
@@ -75,9 +75,9 @@ make dev
 On a new GitHub runner, the first start took 30-41 seconds and the second 6-7. Downloads depend on your connection. When the terminal shows the address, open http://127.0.0.1:3000.
 
 1. On the first page, press **Compare with 1,000 random ones**.
-2. Open **Analysis**. Write down a hypothesis, press **Create the group**, keep the suggested settings and press **Run and audit**. The verdict is "Could be luck." Read why.
-3. Change a setting and run again. The number of tries goes up, and so does the Sharpe ratio that is needed.
-4. Open **Tools**, then **Try the sample file** and **Check the trades**. It starts with 5 tries; go back and check with 1. The first check loads the statistics libraries: 2-3 seconds on that runner, and less than 1 after that.
+2. Open **Analysis**. Fill in **Name of the group** and **Hypothesis**, then press **Create the group**. Keep the suggested settings and press **Run and audit**. The verdict is "Could be luck." Read why.
+3. Go back to **Backtest setup**. Set **Fast (days)** to 50 and **Slow (days)** to 200, then press **Run and audit** again. That makes 2 tries, and the Sharpe ratio needed goes up from 0.73 to 0.88.
+4. Open **Tools**, then **Try the sample file** and **Check the trades**. It starts with 5 tries; go back and check with 1. The first check loads the statistics libraries: 2-3 seconds on that runner, then less than 1.
 
 To stop, press `Ctrl+C`, then run `docker compose stop`. The demo data stays for the next start.
 
@@ -97,15 +97,15 @@ flowchart LR
   C --> P
 ```
 
-- **Calculations know nothing of the web.** The `quanttouchstone` package cannot import the API, the pipelines or a database. CI checks this, so the API, the command line and the tests share one implementation.
+- **Calculations know nothing of the web.** The `quanttouchstone` package cannot import the API, the pipelines or a database. CI checks this. The API, command line and tests share one implementation.
 - **Every try counts.** You write a hypothesis first. Each different setting adds one to the count, and tries made elsewhere can be added but never removed.
 - **No future data.** A signal uses prices up to yesterday's close and trades at today's open. The audit also cuts off later data and checks that earlier signals stay the same.
 - **Results can be repeated.** Each audit keeps its seed, code version, thresholds and a hash of its data.
-- **Real and simulated data are kept apart.** All reads go through one filter, so a visitor cannot reach a row of real data.
+- **Real and simulated data are kept apart.** All reads go through one filter, so a visitor cannot reach real data.
 
 ## Data and rights
 
-Without signing in, you see simulated data only. Real stock prices come from Alpaca with the owner's own key and stay in the database on the owner's computer. As read for this project, Alpaca's terms do not allow publishing the data or results calculated from it. So this repository has no real prices, and its pictures show simulated or sample data. Details: [docs/decisions](docs/decisions/0004-replace-yahoo.md) (in Thai).
+Without signing in, you see simulated data only. Real stock prices come from Alpaca with the owner's key and stay on the owner's computer. As read for this project, Alpaca's terms do not allow publishing the data or results calculated from it. So this repository has no real prices, and its pictures show simulated or sample data. Details: [docs/decisions](docs/decisions/0004-replace-yahoo.md) (in Thai).
 
 ## Limits, and what is not there yet
 

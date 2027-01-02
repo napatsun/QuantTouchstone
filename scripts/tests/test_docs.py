@@ -20,7 +20,7 @@ from quanttouchstone.audit.report import audit
 from quanttouchstone.backtest import US_COSTS
 from quanttouchstone.backtest.configs import Config
 from quanttouchstone.backtest.trials import MemoryLedger, record_trials
-from quanttouchstone.backtest.validation import evaluate
+from quanttouchstone.backtest.validation import Market, evaluate
 from sqlalchemy import Engine, text
 
 from pipelines import cli
@@ -148,23 +148,26 @@ def test_a_wrong_example_number_fails(language: str, number: str) -> None:
 # --- Numbers under the image of the audit ---
 
 
+def demo_market(engine: Engine, symbol: str) -> tuple[int, Market]:
+    find = text("SELECT id FROM instruments WHERE symbol = :symbol")
+    with engine.connect() as connection:
+        number: int = connection.execute(find, {"symbol": symbol}).scalar_one()
+    with engine.connect() as connection:
+        return number, read_market(Reader(connection, is_demo=True), number)
+
+
+def suggested(params: dict[str, int], number: int, market: Market) -> Config:
+    """The values that the page fills in, except `params`."""
+    days = market.prices.index[-DEFAULT_DAYS:]
+    first, last = days[0].date(), days[-1].date()
+    return Config("sma_cross", params, (number,), first, last, US_COSTS, DEMO_RATE)
+
+
 @pytest.fixture
 def audit_image(demo_database: Engine) -> dict[str, str]:
     """The audit of the image, made again: what docs/setup.md says to press, on the demo data."""
-    with demo_database.connect() as connection:
-        number = connection.scalar(text("SELECT id FROM instruments WHERE symbol = 'DM12'"))
-    with demo_database.connect() as connection:
-        market = read_market(Reader(connection, is_demo=True), number)
-    days = market.prices.index[-DEFAULT_DAYS:]
-    config = Config(
-        "sma_cross",
-        {"fast": 20, "slow": 100},
-        (number,),
-        days[0].date(),
-        days[-1].date(),
-        US_COSTS,
-        DEMO_RATE,
-    )
+    number, market = demo_market(demo_database, "DM12")
+    config = suggested({"fast": 20, "slow": 100}, number, market)
     ledger = MemoryLedger()
     record_trials(ledger, [config], market)
     report = audit(config, ledger, {number: market})
@@ -380,11 +383,18 @@ def names(language: str) -> dict[str, str]:
     """What the README calls each button and menu, from the texts of the web."""
     words = WORDS[language]
     compare = words["luck"]["compare"].replace("{strategies, number}", f"{LANDING['strategies']:,}")
+    sma = words["backtest"]["strategies"]["sma_cross"]["params"]
     return {
         "compare": compare,
         "analysis": words["shell"]["groups"]["lab"],
+        "name": words["backtest"]["family"]["name"],
+        "hypothesis": words["backtest"]["family"]["hypothesis_field"],
         "create": words["backtest"]["family"]["create"],
         "run": words["backtest"]["run"]["button"],
+        "setup": words["shell"]["pages"]["backtest"],
+        "fast": sma["fast"],
+        "slow": sma["slow"],
+        "again": words["backtest"]["run"]["button"],
         "tools": words["shell"]["groups"]["tools"],
         "sample": words["check"]["pick"]["sample"],
         "check": words["check"]["send"]["button"],
@@ -409,6 +419,53 @@ def test_a_wrong_button_name_fails(language: str, name: str) -> None:
     wrong = text.replace(f"**{names(language)[name]}**", "**Another name**")
     with pytest.raises(AssertionError):
         check_names(wrong, language)
+
+
+def check_second_try(text: str, language: str) -> None:
+    """Step 3 says what to type and what the page then shows. `try_demo.py` does the same."""
+    step = next(line for line in text.splitlines() if line.startswith("3. "))
+    shown = names(language)
+    values = {
+        "en": r"\*\*{}\*\* to (\d+)",
+        "th": r"\*\*{}\*\* เป็น (\d+)",
+    }[language]
+    typed = {}
+    for name in ("fast", "slow"):
+        found = re.findall(values.format(re.escape(shown[name])), step)
+        assert len(found) == 1
+        typed[name] = int(found[0])
+    assert typed == try_demo.SETTINGS[1]
+    assert tuple(re.findall(r"\d\.\d+", step)) == try_demo.NEEDED
+    tries = {"en": r"makes (\d+) tries", "th": r"ลอง (\d+) แบบ"}[language]
+    assert re.findall(tries, step) == [str(len(try_demo.SETTINGS))]
+
+
+@by_language
+def test_the_second_try_is_the_one_of_the_workflow(language: str) -> None:
+    check_second_try(READMES[language].read_text(), language)
+
+
+@by_language
+@pytest.mark.parametrize("number", [" 50", " 200", " 2 ", "0.73", "0.88"])
+def test_a_wrong_number_of_the_second_try_fails(language: str, number: str) -> None:
+    text = READMES[language].read_text()
+    step = next(line for line in text.splitlines() if line.startswith("3. "))
+    assert number in step
+    wrong = text.replace(step, step.replace(number, number.replace(number.strip()[-1], "9")))
+    with pytest.raises(AssertionError):
+        check_second_try(wrong, language)
+
+
+def test_the_needed_sharpe_ratios_can_be_made_again(demo_database: Engine) -> None:
+    number, market = demo_market(demo_database, "DM01")
+    ledger, needed = MemoryLedger(), []
+    for params in try_demo.SETTINGS:
+        config = suggested(params, number, market)
+        record_trials(ledger, [config], market)
+        report = audit(config, ledger, {number: market})
+        needed.append(f"{report.config['details']['dsr']['sharpe_required']:.2f}")
+    assert report.n_trials == len(try_demo.SETTINGS)
+    assert tuple(needed) == try_demo.NEEDED
 
 
 @by_language

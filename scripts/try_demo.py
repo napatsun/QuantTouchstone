@@ -42,7 +42,9 @@ SAMPLE = ROOT / "apps/web/public/samples/trades.csv"
 COMPANIES = 60
 # What the README says that a newcomer sees.
 VERDICTS_BY_TRIES = {5: "NO_EVIDENCE", 1: "EVIDENCE_FOUND"}
-SETTINGS = ({"fast": 20, "slow": 100}, {"fast": 25, "slow": 100})
+SETTINGS = ({"fast": 20, "slow": 100}, {"fast": 50, "slow": 200})
+NEEDED = ("0.73", "0.88")
+"""The Sharpe ratio that each of them needs, as the page shows it."""
 FIRST_VERDICT = "NO_EVIDENCE"
 
 START_SECONDS, STOP_SECONDS, JOB_SECONDS = 600, 60, 120
@@ -132,7 +134,7 @@ def try_strategy(visitor: Visitor) -> None:
     found = visitor.ask("GET", "/instruments/search?q=DM01")["items"]
     asset = next(item["id"] for item in found if item["symbol"] == "DM01")
     group = visitor.ask("POST", "/families", {"name": "Trend of DM01", "hypothesis": "A test"})
-    needed = []
+    needed: list[str] = []
     for number, params in enumerate(SETTINGS, start=1):
         body = {
             "family_id": group["id"],
@@ -148,8 +150,8 @@ def try_strategy(visitor: Visitor) -> None:
             report["n_trials"] == number, f"{number} settings are counted as {report['n_trials']}"
         )
         check(number > 1 or report["verdict"] == FIRST_VERDICT, f"not {FIRST_VERDICT}")
-        needed.append(report["dsr"]["sharpe_required"])
-    check(needed[1] > needed[0], f"more tries do not need a higher Sharpe ratio: {needed}")
+        needed.append(f"{report['dsr']['sharpe_required']:.2f}")
+    check(tuple(needed) == NEEDED, f"the README says {NEEDED} are needed, not {needed}")
 
 
 def try_demo() -> list[float]:
