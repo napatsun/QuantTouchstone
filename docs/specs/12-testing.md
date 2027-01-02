@@ -462,6 +462,7 @@ seed 42, 1,250 วัน, 1,000 กลยุทธ์สุ่ม `Normal(0, 0.0
 | ทุก PR | ruff, mypy, import-linter, unit, property, integration, eslint, tsc, vitest, build, ตรวจ key ภาษา |
 | รวมเข้า main | ข้างบน + E2E |
 | workflow `calibration`: ทุกสัปดาห์, สั่งเอง และทุก PR ที่แก้โฟลเดอร์ข้างล่าง | ข้อ 4 แล้วเก็บผลเป็นรายงาน |
+| workflow `fresh-clone`: สั่งเอง และทุก PR ที่แก้ README, `Makefile`, `compose.yaml`, lockfile, `scripts/dev.py`, `scripts/setup_env.py` หรือตัวทดสอบนี้ | คนนอกรันเดโมตาม README ได้ |
 
 เทสต์ของ PR รันเป็นหลายงานพร้อมกัน เทสต์และเกณฑ์เป็นชุดเดียวกับ `make test` ซึ่งยังรันทั้งหมดในครั้งเดียว
 
@@ -478,3 +479,19 @@ seed 42, 1,250 วัน, 1,000 กลยุทธ์สุ่ม `Normal(0, 0.0
 - ผลของแต่ละกลุ่มเก็บ 1 วัน มีแค่ชื่อเทสต์ เวลา และเลขบรรทัดที่ถูกรัน หลังจากนั้นถ้ารันซ้ำต้องเลือก "Re-run all jobs"
 
 PR ที่แก้ `packages/quanttouchstone/src/quanttouchstone/{audit,montecarlo,backtest,metrics,indicators}` ต้องรัน calibration ก่อนรวม workflow รันให้เองเป็น job เดียว ใช้สิทธิ์ `contents: read` ไม่ใช้ secret และไม่ commit กลับเข้า repo push ใหม่ใน PR เดิมยกเลิกรอบเก่า workflow นี้แยกจาก `ci-ok` และ **ruleset ยังไม่บังคับ calibration เจ้าของต้องรอผลก่อน merge PR ที่แก้โฟลเดอร์เหล่านี้** กฎนี้เริ่มใช้เมื่อชุด calibration (#19) เสร็จ โดย #19 ต้องรันกับโค้ด `audit`, `montecarlo` และ `backtest` ทั้งหมดที่รวมไปก่อนหน้า
+
+### เครื่องใหม่ (`fresh-clone`)
+runner ใหม่ที่ไม่มี `.env`, secret หรือ cache รัน `scripts/try_demo.py` ซึ่งใช้คำสั่งเดียวกับใน README ทำสองรอบ เพื่อดูว่าหยุดแล้วเปิดใหม่ได้ สคริปต์ไม่ยอมรันนอก GitHub Actions หรือเมื่อมี `.env` อยู่แล้ว
+- **แต่ละรอบ:** `make dev` พร้อมใช้, เปิด 6 หน้าได้, `/healthz` ตอบ, ตรวจไฟล์ตัวอย่างด้วย 5 แบบได้ `NO_EVIDENCE` และ 1 แบบได้ `EVIDENCE_FOUND`, สร้างกลุ่ม รัน backtest และ audit สองค่าจนได้คำตัดสิน โดยจำนวนแบบที่ลองและ Sharpe ที่ต้องได้เพิ่มขึ้น
+- **หยุด:** `Ctrl+C` แล้วพอร์ตของเว็บและ API ว่าง Postgres ยังอยู่จนสั่ง `docker compose stop`
+- **รอบสอง:** ข้ามการโหลดเดโม จำนวนแถวเท่าเดิม และ `.env` ไม่เปลี่ยน
+- แสดงเวลาของแต่ละขั้นในหน้าสรุป แยกจาก `ci-ok` ruleset จึงไม่บังคับ
+
+### README และ setup
+`scripts/tests/test_docs.py` อ่าน README ทั้งสองภาษาและ `docs/setup.md` ไม่เปิดระบบ
+- ตัวเลข calibration ตรงกับ `docs/calibration.md` และตัวอย่างหน้าแรกตรงกับข้อ 4 และข้อมูลของหน้าแรก
+- ลิงก์ภายในและหัวข้อมีจริงใน repo, คำสั่ง `make` และ `qts` มีจริงโดยอ่านแค่ argument ไม่รัน, คำสั่งเริ่มและหยุดตรงกับที่ `fresh-clone` ใช้
+- ชื่อปุ่มและเมนูในเส้นทางแนะนำตรงกับ `messages/en.json` และ `th.json`
+- ภาพมี 3 ภาพ ไม่เกินภาพละ 300 KB และไม่มี metadata
+- ตัวเลขใต้ภาพ Audit ตรงกับผลที่คำนวณใหม่จากข้อมูลเดโม seed 42 ด้วยค่าเดียวกับในภาพ (DM12, SMA 20/100)
+- แก้ตัวเลข ลิงก์ คำสั่ง หรือชื่อปุ่มให้ผิดแล้วเทสต์ต้องไม่ผ่าน
