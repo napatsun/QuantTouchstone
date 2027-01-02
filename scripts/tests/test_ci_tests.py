@@ -79,7 +79,12 @@ def test_a_test_in_a_new_folder_has_no_group(file: str) -> None:
 
 
 def test_other_files_need_no_group() -> None:
-    files = ["scripts/with_test_database.py", "apps/web/tests/a.test.tsx", "db/latest.py"]
+    files = [
+        "scripts/with_test_database.py",
+        "apps/web/tests/a.test.tsx",
+        "apps/web/e2e/a.spec.ts",
+        "db/latest.py",
+    ]
     assert ci_tests.without_group(files) == []
 
 

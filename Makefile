@@ -1,11 +1,11 @@
 # Works with GNU Make 3.81, the version that comes with macOS.
 .DEFAULT_GOAL := help
-.PHONY: help dev test coverage-limits lint install
+.PHONY: help dev test e2e coverage-limits lint install
 
 UV_RUN := uv run --no-sync
 
 help: ## Show this help
-	@awk -F ':.*## ' '/^[a-z]+:.*## / { printf "  make %-8s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+	@awk -F ':.*## ' '/^[a-z0-9]+:.*## / { printf "  make %-8s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
 dev: install ## Start Postgres, the API and web on 127.0.0.1 (Ctrl+C to stop)
 	@$(UV_RUN) python scripts/dev.py
@@ -14,6 +14,10 @@ test: install ## Run all tests on a temporary Postgres and check the coverage li
 	@$(UV_RUN) python scripts/with_test_database.py pytest -m "not slow" --cov --cov-report=
 	@$(MAKE) --no-print-directory coverage-limits
 	pnpm --dir apps/web run test
+
+# Not a part of `make test`: it needs the browsers of Playwright (docs/runbooks/e2e.md).
+e2e: install ## Run the end-to-end tests in browsers, on a temporary system
+	@$(UV_RUN) python scripts/with_test_database.py python scripts/e2e.py $(E2E)
 
 # For `make test` and CI, so both use the same limits.
 coverage-limits:
