@@ -11,7 +11,7 @@ import { formatChange } from "../lib/format";
 import { type Heatmap, leftOut, stepOf } from "../lib/markets/stocks";
 import english from "../messages/en.json";
 import thai from "../messages/th.json";
-import { heatmap, large, stock } from "./markets-data";
+import { heatmap, large, some, stock } from "./markets-data";
 
 type Reply = { data?: unknown; error?: unknown; response: Response };
 const api = vi.hoisted(() => ({
@@ -116,7 +116,7 @@ describe("the map", () => {
     const bySymbol = new Map(map.items.map((one) => [one.symbol, one]));
     for (const cell of drawn) {
       const label = cell.getAttribute("aria-label")!;
-      const one = bySymbol.get(label.split(" ")[0]!)!;
+      const one = bySymbol.get(label.split(/[ ,]/)[0]!)!;
       expect(cell.dataset.step).toBe(one.change === null ? "none" : stepOf(one.change, "1d"));
       expect(label).toContain(one.change === null ? "ไม่มีราคา" : formatChange(one.change));
       // A price of another day can be seen without choosing the cell.
@@ -129,6 +129,46 @@ describe("the map", () => {
     expect(summary).toContain("ไม่มีมูลค่าตลาด 2 ตัว");
     const [up, rest] = summary.match(/\d+/g)!.map(Number);
     expect(up! + rest! + 3 + 2).toBe(503);
+  });
+
+  it.each(["th", "en"] as const)("names a cell by what it shows, and then by the rest, once (%s)", async (language) => {
+    const map = large();
+    replies(good(map));
+    show("", language);
+    const seen = new Set<string>();
+    for (const cell of await cells()) {
+      const shown = [...cell.querySelectorAll("text")].map((one) => one.textContent!);
+      const label = cell.getAttribute("aria-label")!;
+      const parts = label.split(", ");
+      const one = map.items.find(({ instrument_id: id }) => cell.id === `stock-${id}`)!;
+      // Letter by letter, also the minus sign.
+      expect([shown.join(" "), label.slice(0, shown.join(" ").length)]).toEqual([shown.join(" "), shown.join(" ")]);
+      expect(parts[0]).toBe(one.change === null ? one.symbol : `${one.symbol} ${formatChange(one.change)}`);
+      expect(new Set(parts).size).toBe(parts.length);
+      expect(label.match(/%/g)?.length ?? 0).toBe(one.change === null ? 0 : 1);
+      seen.add(one.change === null ? "none" : formatChange(one.change)[0]!).add(`${shown.length} texts`);
+    }
+    expect([...seen].sort()).toEqual(["+", "0", "0 texts", "1 texts", "2 texts", "none", "−"].sort());
+  });
+
+  it.each([
+    ["th", "th", ["ZX001 +1.25%, Made Up ZX001, พลังงาน, ราคาปิด 100.00 ดอลลาร์", "ZX002 −2.00%, ", "ZX003 0.00%, ", "ZX004 0.00%, ", "ZX005, Made Up ZX005, พลังงาน, ไม่มีราคาต้นช่วงให้เทียบ, ราคาปิด", "ZX006, Made Up ZX006, พลังงาน, ไม่มีราคา, มูลค่า", "ZX007 +1.00%, "]],
+    ["en", "en", ["ZX001 +1.25%, Made Up ZX001, Energy, ", "ZX002 −2.00%, ", "ZX003 0.00%, ", "ZX004 0.00%, ", "ZX005, Made Up ZX005, Energy, ", "ZX006, Made Up ZX006, Energy, ", "ZX007 +1.00%, "]],
+  ] as const)("names every kind of cell in words that one can read (%s)", async (_, language, starts) => {
+    const kinds = [
+      { change: 0.0125 },
+      { change: -0.02 },
+      { change: 0 },
+      { change: -0.00001 },
+      { change: null },
+      { change: null, price: null, as_of: null },
+      { as_of: "2026-12-17" },
+    ];
+    replies(good(heatmap(kinds.map((kind, at) => stock(at + 1, kind)))));
+    show("", language);
+    const labels = (await cells()).map((cell) => cell.getAttribute("aria-label")!.replaceAll("\u00a0", " ")).sort();
+    starts.forEach((start, at) => expect(labels[at]!.startsWith(start), `${labels[at]} / ${start}`).toBe(true));
+    expect(labels[6]).toMatch(/17 (ธ\.ค\.|Dec) 2026/);
   });
 
   it("says everything about a cell above the map, with the keyboard and with a finger", async () => {
@@ -175,7 +215,7 @@ describe("above the map on a phone", () => {
 
   it("has the scale and the hint above the map only, and a chosen cell takes their place", async () => {
     isPhone = true;
-    replies(good(large()));
+    replies(good(some()));
     show();
     await cells();
     expect(document.querySelectorAll("[data-scale]")).toHaveLength(1);
@@ -208,7 +248,7 @@ describe("above the map on a phone", () => {
   });
 
   it("stays as it was on a computer", async () => {
-    replies(good(large()));
+    replies(good(some()));
     show();
     await cells();
     expect(rooms()).toHaveLength(0);
@@ -236,7 +276,7 @@ describe("the texts", () => {
   });
 
   it("have no dot of their own between them, so none can be left at the end of a line", async () => {
-    replies(good(large()));
+    replies(good(some()));
     show();
     await cells();
     fireEvent.keyDown(screen.getByRole("listbox"), { key: "Home" });
@@ -364,7 +404,7 @@ describe("the table", () => {
 
   it("has three columns on a phone, and one can choose the third", async () => {
     isPhone = true;
-    replies(good(large()));
+    replies(good(some()));
     show("view=table");
     await shown();
     expect(heads()).toHaveLength(3);

@@ -161,11 +161,14 @@ export function MarketMap({ map, isPhone }: { map: Heatmap; isPhone: boolean }) 
     [map, width, height, measure],
   );
   const texts = useMemo(
-    // Everything about one stock in one sentence, for a screen reader.
+    // Everything about one stock in one sentence, for a screen reader. It starts with what the cell
+    // shows, in the same order: somebody who says what they see must reach the cell (WCAG 2.5.3).
     () =>
       cells.map(({ stock }) => {
         const { name, sector, change, parts } = toldOf(stock);
-        return [`${stock.symbol} ${name}`, sector, change, ...parts].join(", ");
+        return stock.change === null
+          ? [stock.symbol, name, sector, change, ...parts].join(", ")
+          : [`${stock.symbol} ${change}`, name, sector, ...parts].join(", ");
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [cells],
