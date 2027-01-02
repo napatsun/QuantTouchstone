@@ -145,28 +145,44 @@ export function Gaps({ gaps }: { gaps: Gap[] }) {
   );
 }
 
+/** What there is to say. */
+export function noticesOf(data: DataStatus, sorted: Sorted) {
+  const rows = sorted.rows.filter(needsNotice);
+  const jobs = sorted.internal.filter(hasInternalProblem);
+  const running = {
+    rows: sorted.rows.filter(({ source }) => lastRun(source) === "running"),
+    internal: sorted.internal.filter(({ source }) => lastRun(source) === "running"),
+  };
+  const isBig = isTooBig(data.database_bytes);
+  return {
+    rows,
+    jobs,
+    running,
+    isBig,
+    hasProblem: rows.length + jobs.length > 0,
+    isEmpty:
+      rows.length + jobs.length + running.rows.length + running.internal.length + data.dividend_gaps.length === 0 &&
+      !isBig,
+  };
+}
+
+export const NOTICES = "good-to-know";
+
 /** What is good to know. Without anything to say there is no headline either. */
-export function Notices({ data, sorted }: { data: DataStatus; sorted: Sorted }) {
+export function Notices(props: { data: DataStatus; sorted: Sorted; now: number; isFollowed: boolean }) {
   const t = useTranslations("status.notices");
   const { name } = useRowTexts();
   const internal = useTranslations("status.internal");
-  const [now] = useState(() => Date.now());
-  const rows = sorted.rows.filter(needsNotice);
-  const jobs = sorted.internal.filter(hasInternalProblem);
-  const running = [
-    ...sorted.rows.filter(({ source }) => lastRun(source) === "running").map(name),
-    ...sorted.internal
-      .filter(({ source }) => lastRun(source) === "running")
-      .map((one) => internal(`${one.name}.name`)),
-  ];
-  const isBig = isTooBig(data.database_bytes);
+  const { data, sorted, now } = props;
+  const { rows, jobs, isBig, isEmpty, ...found } = noticesOf(data, sorted);
+  const running = [...found.running.rows.map(name), ...found.running.internal.map((one) => internal(`${one.name}.name`))];
   const { dividend_gaps: gaps } = data;
-  if (rows.length + jobs.length + running.length + gaps.length === 0 && !isBig) {
+  if (isEmpty) {
     return null;
   }
   return (
     <section className="mt-7 max-w-[640px]">
-      <h2 className="text-base font-bold">{t("title")}</h2>
+      <h2 id={NOTICES} tabIndex={-1} className="text-base font-bold outline-offset-4">{t("title")}</h2>
       <ul>
         {rows.map((row) => (
           <SourceNotice key={`${row.source.job}/${row.source.provider}`} row={row} now={now} />
@@ -176,7 +192,7 @@ export function Notices({ data, sorted }: { data: DataStatus; sorted: Sorted }) 
         ))}
         {running.length > 0 && (
           <Item title={t("running_title", { names: running.reduce((first, second) => t("and", { first, second })) })}>
-            <p><Words>{t("running")}</Words></p>
+            <p><Words>{t(props.isFollowed ? "running_followed" : "running")}</Words></p>
           </Item>
         )}
         {isBig && (

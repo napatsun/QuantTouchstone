@@ -1,18 +1,21 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useId, useState, useSyncExternalStore } from "react";
 
 import { useAnswer } from "../../lib/api/use-answer";
 import { formatDate, formatDateTime } from "../../lib/format";
 import { type DataStatus, hasInternalProblem, lastFetched, sortSources } from "../../lib/status/sources";
 import { summarize } from "../../lib/status/summary";
+import { createUpdates, isLocked, shownUpdate, unusedOf } from "../../lib/status/updates";
+import { useWidth } from "../backtest/parts";
 import { Answer, Bone } from "../states";
 import { OwnerBadge } from "../strip";
-import { Approvals } from "./approvals";
+import { Approvals, useShares } from "./approvals";
 import { Credits, List, ROW } from "./list";
-import { Gaps, Notices } from "./notices";
+import { Gaps, Notices, noticesOf } from "./notices";
 import { useSentence, Words } from "./texts";
+import { UnusedNote, UpdateButton, UpdateMessage } from "./update";
 
 /** How old the data is and what waits for the owner (spec 09, section 6). */
 export function Status() {
@@ -114,17 +117,48 @@ function Demo({ data }: { data: DataStatus }) {
 function Mine({ data }: { data: DataStatus }) {
   const t = useTranslations("status");
   const language = useLocale();
-  const [now] = useState(() => Date.now());
+  const width = useWidth();
+  const [updates] = useState(createUpdates);
+  const update = useSyncExternalStore(updates.subscribe, updates.now, updates.now);
+  useEffect(() => updates.start(), [updates]);
+  const shares = useShares();
   const sentence = useSentence();
+  const { now } = update;
   const sorted = sortSources(data.sources);
   const summary = summarize(sorted, now);
   const fetched = lastFetched(sorted);
   const problems = sorted.internal.filter(hasInternalProblem).length;
   const isHosted = summary.kind === "said" && summary.head.kind === "none";
   const time = fetched !== null && t("fetched", { time: formatDateTime(fetched, language) });
+
+  // What is left of a run that is shown belongs to its result. Else it is under what was decided.
+  const unused = unusedOf(update);
+  const hasShares = shares.state === "ready" && shares.data.data.items.length > 0;
+  const isInList = unused !== null && hasShares && shownUpdate(update) === null;
+  const listed = isInList ? unused : update.listed;
+  const about = useId();
+  const button = <UpdateButton state={update} press={updates.press} about={about} />;
+  const message = (className: string) => (
+    <UpdateMessage
+      id={about}
+      state={update}
+      unused={isInList ? null : unused}
+      hasNotices={noticesOf(data, sorted).hasProblem}
+      look={updates.look}
+      className={className}
+    />
+  );
   return (
     <>
-      <Top>{time && <p className="ml-auto text-sm text-muted max-md:hidden">{time}</p>}</Top>
+      <Top>
+        {width !== "phone" && (
+          <div className="ml-auto flex items-center gap-4">
+            {time && <p className="text-sm text-muted">{time}</p>}
+            {button}
+          </div>
+        )}
+      </Top>
+      {width === "tablet" && message("pt-3.5")}
       <Columns
         left={
           <>
@@ -133,11 +167,34 @@ function Mine({ data }: { data: DataStatus }) {
               <p className="mt-1 text-muted"><Words>{t("summary.no_prices")}</Words></p>
             )}
             {problems > 0 && <p className="mt-1 text-muted"><Words>{t("summary.internal", { count: problems })}</Words></p>}
-            <Approvals />
-            <Notices data={data} sorted={sorted} />
+            <Approvals
+              isLocked={isLocked(update)}
+              note={listed && <UnusedNote unused={listed} isHidden={!isInList} />}
+              onDecision={updates.onDecision}
+            />
+            <Notices data={data} sorted={sorted} now={now} isFollowed={isLocked(update)} />
           </>
         }
-        right={<List sorted={sorted} bytes={data.database_bytes} time={time || null} />}
+        right={
+          <>
+            {width === "desktop" && message("pb-6")}
+            <List
+              sorted={sorted}
+              bytes={data.database_bytes}
+              foot={
+                width === "phone" && (
+                  <>
+                    <div className="mt-3 flex items-center justify-between gap-4 border-t border-line-soft pt-3">
+                      <p className="text-sm text-muted">{time && <Words>{time}</Words>}</p>
+                      {button}
+                    </div>
+                    {message("pt-3")}
+                  </>
+                )
+              }
+            />
+          </>
+        }
       />
       <Credits sources={data.sources} />
     </>

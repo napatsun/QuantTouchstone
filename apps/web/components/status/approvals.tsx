@@ -16,8 +16,8 @@ import {
   seenOf,
   type ShareCount,
 } from "../../lib/status/approvals";
-import { SMALL } from "../backtest/parts";
 import { Answer, useProblemText } from "../states";
+import { Command } from "./command";
 import { Words } from "./texts";
 
 const SHAPE =
@@ -33,6 +33,10 @@ type Work = {
   isUnknown: boolean;
 };
 const IDLE: Work = { seen: null, sending: null, said: null, isUnknown: false };
+
+/** After these it is known that nothing changed, and after those that something did. */
+const UNSENT: Said["kind"][] = ["not_sent", "rate_limited"];
+const SAVED: Said["kind"][] = ["approved", "revoked", "approved_gone", "revoked_gone", "saved_not_loaded"];
 
 function useSaid(): (said: Said, symbol: string) => string {
   const t = useTranslations("status.shares.messages");
@@ -51,11 +55,22 @@ function useSaid(): (said: Said, symbol: string) => string {
   };
 }
 
+/** The list, for whoever needs it. It is asked for once. */
+export const useShares = () => useAnswer(KEY, (api, signal) => api.GET("/api/v1/share-approvals", { signal }));
+
 /** Share counts that wait for the owner. It asks for itself, so its problems stay its own. */
-export function Approvals() {
+export function Approvals(props: {
+  /** An update is going on, and until it ends nothing can be decided. */
+  isLocked: boolean;
+  /** Under the list, about what is decided and not used yet. */
+  note: ReactNode;
+  onDecision: (wasSaved: boolean) => void;
+}) {
+  const { isLocked, onDecision } = props;
+  const lock = useId();
   const t = useTranslations("status.shares");
   const saidText = useSaid();
-  const answer = useAnswer(KEY, (api, signal) => api.GET("/api/v1/share-approvals", { signal }));
+  const answer = useShares();
   const [works, setWorks] = useState<Record<string, Work>>({});
   const [spoken, setSpoken] = useState("");
   const busy = useRef(new Set<string>());
@@ -104,6 +119,9 @@ export function Approvals() {
       return;
     }
     const { said, isUnknown, staysOpen } = outcome;
+    if (sending !== "reload" && !UNSENT.includes(said.kind)) {
+      onDecision(SAVED.includes(said.kind));
+    }
     change(symbol, { sending: null, said, isUnknown, ...(staysOpen ? {} : { seen: null }) });
     setSpoken(saidText(said, symbol));
   }
@@ -133,6 +151,7 @@ export function Approvals() {
               key={symbol}
               item={item}
               work={own}
+              lock={isLocked ? lock : undefined}
               open={() => {
                 setSpoken("");
                 change(symbol, { ...IDLE, seen: seenOf(item) });
@@ -149,6 +168,15 @@ export function Approvals() {
             <Words>{saidText(said!, symbol)}</Words>
           </p>
         ))}
+        {items.length > 0 && (
+          <>
+            {/* It always has its room, so that nothing moves when an update begins or ends. */}
+            <p id={lock} className={`mt-1 text-sm text-muted ${isLocked ? "" : "invisible"}`}>
+              <Words>{t("locked")}</Words>
+            </p>
+            {props.note}
+          </>
+        )}
       </>
     );
   } else if (answer.state === "loading") {
@@ -178,6 +206,8 @@ export function Approvals() {
 function Card(props: {
   item: ShareCount;
   work: Work;
+  /** The id of the reason why nothing can be decided now. */
+  lock: string | undefined;
   open: () => void;
   close: () => void;
   approve: (seen: Seen) => void;
@@ -215,6 +245,11 @@ function Card(props: {
     }
   };
   const isBusy = sending !== null || undefined;
+  const decides = (act: () => void) => ({
+    "aria-disabled": isBusy || props.lock !== undefined || undefined,
+    "aria-describedby": props.lock,
+    onClick: press(() => props.lock === undefined && act()),
+  });
   const ofSymbol = (
     <>
       {" "}
@@ -238,7 +273,7 @@ function Card(props: {
     body = <Numbers seen={seen} />;
     buttons = (
       <>
-        <button type="button" aria-disabled={isBusy} onClick={press(() => props.approve(seen))} className={SOLID}>
+        <button type="button" {...decides(() => props.approve(seen))} className={SOLID}>
           {t(sending === "approve" ? "confirm.sending" : "confirm.yes")}
           {ofSymbol}
         </button>
@@ -256,7 +291,7 @@ function Card(props: {
       </p>
     );
     buttons = (
-      <button type="button" aria-disabled={isBusy} onClick={press(props.revoke)} className={OPEN}>
+      <button type="button" {...decides(props.revoke)} className={OPEN}>
         {t(sending === "revoke" ? "approved.sending" : "approved.revoke")}
         {ofSymbol}
       </button>
@@ -266,7 +301,7 @@ function Card(props: {
     buttons = (
       <>
         {seenOf(item) !== null && (
-          <button type="button" onClick={press(props.open)} className={SOLID}>
+          <button type="button" {...decides(props.open)} className={SOLID}>
             {t("approve")}
             {ofSymbol}
           </button>
@@ -334,18 +369,8 @@ const WHY = ["NO_PROPOSAL", "PROPOSAL_OUT_OF_RANGE", "UNVESTED_SHARES", "OTHER_D
 
 function Blocked({ item }: { item: ShareCount }) {
   const t = useTranslations("status.shares.blocked");
-  const [copied, setCopied] = useState<"copied" | "copy_failed" | null>(null);
-  const id = useId();
   const { symbol, command } = item;
   const blanks = [...new Set(command?.match(/(?<= )(N|TEXT|YYYY-MM-DD)(?= |$)/g))];
-  async function copy(text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied("copied");
-    } catch {
-      setCopied("copy_failed");
-    }
-  }
   return (
     <div className="mt-2">
       <p><Words>{t("text", { symbol })}</Words></p>
@@ -355,36 +380,12 @@ function Blocked({ item }: { item: ShareCount }) {
         ))}
       </ul>
       {command !== null && (
-        <>
-          <p id={id} className="mt-2 text-sm text-muted">
-            {t("command", { symbol })}
-          </p>
-          <pre
-            tabIndex={0}
-            aria-labelledby={id}
-            className="my-1.5 rounded-field border border-line bg-surface p-2.5 text-sm whitespace-pre-wrap wrap-anywhere"
-          >
-            {/* A new line starts at a space. Only a part that is wider than the box ends inside. */}
-            {command.split(/( +)/).map((part, at) =>
-              at % 2 === 1 ? (
-                part
-              ) : (
-                <span key={at} className="inline-block max-w-full">
-                  {part}
-                </span>
-              ),
-            )}
-          </pre>
-          {blanks.length > 0 && (
-            <p className="mb-2 text-sm text-muted"><Words>{t("fill", { blanks: blanks.join(", ") })}</Words></p>
-          )}
-          <button type="button" className={`${SMALL} max-md:min-h-11`} onClick={() => void copy(command)}>
-            {t("copy")}
-          </button>
-          <span role="status" className="ml-3 text-sm text-muted">
-            {copied !== null && t(copied)}
-          </span>
-        </>
+        <Command
+          label={t("command", { symbol })}
+          note={blanks.length > 0 ? t("fill", { blanks: blanks.join(", ") }) : undefined}
+        >
+          {command}
+        </Command>
       )}
     </div>
   );
