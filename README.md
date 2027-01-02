@@ -72,12 +72,12 @@ cd QuantTouchstone
 make dev
 ```
 
-On a new GitHub runner, the first start took about 30 seconds and the second 6. Downloads depend on your connection. When the terminal shows the address, open http://127.0.0.1:3000.
+On a new GitHub runner, the first start took 30-41 seconds and the second 6-7. Downloads depend on your connection. When the terminal shows the address, open http://127.0.0.1:3000.
 
 1. On the first page, press **Compare with 1,000 random ones**.
 2. Open **Analysis**. Write down a hypothesis, press **Create the group**, keep the suggested settings and press **Run and audit**. The verdict is "Could be luck." Read why.
 3. Change a setting and run again. The number of tries goes up, and so does the Sharpe ratio that is needed.
-4. Open **Tools**, then **Try the sample file** and **Check the trades**. It starts with 5 tries; go back and check with 1. The first check loads the statistics libraries: about 2 seconds on that runner, and less than 1 after that.
+4. Open **Tools**, then **Try the sample file** and **Check the trades**. It starts with 5 tries; go back and check with 1. The first check loads the statistics libraries: 2-3 seconds on that runner, and less than 1 after that.
 
 To stop, press `Ctrl+C`, then run `docker compose stop`. The demo data stays for the next start.
 
