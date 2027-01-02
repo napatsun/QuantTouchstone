@@ -16,7 +16,8 @@ ROWS = """
     INSERT INTO instruments (symbol, name_en, asset_class, market, currency, calendar)
       VALUES ('AA', 'A', 'equity', 'US', 'USD', 'XNYS'), ('BB', 'B', 'equity', 'US', 'USD', 'XNYS'),
              ('CC', 'C', 'equity', 'US', 'USD', 'XNYS'), ('EE', 'E', 'equity', 'US', 'USD', 'XNYS');
-    CREATE TEMP TABLE one AS SELECT symbol, id, s.source, s.sources FROM instruments JOIN (VALUES
+    CREATE TEMP TABLE one ON COMMIT DROP AS
+      SELECT symbol, id, s.source, s.sources FROM instruments JOIN (VALUES
       ('AA', 'alpaca', '{sec_edgar,alpaca}'::text[]), ('BB', 'finnhub', '{finnhub}'),
       ('CC', 'sec_edgar', '{sec_edgar}'), ('EE', 'manual', '{}')
       ) s(symbol, source, sources) USING (symbol) WHERE market = 'US';
@@ -147,6 +148,13 @@ def manifest(folder: Path, *sources: str) -> Path:
 
 
 # --- the database
+
+
+def test_the_rows_leave_no_temporary_table(full: Engine) -> None:
+    """Its session would drop it at its end, and keep the lock of the ingest until then."""
+    with full.connect() as connection:
+        left = connection.execute(text("SELECT relname FROM pg_class WHERE relpersistence = 't'"))
+        assert left.scalars().all() == []
 
 
 def test_every_table_is_in_the_scope_or_has_a_reason(database: Engine) -> None:
@@ -290,6 +298,8 @@ def test_a_dry_run_and_a_wrong_name_change_nothing(
         assert part in shown
     for typed in ("", "yes", "Alpaca", "finnhub"):
         assert run(full, typed=typed) == 1
+        # The whole line: a job that still runs gives the same code and begins with the same words.
+        assert "nothing was deleted" in capsys.readouterr().out.splitlines(), typed
     assert everything(full) == before
     assert file.exists()
 
