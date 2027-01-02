@@ -150,9 +150,11 @@ uv run --env-file .env qts backtest run --demo --json '{"symbol": "DM01", "strat
 
 `make test` ต้องเปิด Docker ไว้ เพราะจะเปิด Postgres ชั่วคราวแยกจากฐานข้อมูลที่ใช้พัฒนา แล้วลบเมื่อจบ ถ้ามี Postgres สำหรับทดสอบอยู่แล้วให้ตั้ง `TEST_DATABASE_URL` เทสต์จะสร้างและลบเฉพาะฐานข้อมูลชื่อ `qts_test_…` ของตัวเอง
 
+เทสต์ในเบราว์เซอร์จริง (E2E) แยกจาก `make test` รันด้วย `make e2e` วิธีติดตั้งเบราว์เซอร์ก่อนครั้งแรกอยู่ที่ [runbooks/e2e.md](runbooks/e2e.md)
+
 **Audit เชื่อได้แค่ไหน:** ผลทดสอบบนตลาดจำลองอยู่ที่ [calibration.md](calibration.md) รันซ้ำด้วย `uv run qts calibration run` ใช้เวลาหลายสิบนาที
 
-CI ตรวจทุก PR ที่เข้า `main` และ `sprint*-staging` ด้วย `make lint`, เทสต์ชุดเดียวกับ `make test` แบ่งเป็นหลายงานที่รันพร้อมกัน (รวมทดสอบกับ Postgres จริง) และ build เว็บ ส่วน workflow `fresh-clone` ลองรันเดโมตาม README บนเครื่องใหม่ (spec [12 ข้อ 8](specs/12-testing.md))
+CI ตรวจทุก PR ที่เข้า `main` และ `sprint*-staging` ด้วย `make lint`, เทสต์ชุดเดียวกับ `make test` แบ่งเป็นหลายงานที่รันพร้อมกัน (รวมทดสอบกับ Postgres จริง), E2E และ build เว็บ ส่วน workflow `fresh-clone` ลองรันเดโมตาม README บนเครื่องใหม่ (spec [12 ข้อ 8](specs/12-testing.md))
 
 ## ถ่ายภาพใน README ใหม่
 
