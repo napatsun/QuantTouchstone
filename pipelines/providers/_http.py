@@ -12,7 +12,14 @@ type Get = Callable[[str], bytes]
 
 
 class SourceError(Exception):
-    """The source did not give its data. The text is safe to print and to store."""
+    """The source did not give its data. The text is safe to print and to store.
+
+    `status` is the number of an answer that was not 200, or None if the problem is another one.
+    """
+
+    def __init__(self, text: str, status: int | None = None) -> None:
+        super().__init__(text)
+        self.status = status
 
 
 def make_get(
@@ -50,7 +57,7 @@ def make_get(
             if response.status_code != 429 or wait is None:
                 break
             sleep(wait)
-        raise SourceError(f"status {response.status_code}")
+        raise SourceError(f"status {response.status_code}", response.status_code)
 
     return get
 
