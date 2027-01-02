@@ -1,0 +1,48 @@
+# Can somebody else run the demo with the commands of the README? (spec 12, section 8)
+# A new machine without .env, without secrets and without a cache. `ci-ok` does not wait for it.
+name: fresh-clone
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main, "sprint*-staging"]
+    paths:
+      - "README.md"
+      - "README.th.md"
+      - "scripts/dev.py"
+      - "scripts/setup_env.py"
+      - "scripts/try_demo.py"
+      - "Makefile"
+      - "compose.yaml"
+      - "uv.lock"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/fresh-clone.yml"
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older run.
+concurrency:
+  group: fresh-clone-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  demo:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # What the README says to install first. Docker and make are on the machine already.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Start, try the demo, stop, and all of it again
+        run: python3 scripts/try_demo.py

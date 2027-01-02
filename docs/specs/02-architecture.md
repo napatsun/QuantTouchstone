@@ -201,7 +201,7 @@ quanttouchstone/
 | `RUN_MODE` | web, api, CLI | – | `local` หรือ `hosted` |
 | `DATABASE_URL` | api, CLI | actions: งานตามเวลา (D.2) | Postgres ใช้รูปแบบ `postgresql+psycopg://` |
 | `API_JWT_SECRET` | web, api | – | สุ่มอย่างน้อย 32 ไบต์ |
-| `AUTH_SECRET`, `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET` | web | – | Auth.js วิธีสร้างสองตัวหลังอยู่ใน README |
+| `AUTH_SECRET`, `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET` | web | – | Auth.js วิธีสร้างสองตัวหลังอยู่ใน [setup](../setup.md) |
 | `OWNER_GITHUB_ID` | web, api | – | เลข ID ไม่ใช่ชื่อผู้ใช้ ว่างได้และไม่มีใครเป็น owner ถ้ามีค่าแต่ไม่ใช่ตัวเลข ASCII ล้วน เว็บและ API ไม่เริ่ม ข้อความบอกแค่ชื่อตัวแปร |
 | `WEB_ORIGIN` | web, api | – | ที่อยู่ของเว็บ ไม่มี path และไม่มี `/` ท้าย **api:** CORS อนุญาตที่อยู่นี้ที่เดียว (GET, POST, PUT, DELETE) ว่างแล้วไม่อนุญาตใคร มี `*` แล้ว API ไม่เริ่ม **web:** ที่อยู่ที่ GitHub ส่งกลับมา ใน `local` ว่างแล้วล็อกอินไม่ได้แต่เดโมใช้ได้ ใน `hosted` ต้องเป็น `https` ผิดรูปแบบแล้วเว็บไม่เริ่ม |
 | `NEXT_PUBLIC_API_URL` | web | – | ที่อยู่ API |
