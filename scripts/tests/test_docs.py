@@ -326,7 +326,7 @@ def qts_only_reads_its_arguments(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def check_commands(text: str) -> None:
-    targets = set(re.findall(r"^([a-z-]+):", (ROOT / "Makefile").read_text(), re.MULTILINE))
+    targets = set(re.findall(r"^([a-z0-9-]+):", (ROOT / "Makefile").read_text(), re.MULTILINE))
     for command in commands(text):
         for part in re.split(r"&&|\|", command):
             words = shlex.split(part, comments=True)

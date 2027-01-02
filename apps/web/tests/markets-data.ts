@@ -114,3 +114,6 @@ export function large(): Heatmap {
   put(25, { as_of: "2026-12-17" });
   return heatmap(items);
 }
+
+/** The first 40 of them, with every kind of gap. For what does not depend on the number of stocks. */
+export const some = (): Heatmap => heatmap(large().items.slice(0, 40));

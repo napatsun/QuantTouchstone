@@ -61,7 +61,7 @@
 | API | FastAPI, Pydantic, SQLAlchemy, Alembic | driver ฐานข้อมูลคือ psycopg 3 |
 | คำนวณ | NumPy, pandas, SciPy, statsmodels, arch, scikit-learn | โหลดเฉพาะเมื่อใช้ |
 | ปฏิทินตลาด | exchange_calendars + override เอง | |
-| ทดสอบ | pytest, Hypothesis, Vitest, Playwright | |
+| ทดสอบ | pytest, Hypothesis, Vitest, Playwright, axe | E2E รันกับ production build และฐานชั่วคราว (12 ข้อ 7) |
 | จัดการแพ็กเกจ | uv (Python), pnpm (Node) | commit lockfile |
 
 ใช้เวอร์ชันเสถียรล่าสุด ณ วันเริ่มเฟส 0 แล้วล็อกใน lockfile ไม่อัปเกรดกลางเฟส

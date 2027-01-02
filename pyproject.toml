@@ -75,6 +75,7 @@ select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF"]
 "scripts/api_types.py" = ["S603", "S607"] # starts one fixed command
 "scripts/ci_tests.py" = ["S603", "S607"] # starts one fixed command
 "scripts/dev.py" = ["S603", "S607"] # starts fixed local commands only
+"scripts/e2e.py" = ["S310", "S603", "S607"] # the same, and asks only addresses on this computer
 "scripts/with_test_database.py" = ["S603", "S607"] # the same, and the command of the Makefile
 
 [tool.mypy]
